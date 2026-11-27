@@ -270,14 +270,25 @@ class ApiClient(private val baseUrl: String = Backend.url) {
     }
 
     /** Jeton facultatif : il renseigne likedByMe. */
-    suspend fun listCommunityLinks(category: String = "", limit: Int = 50, token: String? = null): ApiLinksResponse {
+    /** Avec [tags] : les idées qui les portent tous (tags de départ de la catégorie seulement). */
+    suspend fun listCommunityLinks(category: String = "", limit: Int = 50, token: String? = null, tags: List<String> = emptyList()): ApiLinksResponse {
         val params = mutableListOf<String>()
         if (category.isNotBlank()) params += "category=$category"
         if (limit > 0) params += "limit=$limit"
+        tags.forEach { params += "tags=${URLEncoder.encode(it, "UTF-8")}" }
         val qs = if (params.isNotEmpty()) "?${params.joinToString("&")}" else ""
         val body = get("/v1/community/links$qs", token)
         return json.decodeFromString(body)
     }
+
+    @Serializable
+    data class CommunityTag(val key: String = "", val label: String = "", val count: Int = 0)
+    @Serializable
+    private data class CommunityTagsResponse(val tags: List<CommunityTag> = emptyList())
+
+    /** Tags de départ d'une catégorie présents dans la communauté, du plus au moins utilisé. */
+    suspend fun communityTags(category: LinkCategory): List<CommunityTag> =
+        json.decodeFromString<CommunityTagsResponse>(get("/v1/community/tags?category=LINK_CATEGORY_${category.name}")).tags
 
     /** Le serveur récupère la page (protection SSRF côté backend) : nécessite une session. */
     suspend fun previewLink(url: String, token: String): LinkPreview {

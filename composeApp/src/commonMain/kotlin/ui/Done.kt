@@ -93,6 +93,8 @@ class DoneController(
         private set
     /** Idée dont le menu (appui long) est ouvert */
     var menu by mutableStateOf<Link?>(null)
+    /** Idée dont la feuille « Tags » est ouverte (depuis le menu de l'appui long) */
+    var tags by mutableStateOf<Link?>(null)
     internal var celebration by mutableStateOf<Pair<String, String>?>(null)
     internal var toast by mutableStateOf<DoneToast?>(null)
     /** Change à chaque souvenir ajouté, corrigé ou retiré : la fiche relit les siens. */
@@ -211,6 +213,7 @@ fun rememberDoneController(vm: LinkViewModel): DoneController {
 fun DoneHost(done: DoneController, vm: LinkViewModel, modifier: Modifier = Modifier) {
     done.sheet?.let { MemorySheet(it, done, vm) }
     done.menu?.let { DoneMenuSheet(it, done) }
+    done.tags?.let { IdeaTagsSheet(it, vm) { done.tags = null } }
     Box(Modifier.fillMaxSize()) {
         done.celebration?.let { (title, sub) -> Celebration(title, sub) }
         val t = done.toast
@@ -547,6 +550,8 @@ private fun DoneMenuSheet(link: Link, done: DoneController) {
             if (!made) MenuRow(Icons.Outlined.Check, "Marquer comme fait", tint = DoneInk) { done.menu = null; done.quick(link) }
             MenuRow(Icons.Outlined.Refresh, if (made) Done.words(link.category).again else "Garder un souvenir") { done.menu = null; done.remember(link) }
             if (made) MenuRow(Icons.Outlined.Delete, "Plus fait (retirer)", danger = true) { done.menu = null; done.unmark(link) }
+            // Ranger vite une idée ancienne : la même feuille de puces qu'à l'ajout
+            MenuRow(Icons.Outlined.Sell, "Tags") { done.menu = null; done.tags = link }
         }
     }
 }

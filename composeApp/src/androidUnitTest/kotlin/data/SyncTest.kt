@@ -75,8 +75,6 @@ class SyncTest {
             override fun loadLinks() = emptyList<Link>()
             override fun saveFolders(folders: List<Folder>) {}
             override fun loadFolders() = emptyList<Folder>()
-            override fun saveTags(tags: List<String>) {}
-            override fun loadTags() = emptyList<String>()
             override fun saveChildren(children: List<Child>) {}
             override fun loadChildren() = emptyList<Child>()
             override fun saveToken(token: String) {}

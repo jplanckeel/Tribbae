@@ -133,7 +133,14 @@ private sealed class Screen {
     data class Detail(val link: Link, val public: Boolean = false, val origin: Rect? = CardOrigins[link.id], val sequence: List<String> = emptyList()) : Screen()
     /** `fromLinkId` : idée d'où l'on a « creusé » vers ce dossier, surlignée. */
     data class FolderDetail(val folder: Folder, val fromLinkId: String? = null) : Screen()
-    data class Category(val category: LinkCategory?) : Screen()
+    /** `tag` : clé d'un tag à filtrer d'emblée (toucher un tag sur une fiche). */
+    data class Category(val category: LinkCategory?, val tag: String? = null) : Screen()
+    /** « Tags des recettes » */
+    data class TagEditor(val category: LinkCategory) : Screen()
+    /** Réglages › La tribu › Tags */
+    object TagSetsList : Screen()
+    /** « Les ranger » : les idées sans tag, une par une */
+    object TagQueue : Screen()
     data class Ai(val folderId: String? = null, val prompt: String = "", val childId: String? = null) : Screen()
     /** `recipeId` : recette d'où l'on vient, ajoutée à la liste. */
     data class Shopping(val recipeId: String? = null) : Screen()
@@ -205,6 +212,12 @@ private fun ModernMainApp(
     val navScroll = rememberBottomNavScrollState()
     fun push(s: Screen) { stack.add(s); navScroll.hidden = false }
     fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex); navScroll.hidden = false }
+    val tagNav = ui.TagNav(
+        editor = { push(Screen.TagEditor(it)) },
+        sets = { push(Screen.TagSetsList) },
+        queue = { push(Screen.TagQueue) },
+        category = { c, k -> push(Screen.Category(c, k)) },
+    )
     // Un dossier de la communauté dont je suis membre s'ouvre en mode normal
     fun openCommunityFolder(f: Folder) {
         push(folders.find { it.id == f.id }?.let { Screen.FolderDetail(it) } ?: Screen.PublicFolder(folder = f))
@@ -290,7 +303,7 @@ private fun ModernMainApp(
                     }
                 ) {
                 // Seul l'onglet affiché, sans écran par-dessus, réagit au retour arrière
-                CompositionLocalProvider(ui.LocalTabActive provides (t == current && stack.isEmpty())) {
+                CompositionLocalProvider(ui.LocalTabActive provides (t == current && stack.isEmpty()), ui.LocalTagNav provides tagNav) {
                 when (t) {
                     NavDestination.HOME, NavDestination.ADD -> NewHomeScreen(
                         links = links,
@@ -534,6 +547,8 @@ private fun ModernMainApp(
                 val ids = folders.map { it.id }.toSet()
                 CategoryDetailScreen(
                     category = screen.category,
+                    initialTag = screen.tag,
+                    viewModel = vm,
                     links = if (screen.category != null) links.filter { it.category == screen.category }
                     else links.filter { it.folderId == null || it.folderId !in ids },
                     onBack = ::pop,
@@ -543,6 +558,10 @@ private fun ModernMainApp(
                     onExplore = { openExplore(category = screen.category) },
                 )
             }
+
+            is Screen.TagEditor -> ui.TagSetEditorScreen(screen.category, vm, onBack = ::pop)
+            Screen.TagSetsList -> ui.TagSetsScreen(vm, onBack = ::pop, onOpen = { push(Screen.TagEditor(it)) })
+            Screen.TagQueue -> ui.TagQueueScreen(vm, onBack = ::pop)
 
             is Screen.Ai -> AiGenerateScreen(
                 viewModel = vm,
@@ -625,7 +644,7 @@ private fun ModernMainApp(
                         if (dim > 0f) drawRect(Color(0xFF2A1612), alpha = dim)
                     }
             ) {
-                CompositionLocalProvider(LocalOpenProgress provides { open }) { screenContent(screen) }
+                CompositionLocalProvider(LocalOpenProgress provides { open }, ui.LocalTagNav provides tagNav) { screenContent(screen) }
             }
         }
         // Une fois la fiche refermée, le retour prédictif repart de zéro

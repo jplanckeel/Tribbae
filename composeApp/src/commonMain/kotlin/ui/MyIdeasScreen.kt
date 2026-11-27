@@ -1,6 +1,7 @@
 package ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -44,7 +45,6 @@ fun MyIdeasScreen(
     modifier: Modifier = Modifier
 ) {
     var tab by rememberSaveable { mutableStateOf(0) }
-    var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
     val isRefreshing by viewModel.isRefreshing.collectAsState()
 
     val counts = remember(links) { links.filter { it.folderId != null }.groupingBy { it.folderId!! }.eachCount() }
@@ -64,7 +64,9 @@ fun MyIdeasScreen(
     var folderSort by rememberSaveable { mutableStateOf("recent") }
     val pinned = remember(folders) { folders.filter { it.pinned } }
     val others = remember(folders, folderSort) { sortFolders(folders.filter { !it.pinned }, folderSort) }
-    val tagTotal = remember(links) { links.flatMap { it.tags }.toSet().size }
+    val tagSets by viewModel.tagSets.collectAsState()
+    val tagNav = ui.LocalTagNav.current
+    val tagTotal = remember(links, tagSets) { data.TagSets.filter(links, emptyList(), tagSets).chips.size }
     val liked by viewModel.repository.liked.collectAsState()
 
     PullToRefreshBox(
@@ -84,6 +86,8 @@ fun MyIdeasScreen(
                 "Mes idées",
                 subtitle = "${links.size} idée${if (links.size > 1) "s" else ""} · ${folders.size} dossier${if (folders.size > 1) "s" else ""} · $tagTotal tag${if (tagTotal > 1) "s" else ""}",
             )
+
+            ui.TagsImportBanner(viewModel, onQueue = tagNav.queue)
 
             SegmentedTabs(
                 listOf(Triple("Dossiers", folders.size, 0), Triple("J'aime", liked.size, 1), Triple("Tags", tagTotal, 2)).map { (l, n, _) -> if (n > 0) "$l $n" else l },
@@ -175,30 +179,39 @@ fun MyIdeasScreen(
                 }
 
                 else -> {
-                    val tagCounts = remember(links) {
-                        links.flatMap { it.tags }.groupingBy { it }.eachCount().entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+                    // Les tags utilisés, rangés par catégorie ; un toucher ouvre la catégorie filtrée
+                    val groups = remember(links, tagSets) {
+                        ui.campfire.CategoryOrder.map { c -> c to data.TagSets.filter(links.filter { it.category == c.category }, emptyList(), tagSets).chips }
+                            .filter { it.second.isNotEmpty() }
                     }
-                    if (tagCounts.isEmpty()) {
-                        EmptyBlock(Icons.Outlined.Sell, "Aucun tag", "Ajoutez des tags à vos idées (#automne, #pluie…) pour les retrouver par thème.")
+                    if (groups.isEmpty()) {
+                        EmptyBlock(Icons.Outlined.Sell, "Aucun tag", "Cochez des tags quand vous rangez une idée (dessert, dehors, jour de pluie…) pour la retrouver d'un geste.")
                     } else {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            tagCounts.forEach { (t, n) ->
-                                val on = t == selectedTag
-                                Text(
-                                    "#$t  $n",
-                                    fontSize = 14.sp,
-                                    color = if (on) Sable else TextSec,
-                                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (on) Ecorce else Sable2)
-                                        .clickable { selectedTag = if (on) null else t }
-                                        .padding(horizontal = 12.dp, vertical = 7.dp)
-                                )
+                        groups.forEach { (c, chips) ->
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(c.bg), contentAlignment = Alignment.Center) {
+                                        Icon(c.icon, null, tint = c.tint, modifier = Modifier.size(17.dp))
+                                    }
+                                    Text(c.plural, style = ui.campfire.display(18.sp, FontWeight.Bold), modifier = Modifier.weight(1f).clickable(role = Role.Button) { onNavigateToCategory(c.category) })
+                                    Box(
+                                        Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Sable2).clickable(role = Role.Button, onClickLabel = "Modifier les tags des ${c.plural.lowercase()}") { tagNav.editor(c.category) },
+                                        contentAlignment = Alignment.Center,
+                                    ) { Icon(Icons.Outlined.Edit, "Modifier les tags des ${c.plural.lowercase()}", tint = TextSec, modifier = Modifier.size(16.dp)) }
+                                }
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    chips.forEach { chip ->
+                                        Row(
+                                            Modifier.height(36.dp).clip(RoundedCornerShape(12.dp)).background(CardColor).border(1.5.dp, Line, RoundedCornerShape(12.dp))
+                                                .clickable(role = Role.Button) { tagNav.category(c.category, chip.key) }.padding(horizontal = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        ) {
+                                            Text(chip.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ecorce)
+                                            Text("${chip.count}", fontSize = 13.sp, color = Ecorce.copy(alpha = 0.65f))
+                                        }
+                                    }
+                                }
                             }
-                        }
-                        selectedTag?.let { t ->
-                            links.filter { t in it.tags }.forEach { l -> RowCard(l, onClick = { onNavigateToDetail(l.id) }) }
                         }
                     }
                 }

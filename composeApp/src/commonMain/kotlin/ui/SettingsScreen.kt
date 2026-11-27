@@ -51,6 +51,8 @@ class SettingsActions(
     val onChildren: () -> Unit,
     val onFollowing: () -> Unit,
     val onBlocked: () -> Unit,
+    /** Tags par catégorie de la tribu */
+    val onTags: () -> Unit,
     val onShopping: () -> Unit,
     val onApps: () -> Unit,
     val onPassword: () -> Unit,
@@ -109,6 +111,7 @@ fun SettingsScreen(s: SettingsState, a: SettingsActions, dataMessage: String?, m
             SettingsRow(Icons.Outlined.Cottage, "Nom de la tribu", sub = "La tribu ${s.tribeName}", onClick = a.onRename)
             SettingsRow(Icons.Outlined.Group, "Membres et invitations", value = s.membersLabel, onClick = a.onMembers)
             SettingsRow(Icons.Outlined.Person, "Les enfants", value = s.childrenLabel, onClick = a.onChildren)
+            SettingsRow(Icons.Outlined.Sell, "Tags", sub = "Les listes de chaque catégorie", onClick = a.onTags)
             SettingsRow(Icons.Outlined.FavoriteBorder, "Tribus suivies", value = s.followingCount?.toString(), onClick = a.onFollowing)
             SettingsRow(Icons.Outlined.Block, "Comptes bloqués", last = true, onClick = a.onBlocked)
         }

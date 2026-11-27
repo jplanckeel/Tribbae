@@ -15,8 +15,6 @@ class ShoppingRepositoryTest {
         override fun loadLinks(): List<Link> = emptyList()
         override fun saveFolders(folders: List<Folder>) {}
         override fun loadFolders(): List<Folder> = emptyList()
-        override fun saveTags(tags: List<String>) {}
-        override fun loadTags(): List<String> = emptyList()
         override fun saveChildren(children: List<Child>) {}
         override fun loadChildren(): List<Child> = emptyList()
         override fun saveToken(token: String) {}
