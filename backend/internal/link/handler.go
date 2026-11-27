@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"log"
+	"slices"
 	"time"
 
 	pb "github.com/tribbae/backend/gen/tribbae/v1"
 	"github.com/tribbae/backend/internal/auth"
 	"github.com/tribbae/backend/internal/interceptor"
 	"github.com/tribbae/backend/internal/preview"
+	"github.com/tribbae/backend/internal/tags"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -243,7 +245,26 @@ func (h *Handler) ListLinks(ctx context.Context, req *pb.ListLinksRequest) (*pb.
 		}
 		out = kept
 	}
+	// Idées qui portent tous les tags demandés
+	if want := tags.Keys(tags.Normalize(req.Tags)); len(want) > 0 {
+		kept := out[:0]
+		for _, l := range out {
+			if hasAll(l.Tags, want) {
+				kept = append(kept, l)
+			}
+		}
+		out = kept
+	}
 	return &pb.ListLinksResponse{Links: out}, nil
+}
+
+func hasAll(have, want []string) bool {
+	for _, w := range want {
+		if !slices.Contains(have, w) {
+			return false
+		}
+	}
+	return true
 }
 
 func (h *Handler) UpdateLink(ctx context.Context, req *pb.UpdateLinkRequest) (*pb.UpdateLinkResponse, error) {
@@ -324,7 +345,7 @@ func (h *Handler) ListCommunityLinks(ctx context.Context, req *pb.ListCommunityL
 	// Endpoint public — pas d'auth requise, userID vide pour likedByMe
 	userID, _ := interceptor.UserIDFromContext(ctx)
 
-	links, err := h.svc.ListCommunity(ctx, req.Category, req.Limit)
+	links, err := h.svc.ListCommunity(ctx, req.Category, req.Limit, req.Tags...)
 	if err != nil {
 		return nil, toStatus("list community links", err)
 	}

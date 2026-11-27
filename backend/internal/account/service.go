@@ -112,6 +112,8 @@ func (s *Service) Export(ctx context.Context, userID string) (map[string]any, er
 		{"blockedAccounts", "blocks", bson.M{"user_id": userID}},
 		// Cadeaux qu'il offre (avec son compte, ou sans compte avec son adresse)
 		{"shoppingList", "shopping_lists", bson.M{"key": bson.M{"$in": households}}},
+		// Tags par catégorie de la tribu (ou du compte seul)
+		{"tagSets", "tribe_tag_sets", bson.M{"tribe_id": bson.M{"$in": households}}},
 		{"giftReservations", "gift_reservations", bson.M{"$or": bson.A{bson.M{"user_id": userID}, bson.M{"email": strings.ToLower(fmt.Sprint(user["email"]))}}}},
 	}
 	// Demande de mot de passe oublié en cours : sa date seulement, pas le jeton
@@ -220,6 +222,9 @@ func (s *Service) Delete(ctx context.Context, userID string) error {
 		if err := s.leaveShoppingList(ctx, t.ID, userID); err != nil {
 			return fmt.Errorf("shopping list: %w", err)
 		}
+		if err := s.leaveTagSets(ctx, t.ID, userID); err != nil {
+			return fmt.Errorf("tag sets: %w", err)
+		}
 	}
 
 	// 2. Ses dossiers : les idées des autres qui s'y trouvent sont gardées, hors dossier
@@ -299,8 +304,9 @@ func (s *Service) Delete(ctx context.Context, userID string) error {
 		{"blocks", bson.M{"$or": bson.A{bson.M{"user_id": userID}, bson.M{"blocked_id": userID}}}},
 		// Liste de cadeaux : réservations (anonymes) faites sur ses dossiers
 		{"gift_reservations", bson.M{"$or": bson.A{bson.M{"owner_id": userID}, bson.M{"user_id": userID}, bson.M{"email": strings.ToLower(user.Email)}}}},
-		// Les courses du compte seul
+		// Les courses et les tags du compte seul
 		{"shopping_lists", bson.M{"key": userID}},
+		{"tribe_tag_sets", bson.M{"tribe_id": userID}},
 	}
 	for _, d := range deletes {
 		if _, err := s.col(d.col).DeleteMany(ctx, d.filter); err != nil {
@@ -335,6 +341,22 @@ func (s *Service) ids(ctx context.Context, col string, filter bson.M) ([]string,
 		out = append(out, d.ID.Hex())
 	}
 	return out, nil
+}
+
+// leaveTagSets : les tags qu'il a ajoutés restent à la tribu, sans son nom ;
+// si la tribu n'existe plus, ses listes sont effacées.
+func (s *Service) leaveTagSets(ctx context.Context, tribeID bson.ObjectID, userID string) error {
+	key := tribeID.Hex()
+	if n, err := s.col("tribes").CountDocuments(ctx, bson.M{"_id": tribeID}); err != nil {
+		return err
+	} else if n == 0 {
+		_, err := s.col("tribe_tag_sets").DeleteMany(ctx, bson.M{"tribe_id": key})
+		return err
+	}
+	_, err := s.col("tribe_tag_sets").UpdateMany(ctx, bson.M{"tribe_id": key, "tags.added_by": userID},
+		bson.M{"$set": bson.M{"tags.$[t].added_by": ""}},
+		options.UpdateMany().SetArrayFilters([]any{bson.M{"t.added_by": userID}}))
+	return err
 }
 
 // leaveShoppingList retire d'une liste de courses de tribu ce qui vient de

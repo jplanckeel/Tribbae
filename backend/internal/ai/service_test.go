@@ -45,7 +45,7 @@ func TestParseIdeasNormalizes(t *testing.T) {
 	}
 	first := ideas[0]
 	if first.Title != "Crêpes légères" || first.Category != "LINK_CATEGORY_RECETTE" || first.AgeRange != "" ||
-		!reflect.DeepEqual(first.Tags, []string{"goûter", "rapide", "facile"}) {
+		!reflect.DeepEqual(first.Tags, []string{"gouter", "rapide"}) {
 		t.Errorf("première idée mal normalisée : %+v", first)
 	}
 	if ideas[1].Category != "LINK_CATEGORY_EVENEMENT" || ideas[1].AgeRange != "3-6 ans" {

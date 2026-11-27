@@ -26,8 +26,8 @@ import (
 	"github.com/tribbae/backend/internal/folder"
 	"github.com/tribbae/backend/internal/follow"
 	"github.com/tribbae/backend/internal/httpx"
-	"github.com/tribbae/backend/internal/interceptor"
 	"github.com/tribbae/backend/internal/indexnow"
+	"github.com/tribbae/backend/internal/interceptor"
 	"github.com/tribbae/backend/internal/link"
 	"github.com/tribbae/backend/internal/mail"
 	"github.com/tribbae/backend/internal/mcpserver"
@@ -37,6 +37,7 @@ import (
 	"github.com/tribbae/backend/internal/preview"
 	"github.com/tribbae/backend/internal/seo"
 	"github.com/tribbae/backend/internal/shopping"
+	"github.com/tribbae/backend/internal/tags"
 	"github.com/tribbae/backend/internal/tribe"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -76,6 +77,9 @@ func main() {
 	// Tribu : ses membres partagent idées, dossiers et enfants
 	tribeSvc := tribe.NewService(database.Col("tribes"), database.Col("users"), database.Col("tribe_invitations"))
 	linkSvc.SetTribePeers(tribeSvc.Peers)
+	// Tags par catégorie : listes de la tribu, complétées par les tags posés sur les idées
+	tagSvc := tags.NewService(database.DB(), tribeSvc.Household, tribeSvc.Peers)
+	linkSvc.SetTagsSeen(tagSvc.Ensure)
 	folderSvc.SetTribePeers(tribeSvc.Peers)
 	childSvc.SetTribePeers(tribeSvc.Peers)
 	// Emails transactionnels (Brevo) : bienvenue, ajout à une tribu, suppression du compte
@@ -125,6 +129,13 @@ func main() {
 	// Rattrape en continu l'image des idées qui n'en ont pas et copie celles qui
 	// expirent (lots de 20 toutes les 10 min)
 	go linkSvc.RunImageBackfill(context.Background(), 10*time.Minute, 20)
+	go func() {
+		if st, err := tagSvc.Migrate(context.Background()); err != nil {
+			log.Printf("tags migration: %v", err)
+		} else if st.Links > 0 {
+			log.Printf("tags migration: %d ideas, %d tags matched, %d added", st.Links, st.Matched, st.Added)
+		}
+	}()
 	go func() {
 		if n, err := linkSvc.MigrateIdeaCategory(context.Background()); err != nil {
 			log.Printf("idea category migration: %v", err)
@@ -222,6 +233,7 @@ func main() {
 	pb.RegisterConnectedAppServiceServer(grpcServer, appsH)
 	pb.RegisterModerationServiceServer(grpcServer, moderationH)
 	pb.RegisterShoppingServiceServer(grpcServer, shoppingH)
+	pb.RegisterTagServiceServer(grpcServer, tags.NewHandler(tagSvc))
 	reflection.Register(grpcServer)
 
 	grpcAddr := ":" + cfg.GRPCPort
@@ -284,6 +296,9 @@ func main() {
 	}
 	if err := pb.RegisterShoppingServiceHandlerFromEndpoint(ctx, mux, grpcAddr, opts); err != nil {
 		log.Fatalf("register shopping gateway: %v", err)
+	}
+	if err := pb.RegisterTagServiceHandlerFromEndpoint(ctx, mux, grpcAddr, opts); err != nil {
+		log.Fatalf("register tag gateway: %v", err)
 	}
 
 	// Limites de débit par IP sur les routes sensibles (force brute, coût IA, requêtes sortantes)

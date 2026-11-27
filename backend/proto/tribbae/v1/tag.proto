@@ -1,0 +1,133 @@
+syntax = "proto3";
+
+package tribbae.v1;
+
+import "google/api/annotations.proto";
+import "tribbae/v1/link.proto";
+
+option go_package = "github.com/tribbae/backend/gen/tribbae/v1;tribbaev1";
+
+// Tags par catégorie : chaque catégorie arrive avec une liste de départ
+// (Recettes : dessert, plat, goûter…) que la tribu peut modifier. Les idées
+// gardent des clés normalisées (minuscules, sans accents, tirets, pluriel
+// simple) ; le libellé affiché vient de la liste de la tribu.
+
+message TagSetEntry {
+  // Clé normalisée, celle posée sur les idées (« jeu-d-eau »)
+  string key = 1;
+  // Libellé affiché (« jeux d'eau »)
+  string label = 2;
+  // Plus proposé à l'ajout ni en filtre ; les idées le gardent
+  bool hidden = 3;
+  // Compte qui l'a ajouté à la liste (vide pour un tag de départ)
+  string added_by = 4;
+}
+
+// La liste de tags d'une catégorie pour la tribu, dans son ordre.
+message TagSet {
+  LinkCategory category = 1;
+  repeated TagSetEntry tags = 2;
+  // false : la liste de départ, jamais modifiée
+  bool customized = 3;
+  // Reprise des anciens tags (une fois, à la mise à jour) : tags rapprochés
+  // de la liste de départ et tags ajoutés à la liste
+  int32 imported_matched = 4;
+  int32 imported_added = 5;
+}
+
+message GetTagSetsRequest {}
+
+message GetTagSetsResponse {
+  // Une liste par catégorie
+  repeated TagSet sets = 1;
+}
+
+message UpdateTagSetRequest {
+  LinkCategory category = 1;
+  // La liste complète, dans l'ordre voulu. Une entrée sans clé est un nouveau
+  // tag (clé tirée du libellé) ; une entrée existante garde sa clé (changer
+  // de mot passe par RenameTag, qui met aussi les idées à jour).
+  repeated TagSetEntry tags = 2;
+  // Revenir aux tags de départ (tags ignorés) ; les idées gardent leurs tags
+  bool reset = 3;
+}
+
+message UpdateTagSetResponse {
+  TagSet set = 1;
+}
+
+message RenameTagRequest {
+  LinkCategory category = 1;
+  // Clé du tag à renommer
+  string from = 2;
+  // Nouveau libellé
+  string to = 3;
+}
+
+message RenameTagResponse {
+  TagSet set = 1;
+  // « to » existait déjà : les deux tags sont réunis
+  bool merged = 2;
+  // Idées de la tribu dont les tags ont changé
+  int32 updated_links = 3;
+}
+
+message SuggestTagsRequest {
+  LinkCategory category = 1;
+  string title = 2;
+  string description = 3;
+  // Tags déjà proposés ailleurs (par l'IA, par la page du lien)
+  repeated string hints = 4;
+}
+
+message SuggestTagsResponse {
+  // Deux clés au plus, de la liste de la tribu, à cocher d'office
+  repeated string keys = 1;
+}
+
+message CommunityTag {
+  string key = 1;
+  string label = 2;
+  int32 count = 3;
+}
+
+message GetCommunityTagsRequest {
+  LinkCategory category = 1;
+}
+
+message GetCommunityTagsResponse {
+  // Tags de départ de la catégorie présents dans la communauté, du plus au moins utilisé
+  repeated CommunityTag tags = 1;
+}
+
+service TagService {
+  rpc GetTagSets(GetTagSetsRequest) returns (GetTagSetsResponse) {
+    option (google.api.http) = {
+      get: "/v1/tag-sets"
+    };
+  }
+  rpc UpdateTagSet(UpdateTagSetRequest) returns (UpdateTagSetResponse) {
+    option (google.api.http) = {
+      put: "/v1/tag-sets/{category}"
+      body: "*"
+    };
+  }
+  rpc RenameTag(RenameTagRequest) returns (RenameTagResponse) {
+    option (google.api.http) = {
+      post: "/v1/tag-sets/{category}/rename"
+      body: "*"
+    };
+  }
+  rpc SuggestTags(SuggestTagsRequest) returns (SuggestTagsResponse) {
+    option (google.api.http) = {
+      post: "/v1/tags/suggest"
+      body: "*"
+    };
+  }
+  // Explorer : filtre sur les tags de départ seulement (les mêmes pour tous)
+  rpc GetCommunityTags(GetCommunityTagsRequest) returns (GetCommunityTagsResponse) {
+    option (google.api.http) = {
+      get: "/v1/community/tags"
+    };
+  }
+}
