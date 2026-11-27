@@ -11,7 +11,10 @@ import ShareFolderSheet from "../components/ShareFolderSheet";
 import Sheet from "../components/Sheet";
 import { Avatar, Button, EmptyState, ErrorNote, MenuItem, PageSpinner } from "../components/ui";
 import * as api from "../lib/api";
-import { CATEGORIES, folderColor } from "../lib/categories";
+import { CATEGORIES, categoryMeta, folderColor } from "../lib/categories";
+import { tagFilter } from "../lib/tagSets";
+import TagSetEditor from "../components/TagSetEditor";
+import { TagFilterRow } from "../components/Tags";
 import { DonePrompt, ProgressRing, useDone } from "../components/Done";
 import { awaitingConfirmation, DONE_FILTERS, doneCounts, folderProgress, matchesDoneFilter, type DoneFilter } from "../lib/done";
 import { countdown, folderInput, keyDateOf, SORTS, sortFolderLinks, useFolderChildren } from "../lib/folderStyle";
@@ -71,10 +74,13 @@ function FolderView({ folder, links, virtual, onFolder }: {
   const session = useSession();
   const navigate = useNavigate();
   const { openAdd, openAi, editFolder, newLink } = useComposer();
-  const { upsertFolder, removeFolder, links: mine, peers, isTribePeer } = useMyData();
+  const { upsertFolder, removeFolder, links: mine, peers, isTribePeer, tagSets } = useMyData();
   const done = useDone();
   const [now] = useState(() => Date.now());
   const [filter, setFilter] = useState<DoneFilter>("all");
+  // Tags choisis dans la ligne de filtres (« catégorie|clé »)
+  const [tagIds, setTagIds] = useState<string[]>([]);
+  const [editingTags, setEditingTags] = useState(false);
   // Tri de la visite ; celui du dossier se règle dans « Personnaliser »
   const [sort, setSort] = useState(folder.sort || "recent");
   const { toast, confirm } = useFeedback();
@@ -106,7 +112,9 @@ function FolderView({ folder, links, virtual, onFolder }: {
   const member = !!session && (virtual || isTribePeer(folder.ownerId) || (folder.collaborators ?? []).some((c) => c.userId === session.userId));
   const progress = member ? folderProgress(shown, !!folder.giftReservations) : null;
   const counts = doneCounts(shown);
-  const visible = member ? sorted.filter((l) => matchesDoneFilter(l, filter)) : sorted;
+  const tagged = useMemo(() => tagFilter(sorted, tagIds, tagSets), [sorted, tagIds, tagSets]);
+  const visible = member ? tagged.list.filter((l) => matchesDoneFilter(l, filter)) : tagged.list;
+  const onlyCategory = !tagged.mixed && sorted[0] ? categoryMeta(sorted[0].category) : undefined;
   const sequence = useMemo(() => ({ ids: visible.map((l) => l.id) }), [visible]);
   // Première sortie datée passée, pas encore confirmée
   const asking = member ? sorted.find((l) => awaitingConfirmation(l, now) && done.canMark(l)) : undefined;
@@ -305,6 +313,15 @@ function FolderView({ folder, links, virtual, onFolder }: {
             </label>
           </div>
         )}
+        <TagFilterRow
+          result={tagged}
+          allLabel={tagged.mixed ? "Tout" : "Toutes"}
+          noun={onlyCategory ? [onlyCategory.label.toLowerCase(), onlyCategory.plural.toLowerCase()] : ["idée", "idées"]}
+          onToggle={(c) => setTagIds(c.active ? tagIds.filter((id) => id !== c.id) : [...tagged.active, c.id])}
+          onClear={() => setTagIds([])}
+          onEdit={member && onlyCategory ? () => setEditingTags(true) : undefined}
+        />
+        {editingTags && onlyCategory && <TagSetEditor category={onlyCategory.key} onClose={() => setEditingTags(false)} />}
         {visible.length ? (
           // Les cartes passent l'ordre affiché à la fiche : on y glisse d'une idée à l'autre
           <IdeaSequenceContext value={sequence}>

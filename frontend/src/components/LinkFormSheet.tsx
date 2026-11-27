@@ -1,13 +1,15 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent, type SyntheticEvent } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type SyntheticEvent } from "react";
 import { useFeedback } from "./feedback";
 import * as api from "../lib/api";
 import { CATEGORIES, DEFAULT_CATEGORY, categoryMeta } from "../lib/categories";
 import { useMyData } from "../lib/data";
 import { formatShortDate, formatTime, hostname, safeImage } from "../lib/format";
-import { canEditFolder, extractUrl, tagCounts } from "../lib/links";
+import { canEditFolder, extractUrl } from "../lib/links";
 import { usePhotoUpload, type PhotoUpload } from "../lib/photo";
 import { PUBLISH_IDEA, PUBLISH_IDEA_IN_FOLDER } from "../lib/publish";
 import { useCanPublish, useSession } from "../lib/session";
+import { useTagSuggestions } from "../lib/tagHooks";
+import { carryTags, setFor, tagKey, withSuggested } from "../lib/tagSets";
 import { PublicFolderNote, PublishLockedNote } from "./VerifyEmailBanner";
 import type { CategoryKey, LinkInput, LinkPreview } from "../lib/types";
 import AgePicker from "./AgePicker";
@@ -15,6 +17,7 @@ import ServingsField from "./ServingsField";
 import Icon from "./Icon";
 import { PhotoInput, PhotoPreview } from "./PhotoUpload";
 import Sheet from "./Sheet";
+import { TagPicker } from "./Tags";
 import { Button, ErrorNote, Field, Spinner, TextArea, Toggle } from "./ui";
 import { DateField, DateSheet } from "./WheelPicker";
 
@@ -64,10 +67,11 @@ const replace = <T,>(current: T | undefined, _previousAuto: T | undefined, next:
 const NEW_FOLDER = "__new__";
 
 export default function LinkFormSheet({ onClose, initial, editing, removed, authorName, onSubmit }: LinkFormProps) {
-  const { folders, links, peers, upsertFolder, children } = useMyData();
+  const { folders, peers, upsertFolder, children, tagSets, reloadTagSets } = useMyData();
   const session = useSession();
   const [form, setForm] = useState<LinkInput>(initial);
-  const [tagDraft, setTagDraft] = useState("");
+  // Nouvelle idée : les tags suggérés d'après le titre sont cochés tant qu'on n'y touche pas
+  const [tagsTouched, setTagsTouched] = useState(editing || !!initial.tags?.length);
   // Nom du dossier en cours de création depuis le choix du dossier (null : fermé)
   const [newFolder, setNewFolder] = useState<string | null>(null);
   const [creatingFolder, setCreatingFolder] = useState(false);
@@ -94,7 +98,8 @@ export default function LinkFormSheet({ onClose, initial, editing, removed, auth
 
   const set = <K extends keyof LinkInput>(k: K, v: LinkInput[K]) => setForm((f) => ({ ...f, [k]: v }));
   const cat = categoryMeta(form.category);
-  const knownTags = useMemo(() => tagCounts(links).map(([t]) => t), [links]);
+  const suggestedTags = useTagSuggestions(form.category, form.title, form.description ?? "", !editing);
+  const tags = withSuggested(form.tags ?? [], suggestedTags, tagsTouched);
   const isRecipe = form.category === "LINK_CATEGORY_RECETTE";
   const isDated = DATED.includes(form.category) || !!form.eventDate;
 
@@ -178,12 +183,6 @@ export default function LinkFormSheet({ onClose, initial, editing, removed, auth
     }
   };
 
-  const addTag = (raw: string) => {
-    const t = raw.trim().replace(/^#/, "").toLowerCase();
-    if (!t) return;
-    setForm((f) => ((f.tags ?? []).includes(t) ? f : { ...f, tags: [...(f.tags ?? []), t].slice(0, 30) }));
-    setTagDraft("");
-  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -200,14 +199,15 @@ export default function LinkFormSheet({ onClose, initial, editing, removed, auth
     setSaving(true);
     setError("");
     try {
-      const pending = tagDraft.trim() ? [...(form.tags ?? []), tagDraft.trim().replace(/^#/, "").toLowerCase()] : form.tags;
       await onSubmit({
         ...form,
         title: form.title.trim(),
-        tags: [...new Set(pending)],
+        tags,
         ingredients: isRecipe ? ingredients.split("\n").map((s) => s.trim()).filter(Boolean) : form.ingredients,
         reminderEnabled: form.eventDate ? form.reminderEnabled : false,
       });
+      // Un tag « Autre » rejoint la liste de la catégorie pour la tribu
+      if (tags.some((t) => !setFor(tagSets, form.category).tags.some((x) => x.key === t))) void reloadTagSets();
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -248,7 +248,11 @@ export default function LinkFormSheet({ onClose, initial, editing, removed, auth
                   key={c.key}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => { set("category", c.key); setCategoryChosen(true); }}
+                  onClick={() => {
+                    // Un tag qui existe aussi dans la nouvelle catégorie reste coché
+                    setForm((f) => ({ ...f, category: c.key, tags: carryTags(tags.map(tagKey), setFor(tagSets, c.key)) }));
+                    setCategoryChosen(true);
+                  }}
                   className={`flex h-[38px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors ${active ? "bg-ecorce text-sable" : `${c.bg} ${c.ink}`}`}
                 >
                   <Icon name={c.icon} size={16} />
@@ -387,44 +391,13 @@ export default function LinkFormSheet({ onClose, initial, editing, removed, auth
           )}
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="f-tags" className="text-[13px] font-bold text-sec">Tags</label>
-          <div className="flex min-h-[52px] flex-wrap items-center gap-1.5 rounded-medium border-[1.5px] border-line-2 bg-card px-3 py-2 focus-within:border-terracotta">
-            {(form.tags ?? []).map((t) => (
-              <span key={t} className="flex items-center gap-1 rounded-[10px] bg-sable-2 py-1 pr-1 pl-2.5 text-[13px] text-sec">
-                #{t}
-                <button
-                  type="button"
-                  aria-label={`Retirer le tag ${t}`}
-                  onClick={() => set("tags", (form.tags ?? []).filter((x) => x !== t))}
-                  className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-line"
-                >
-                  <Icon name="close" size={12} />
-                </button>
-              </span>
-            ))}
-            <input
-              id="f-tags"
-              list="known-tags"
-              value={tagDraft}
-              onChange={(e) => setTagDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === ",") {
-                  e.preventDefault();
-                  addTag(tagDraft);
-                } else if (e.key === "Backspace" && !tagDraft && form.tags?.length) {
-                  set("tags", form.tags.slice(0, -1));
-                }
-              }}
-              onBlur={() => addTag(tagDraft)}
-              placeholder={form.tags?.length ? "" : "automne, plein-air…"}
-              className="min-w-[120px] flex-1 bg-transparent px-1 text-[15px] outline-none placeholder:text-muted"
-            />
-            <datalist id="known-tags">
-              {knownTags.map((t) => <option key={t} value={t} />)}
-            </datalist>
-          </div>
-        </div>
+        <TagPicker
+          category={form.category}
+          value={tags}
+          suggested={suggestedTags}
+          framed={false}
+          onChange={(t) => { setTagsTouched(true); set("tags", t); }}
+        />
 
         <AgePicker value={form.ageRange ?? ""} onChange={(v) => set("ageRange", v)} kids={children} />
 
