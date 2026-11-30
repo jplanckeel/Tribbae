@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.7.0](https://github.com/jplanckeel/Tribbae/compare/v0.6.0...v0.7.0) (2026-11-30)
+
+
+### Features
+
+* add shared tag logic for the web and android clients ([#172](https://github.com/jplanckeel/Tribbae/issues/172)) ([66a6ddf](https://github.com/jplanckeel/Tribbae/commit/66a6ddf283f20c1339edaa24da23032294ed2bca))
+* **android:** pick, filter and edit tags by category ([#174](https://github.com/jplanckeel/Tribbae/issues/174)) ([0f52d41](https://github.com/jplanckeel/Tribbae/commit/0f52d41edb585179c033edf7fa19feca59ee1b4d))
+* **backend:** serve assetlinks.json so android opens tribbae.fr links ([#78](https://github.com/jplanckeel/Tribbae/issues/78)) ([2e83f4d](https://github.com/jplanckeel/Tribbae/commit/2e83f4daebda2d2e89339f947cdeac3ea664b57f))
+* dictate several shopping items at once ([#163](https://github.com/jplanckeel/Tribbae/issues/163)) ([4387142](https://github.com/jplanckeel/Tribbae/commit/438714200be383380bcac701ce047b69dbe4a892))
+* **frontend:** pick, filter and edit tags by category ([#173](https://github.com/jplanckeel/Tribbae/issues/173)) ([4debfa1](https://github.com/jplanckeel/Tribbae/commit/4debfa147f4b9566c950ff9f363b7d0e4e7decf2))
+* merge the idee category into activite ([#167](https://github.com/jplanckeel/Tribbae/issues/167)) ([f04e7f4](https://github.com/jplanckeel/Tribbae/commit/f04e7f402d1b71b642eef8fb4d8be7c89b22bab1))
+* **tags:** add tag lists by category for each tribe ([#171](https://github.com/jplanckeel/Tribbae/issues/171)) ([13ea885](https://github.com/jplanckeel/Tribbae/commit/13ea8852c2556850556c4f3f2e5db211f237baec))
+
+
+### Dependencies
+
+* Bump appfunctions from 1.0.0-rc01 to 1.0.0 ([#157](https://github.com/jplanckeel/Tribbae/issues/157)) ([0fc358b](https://github.com/jplanckeel/Tribbae/commit/0fc358b8373774a92f92d1b36d3283365bc51dfb))
+* Bump go.mongodb.org/mongo-driver/v2 from 2.10.0 to 2.10.1 in /backend in the go-patch group across 1 directory ([#153](https://github.com/jplanckeel/Tribbae/issues/153)) ([aa09e9c](https://github.com/jplanckeel/Tribbae/commit/aa09e9cf2a79b80e39ad39e80758ce0f24697f31))
+* Bump the actions-minor group across 1 directory with 2 updates ([#155](https://github.com/jplanckeel/Tribbae/issues/155)) ([744ec14](https://github.com/jplanckeel/Tribbae/commit/744ec144ddc3b375b98f49776666d4b22a9b46bb))
+* Bump the go-minor group across 1 directory with 3 updates ([#154](https://github.com/jplanckeel/Tribbae/issues/154)) ([09a00a8](https://github.com/jplanckeel/Tribbae/commit/09a00a8694bcbdaa8ca65e31a36838d578ef4bd9))
+* Bump the kotlin-patch group with 2 updates ([#170](https://github.com/jplanckeel/Tribbae/issues/170)) ([987eb6d](https://github.com/jplanckeel/Tribbae/commit/987eb6d87642e29df112c1d5e37fc64c4193a9a4))
+
 ## [0.6.0](https://github.com/jplanckeel/Tribbae/compare/v0.5.0...v0.6.0) (2026-11-26)
 
 
