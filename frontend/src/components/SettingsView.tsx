@@ -27,6 +27,8 @@ export default function SettingsView(p: {
   onChildren: () => void;
   onFollowing: () => void;
   onBlocked: () => void;
+  /** Tags par catégorie de la tribu. */
+  onTags: () => void;
   onApps: () => void;
   onPassword: () => void;
   onExport: () => void;
@@ -61,6 +63,7 @@ export default function SettingsView(p: {
           <Row icon="tipi" label="Nom de la tribu" sub={`La tribu ${p.tribeName}`} onClick={p.onRename} />
           <Row icon="people" label="Membres et invitations" value={p.membersLabel} onClick={p.onMembers} />
           <Row icon="person" label="Les enfants" value={p.childrenLabel} onClick={p.onChildren} />
+          <Row icon="tag" label="Tags" sub="Les listes de chaque catégorie" onClick={p.onTags} />
           <Row icon="heart" label="Tribus suivies" value={p.followingCount === undefined ? undefined : String(p.followingCount)} onClick={p.onFollowing} />
           <Row icon="block" label="Comptes bloqués" onClick={p.onBlocked} last />
         </Group>

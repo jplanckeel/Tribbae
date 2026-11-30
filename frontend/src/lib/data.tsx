@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import * as api from "./api";
 import { useSession } from "./session";
+import type { TagSet } from "./tagSets";
 import type { Child, Folder, Link, Tribe } from "./types";
 
 // Données de l'utilisateur connecté et de sa tribu (idées, dossiers, enfants),
@@ -13,6 +14,12 @@ interface MyData {
   children: Child[];
   /** Tribu de l'utilisateur (nom affiché, membres). */
   tribe?: Tribe;
+  /** Tags par catégorie de la tribu (vide : listes de départ, voir setFor). */
+  tagSets: TagSet[];
+  /** Une liste modifiée (réglages, renommage) remplace la précédente. */
+  setTagSet: (s: TagSet) => void;
+  /** Relit les listes (un tag « Autre » vient d'être ajouté par le serveur). */
+  reloadTagSets: () => Promise<void>;
   /**
    * Comptes dont l'utilisateur voit et modifie le contenu : lui-même et les
    * membres de sa tribu qui ont confirmé le partage.
@@ -44,10 +51,11 @@ interface Loaded {
   folders: Folder[];
   children: Child[];
   tribe?: Tribe;
+  tagSets: TagSet[];
   error?: Error;
 }
 
-const EMPTY: Loaded = { key: "", links: [], folders: [], children: [] };
+const EMPTY: Loaded = { key: "", links: [], folders: [], children: [], tagSets: [] };
 
 export function DataProvider({ children: node }: { children: ReactNode }) {
   const session = useSession();
@@ -64,8 +72,9 @@ export function DataProvider({ children: node }: { children: ReactNode }) {
       api.folders.list(),
       api.children.list().catch(() => []),
       api.tribe.get().catch(() => undefined),
+      api.tagSets.get().catch(() => []),
     ])
-      .then(([links, folders, children, tribe]) => alive && setState({ key, links, folders, children, tribe }))
+      .then(([links, folders, children, tribe, tagSets]) => alive && setState({ key, links, folders, children, tribe, tagSets }))
       .catch((error: Error) => alive && setState((s) => ({ ...s, key, error })));
     return () => {
       alive = false;
@@ -92,6 +101,14 @@ export function DataProvider({ children: node }: { children: ReactNode }) {
       })),
     [],
   );
+  const setTagSet = useCallback(
+    (t: TagSet) => setState((s) => ({ ...s, tagSets: [...s.tagSets.filter((x) => x.category !== t.category), t] })),
+    [],
+  );
+  const reloadTagSets = useCallback(async () => {
+    const tagSets = await api.tagSets.get().catch(() => undefined);
+    if (tagSets) setState((s) => ({ ...s, tagSets }));
+  }, []);
   const reloadChildren = useCallback(async () => {
     const children = await api.children.list();
     setState((s) => ({ ...s, children }));
@@ -117,6 +134,9 @@ export function DataProvider({ children: node }: { children: ReactNode }) {
       folders: current.folders,
       children: current.children,
       tribe: current.tribe,
+      tagSets: current.tagSets,
+      setTagSet,
+      reloadTagSets,
       peers,
       isTribePeer,
       setTribe,
@@ -124,7 +144,7 @@ export function DataProvider({ children: node }: { children: ReactNode }) {
       error: state.key === key ? current.error : undefined,
       reload, upsertLink, removeLink, upsertFolder, removeFolder, reloadChildren,
     }),
-    [current, peers, isTribePeer, setTribe, loading, state.key, key, reload, upsertLink, removeLink, upsertFolder, removeFolder, reloadChildren],
+    [current, peers, isTribePeer, setTribe, loading, state.key, key, reload, upsertLink, removeLink, upsertFolder, removeFolder, reloadChildren, setTagSet, reloadTagSets],
   );
   return <DataContext.Provider value={value}>{node}</DataContext.Provider>;
 }

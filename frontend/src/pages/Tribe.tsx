@@ -21,6 +21,7 @@ import { useAsync } from "../lib/useAsync";
 import Seo from "../components/Seo";
 import SettingsView from "../components/SettingsView";
 import BlockedSheet from "../components/BlockedSheet";
+import { TagSetsSheet } from "../components/TagSetEditor";
 import { Page } from "../components/Shell";
 
 const CARD = "rounded-large bg-card shadow-[0_1px_0_rgba(58,33,27,0.06),0_8px_24px_rgba(58,33,27,0.06)]";
@@ -73,6 +74,7 @@ export default function Tribe() {
   const closeSettings = () => ((location.state as { fromTribe?: boolean } | null)?.fromTribe ? navigate(-1) : openPanel(null));
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [blockedOpen, setBlockedOpen] = useState(false);
+  const [tagsOpen, setTagsOpen] = useState(false);
   // Applications connectées ouvertes depuis les Réglages : on y revient en fermant
   const [appsFromSettings, setAppsFromSettings] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -185,6 +187,7 @@ export default function Tribe() {
           onChildren={() => { closeSettings(); setTab("foyer"); }}
           onFollowing={() => setFollowingOpen(true)}
           onBlocked={() => setBlockedOpen(true)}
+          onTags={() => setTagsOpen(true)}
           onApps={() => setAppsFromSettings(true)}
           onPassword={() => void sendPasswordLink()}
           onExport={() => void exportData()}
@@ -432,6 +435,7 @@ export default function Tribe() {
 
       {deleteOpen && <DeleteAccountSheet onClose={() => setDeleteOpen(false)} />}
       {blockedOpen && <BlockedSheet onClose={() => setBlockedOpen(false)} />}
+      {tagsOpen && <TagSetsSheet onClose={() => setTagsOpen(false)} />}
       {(appsOpen || appsFromSettings) && <ConnectedAppsSheet onClose={() => (appsFromSettings ? setAppsFromSettings(false) : openPanel(null))} />}
       {kid && (
         <KidSheet

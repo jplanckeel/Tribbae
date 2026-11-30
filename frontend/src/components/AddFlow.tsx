@@ -11,8 +11,10 @@ import { canEditFolder, extractUrl, toInput } from "../lib/links";
 import { usePhotoUpload } from "../lib/photo";
 import { PUBLISH_IDEA, PUBLISH_IDEA_IN_FOLDER } from "../lib/publish";
 import { useCanPublish, useSession } from "../lib/session";
+import { useTagSuggestions } from "../lib/tagHooks";
+import { carryTags, setFor, tagKey, withSuggested } from "../lib/tagSets";
 import { PublicFolderNote, PublishLockedNote } from "./VerifyEmailBanner";
-import type { Folder, Link, LinkInput, LinkPreview } from "../lib/types";
+import type { CategoryKey, Folder, Link, LinkInput, LinkPreview } from "../lib/types";
 import { FolderGlyph } from "./FolderCover";
 import FolderPicker from "./FolderPicker";
 import ServingsField from "./ServingsField";
@@ -20,6 +22,7 @@ import Icon, { type IconName } from "./Icon";
 import { TipiMark } from "./Logo";
 import { PhotoInput, PhotoPreview } from "./PhotoUpload";
 import Sheet from "./Sheet";
+import { TagPicker } from "./Tags";
 import { Avatar, ErrorNote, Field, TextArea, Toggle } from "./ui";
 
 // Parcours « Ajouter une idée » (maquette « Ajouter une idée v2 ») :
@@ -53,12 +56,14 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
 }) {
   const session = useSession();
   const navigate = useNavigate();
-  const { links, folders, peers, upsertLink, upsertFolder } = useMyData();
+  const { links, folders, peers, upsertLink, upsertFolder, tagSets, reloadTagSets } = useMyData();
 
   const [step, setStep] = useState<Step>("choose");
   const [mode, setMode] = useState<Mode>("link");
   const [draft, setDraft] = useState<LinkInput>(() => blank(preset));
   const [catChosen, setCatChosen] = useState(false);
+  // Tags : les suggestions d'après le titre sont cochées tant qu'on n'y touche pas
+  const [tagsTouched, setTagsTouched] = useState(false);
   const [folderId, setFolderId] = useState<string | undefined>(preset);
   const [preview, setPreview] = useState<PreviewState>({ status: "idle" });
   const [clip, setClip] = useState<string>();
@@ -108,6 +113,12 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
   const canPublish = useCanPublish();
   const { confirm } = useFeedback();
   const cat = categoryMeta(draft.category);
+  const suggestedTags = useTagSuggestions(draft.category, draft.title, draft.description ?? "", step === "sort");
+  const tags = withSuggested(draft.tags ?? [], suggestedTags, tagsTouched);
+  const chooseCategory = (category: CategoryKey) => {
+    set({ category, tags: carryTags(tags.map(tagKey), setFor(tagSets, category)) });
+    setCatChosen(true);
+  };
   const recent = useMemo(
     () => links.filter((l) => l.ownerId && l.ownerId !== session?.userId && peers.has(l.ownerId)).sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))[0],
     [links, peers, session?.userId],
@@ -171,8 +182,10 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
     setSaving(true);
     setError("");
     try {
-      const link = await api.links.create({ ...withIngredients(draft), title, folderId: folderId || undefined });
+      const link = await api.links.create({ ...withIngredients(draft), tags, title, folderId: folderId || undefined });
       upsertLink(link);
+      // Un tag « Autre » rejoint la liste de la catégorie pour la tribu
+      if (tags.some((t) => !setFor(tagSets, draft.category).tags.some((x) => x.key === t))) void reloadTagSets();
       setCreated(link);
       setStep("done");
     } catch (e) {
@@ -185,6 +198,7 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
   const again = () => {
     setDraft(blank(preset));
     setCatChosen(false);
+    setTagsTouched(false);
     setFolderId(preset);
     setPreview({ status: "idle" });
     setCreated(undefined);
@@ -451,7 +465,7 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
                     key={c.key}
                     type="button"
                     aria-pressed={on}
-                    onClick={() => { set({ category: c.key }); setCatChosen(true); }}
+                    onClick={() => chooseCategory(c.key)}
                     className={`flex h-10 items-center gap-1.5 rounded-[13px] px-3.5 text-sm font-bold transition-all duration-[450ms] ease-[cubic-bezier(.34,1.56,.64,1)] ${on ? "scale-105 bg-ecorce text-sable" : `${c.bg} ${c.ink}`}`}
                   >
                     <Icon name={c.icon} size={16} />
@@ -461,6 +475,13 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
               })}
             </div>
           </div>
+
+          <TagPicker
+            category={draft.category}
+            value={tags}
+            suggested={suggestedTags}
+            onChange={(t) => { setTagsTouched(true); set({ tags: t }); }}
+          />
 
           {/* Sans eux, la recette n'arrive pas dans la liste de courses */}
           {isRecipe && (
@@ -517,8 +538,8 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
             />
           </div>
 
-          <button type="button" onClick={() => onMore({ ...withIngredients(draft), folderId: folderId || undefined })} className="self-start text-sm font-bold text-terracotta">
-            Plus de détails (date, prix, lieu, tags…)
+          <button type="button" onClick={() => onMore({ ...withIngredients(draft), tags, folderId: folderId || undefined })} className="self-start text-sm font-bold text-terracotta">
+            Plus de détails (date, prix, lieu…)
           </button>
           {error && <ErrorNote>{error}</ErrorNote>}
         </div>

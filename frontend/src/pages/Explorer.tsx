@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { AiCard, FolderCard, GridCard, IdeaCard, ListCard, RowCard } from "../components/cards";
 import { useComposer } from "../components/Composer";
@@ -104,8 +104,9 @@ export default function Explorer() {
     }
   };
   const setCats = (keys: string[]) =>
-    update({ cat: keys.map((k) => CATEGORIES.find((c) => c.key === k)!.slug).join(",") || undefined });
-  const reset = () => update({ cat: undefined, age: undefined, budget: undefined, quand: undefined, tri: undefined });
+    // Les tags choisis sont ceux d'une catégorie : on les oublie en changeant de catégorie
+    update({ cat: keys.map((k) => CATEGORIES.find((c) => c.key === k)!.slug).join(",") || undefined, tags: undefined });
+  const reset = () => update({ cat: undefined, age: undefined, budget: undefined, quand: undefined, tri: undefined, tags: undefined });
 
   // Champ de recherche local, resynchronisé si l'URL change (retour arrière…)
   const [draft, setDraft] = useState(filters.q);
@@ -128,7 +129,20 @@ export default function Explorer() {
     () => Promise.all(CATEGORIES.map((c) => api.community.links(c.key, 100))).then((lists) => lists.flat()),
     [],
   );
-  const pool = useMemo(() => (all.data ?? []).filter((l) => matchesOther(l, filters)), [all.data, params]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Une catégorie choisie : filtre par tags de départ (les mêmes pour toutes les
+  // familles), fait par le serveur pour aller au-delà des 100 idées chargées
+  const singleKey = filters.cats.length === 1 ? filters.cats[0] : undefined;
+  const tagKeys = singleKey ? (params.get("tags") ?? "").split(",").filter(Boolean) : [];
+  const tagParam = tagKeys.join(",");
+  const communityTags = useAsync(() => (singleKey ? api.community.tags(singleKey) : Promise.resolve([])), [singleKey]);
+  const tagged = useAsync(
+    () => (singleKey && tagParam ? api.community.links(singleKey, 100, tagParam.split(",")) : Promise.resolve(null)),
+    [singleKey, tagParam],
+  );
+  const pool = useMemo(
+    () => (tagged.data ?? all.data ?? []).filter((l) => matchesOther(l, filters)),
+    [all.data, tagged.data, params], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const counts = useMemo(() => {
     const m = new Map<string, number>();
     for (const l of pool) m.set(normalizeCategory(l.category), (m.get(normalizeCategory(l.category)) ?? 0) + 1);
@@ -146,7 +160,15 @@ export default function Explorer() {
   }, [pool, params, mine]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const single = filters.cats.length === 1 ? CATEGORIES.find((c) => c.key === filters.cats[0]) : undefined;
+  const tagRow = single && view === "idees" && (communityTags.data?.length ?? 0) > 0 ? (
+    <CommunityTagRow
+      tags={communityTags.data ?? []}
+      selected={tagKeys}
+      onChange={(keys) => update({ tags: keys.join(",") || undefined })}
+    />
+  ) : null;
   const props: LayoutProps = {
+    tagRow,
     view,
     filters,
     draft,
@@ -155,7 +177,7 @@ export default function Explorer() {
     list,
     mine,
     counts,
-    loading: all.loading,
+    loading: all.loading || tagged.loading,
     error: all.error,
     reload: all.reload,
     update,
@@ -179,6 +201,8 @@ export default function Explorer() {
 }
 
 interface LayoutProps {
+  /** Ligne des tags de départ d'une catégorie (Explorer › Recettes). */
+  tagRow: ReactNode;
   view: "idees" | "dossiers";
   filters: Filters;
   draft: string;
@@ -352,6 +376,7 @@ function ExplorerMobile(p: LayoutProps) {
             </div>
           ) : (
             <>
+              {p.tagRow}
               <MyResults key={filters.q} list={p.mine} />
               <span className="text-[13px]"><ResultCount n={p.list.length} q={filters.q} /></span>
               {p.list.length === 0 ? (
@@ -544,6 +569,7 @@ function ExplorerDesktop(p: LayoutProps) {
           </aside>
 
           <section aria-label="Résultats" className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
+            {p.tagRow}
             <MyResults key={filters.q} list={p.mine} />
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <span className="text-[15px]">{!p.loading && !p.error && <ResultCount n={p.list.length} q={filters.q} />}</span>
@@ -629,5 +655,45 @@ function FoldersView({ q, desktop }: { q: string; desktop: boolean }) {
         </Button>
       )}
     </>
+  );
+}
+
+/**
+ * Explorer › une catégorie : les tags de départ présents dans la communauté,
+ * du plus au moins utilisé. Plusieurs tags = les idées qui les ont tous.
+ */
+function CommunityTagRow({ tags, selected, onChange }: {
+  tags: { key: string; label: string; count: number }[];
+  selected: string[];
+  onChange: (keys: string[]) => void;
+}) {
+  const idle = "bg-card text-ecorce shadow-[inset_0_0_0_1.5px_var(--color-line-2)]";
+  return (
+    <div role="group" aria-label="Filtrer par tags" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
+      <button
+        type="button"
+        aria-pressed={!selected.length}
+        onClick={() => onChange([])}
+        className={`h-9 shrink-0 rounded-xl px-3 text-[13px] whitespace-nowrap ${!selected.length ? "bg-ecorce font-bold text-sable" : `font-semibold ${idle}`}`}
+      >
+        Toutes
+      </button>
+      {tags.map((t) => {
+        const on = selected.includes(t.key);
+        return (
+          <button
+            key={t.key}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(on ? selected.filter((k) => k !== t.key) : [...selected, t.key])}
+            className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold whitespace-nowrap ${on ? "bg-ecorce text-sable" : idle}`}
+          >
+            {on && <Icon name="check" size={15} />}
+            {t.label}
+            {!on && <span className="font-medium opacity-65">{t.count.toLocaleString("fr-FR")}</span>}
+          </button>
+        );
+      })}
+    </div>
   );
 }

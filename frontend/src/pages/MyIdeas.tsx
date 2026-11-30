@@ -1,19 +1,23 @@
 import { useMemo, useState } from "react";
 import { Link as RouterLink, useSearchParams } from "react-router";
-import { FolderCard, GridCard, PinnedFolderCard, RowCard } from "../components/cards";
+import { FolderCard, GridCard, PinnedFolderCard } from "../components/cards";
 import { useComposer } from "../components/Composer";
 import Icon from "../components/Icon";
 import { Page } from "../components/Shell";
+import TagSetEditor from "../components/TagSetEditor";
+import { TagsImportBanner } from "../components/TagQueue";
+import { TagFilterRow } from "../components/Tags";
 import { Button, EmptyState, ErrorNote, PageHeader, PageSpinner } from "../components/ui";
 import * as api from "../lib/api";
-import { categoryBySlug, normalizeCategory } from "../lib/categories";
+import { CATEGORIES, categoryBySlug, normalizeCategory, type CategoryMeta } from "../lib/categories";
 import { useMyData } from "../lib/data";
 import { viewOf } from "../lib/shopping";
 import { useShopping } from "../lib/shoppingStore";
 import { plural } from "../lib/format";
 import { countdown, keyDateOf } from "../lib/folderStyle";
-import { byRecent, tagCounts } from "../lib/links";
-import type { Folder, Link } from "../lib/types";
+import { byRecent } from "../lib/links";
+import { chipId, tagFilter } from "../lib/tagSets";
+import type { CategoryKey, Folder, Link } from "../lib/types";
 import { useAsync } from "../lib/useAsync";
 import Seo from "../components/Seo";
 
@@ -41,7 +45,7 @@ const TABS = [
 ] as const;
 
 export default function MyIdeas() {
-  const { links, folders, loading, error, reload } = useMyData();
+  const { links, folders, loading, error, reload, tagSets } = useMyData();
   const { newFolder, newLink } = useComposer();
   const [params, setParams] = useSearchParams();
   // « favoris » : ancien nom de l'onglet, resté dans les liens déjà enregistrés
@@ -49,7 +53,7 @@ export default function MyIdeas() {
   const tab = TABS.find((t) => t.key === vue)?.key ?? "dossiers";
   const liked = useAsync(() => api.links.liked(), []);
   const cat = categoryBySlug(params.get("cat") ?? undefined);
-  const tag = params.get("tag") ?? "";
+  const tags = params.getAll("tag");
   const [folderSort, setFolderSort] = useState<FolderSort>("recent");
 
   const setTab = (key: string) => setParams(key === "dossiers" ? {} : { vue: key }, { replace: true });
@@ -62,7 +66,7 @@ export default function MyIdeas() {
   const loose = links.filter((l) => !l.folderId);
   const pinned = folders.filter((f) => f.pinned);
   const others = sortFolders(folders.filter((f) => !f.pinned), folderSort);
-  const tagTotal = useMemo(() => tagCounts(links).length, [links]);
+  const tagTotal = useMemo(() => tagFilter(links, [], tagSets).chips.length, [links, tagSets]);
   const tabCounts: Record<string, number> = { dossiers: folders.length, jaime: liked.data?.length ?? 0, tags: tagTotal };
   // « Les courses » de la tribu : la carte passe en tête quand le menu n'est pas vide
   const shopping = useShopping();
@@ -71,40 +75,19 @@ export default function MyIdeas() {
 
   if (loading && !links.length && !folders.length) return <PageSpinner />;
 
-  // Vue filtrée par catégorie (depuis les tuiles de l'accueil)
+  // Vue filtrée par catégorie (depuis les tuiles de l'accueil), affinée par tags
   if (cat) {
-    const list = links.filter((l) => normalizeCategory(l.category) === cat.key).sort(byRecent);
     return (
-      <Page>
-        <Seo title={`Mes ${cat.plural.toLowerCase()} · Tribbae`} noindex />
-        <div className="flex items-center gap-3">
-          <RouterLink to="/mes-idees" aria-label="Retour à mes idées" className="flex h-11 w-11 items-center justify-center rounded-full bg-card shadow-soft hover:bg-sable-2">
-            <Icon name="chevronLeft" size={22} />
-          </RouterLink>
-          <span className={`flex h-11 w-11 items-center justify-center rounded-[14px] ${cat.bg} ${cat.ic}`}>
-            <Icon name={cat.icon} size={22} />
-          </span>
-          <div className="flex flex-col">
-            <h1 className="font-display text-[28px] leading-tight font-extrabold tracking-[-0.6px]">{cat.plural}</h1>
-            <span className="text-sm text-sec">{plural(list.length, "idée", "idées")} dans la tribu</span>
-          </div>
-        </div>
-        {list.length ? (
-          <div className="columns-2 gap-3 md:columns-3 lg:columns-4">
-            {list.map((l, i) => <GridCard key={l.id} link={l} index={i} />)}
-          </div>
-        ) : (
-          <EmptyState
-            icon={cat.icon}
-            title={`Aucune ${cat.label.toLowerCase()} pour l'instant`}
-            action={<Button icon="plus" onClick={() => newLink({ category: cat.key })}>Ajouter</Button>}
-          />
-        )}
-        <RouterLink to={`/category/${cat.slug}`} className="flex items-center gap-2 self-start text-sm font-bold text-terracotta">
-          <Icon name="compass" size={18} />
-          Voir les {cat.plural.toLowerCase()} de la communauté
-        </RouterLink>
-      </Page>
+      <CategoryIdeas
+        cat={cat}
+        selected={tags}
+        onTags={(next) => {
+          const p = new URLSearchParams({ cat: cat.slug });
+          for (const k of next) p.append("tag", k);
+          setParams(p, { replace: true });
+        }}
+        onAdd={() => newLink({ category: cat.key })}
+      />
     );
   }
 
@@ -115,6 +98,8 @@ export default function MyIdeas() {
         title="Mes idées"
         subtitle={[plural(links.length, "idée", "idées"), plural(folders.length, "dossier", "dossiers"), plural(tagTotal, "tag", "tags")].join(" · ")}
       />
+
+      <TagsImportBanner />
 
       {error && (
         <div className="flex items-center gap-3">
@@ -227,7 +212,7 @@ export default function MyIdeas() {
           onUnliked={(id) => liked.setData((list) => (list ?? []).filter((l) => l.id !== id))}
         />
       )}
-      {tab === "tags" && <Tags selected={tag} onSelect={(t) => setParams(t ? { vue: "tags", tag: t } : { vue: "tags" }, { replace: true })} />}
+      {tab === "tags" && <TagsByCategory />}
     </Page>
   );
 }
@@ -269,37 +254,102 @@ function Liked({ list, loading, error, onRetry, onUnliked }: {
   );
 }
 
-function Tags({ selected, onSelect }: { selected: string; onSelect: (t: string) => void }) {
-  const { links } = useMyData();
-  const tags = useMemo(() => tagCounts(links), [links]);
-  const list = selected ? links.filter((l) => l.tags?.includes(selected)).sort(byRecent) : [];
-
-  if (!tags.length) {
-    return <EmptyState icon="tag" title="Aucun tag" text="Ajoutez des tags à vos idées (#automne, #pluie…) pour les retrouver par thème." />;
-  }
+/** Onglet Tags : les tags utilisés, rangés par catégorie ; un toucher ouvre la catégorie filtrée. */
+function TagsByCategory() {
+  const { links, tagSets } = useMyData();
+  const [editing, setEditing] = useState<CategoryKey | null>(null);
+  const groups = useMemo(
+    () => CATEGORIES.map((c) => ({ cat: c, chips: tagFilter(links.filter((l) => l.category === c.key), [], tagSets).chips })).filter((g) => g.chips.length),
+    [links, tagSets],
+  );
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap gap-2">
-        {tags.map(([t, n]) => {
-          const on = t === selected;
-          return (
-            <button
-              key={t}
-              type="button"
-              aria-pressed={on}
-              onClick={() => onSelect(on ? "" : t)}
-              className={`rounded-[10px] px-3 py-1.5 text-sm transition-colors ${on ? "bg-ecorce font-semibold text-sable" : "bg-sable-2 text-sec hover:bg-line"}`}
-            >
-              #{t} <span className="opacity-60">{n}</span>
+      {groups.length ? groups.map(({ cat, chips }) => (
+        <section key={cat.key} className="flex flex-col gap-2">
+          <div className="flex items-center gap-2">
+            <span className={`flex h-8 w-8 items-center justify-center rounded-[10px] ${cat.bg} ${cat.ic}`}><Icon name={cat.icon} size={17} /></span>
+            <RouterLink to={`/mes-idees?cat=${cat.slug}`} className="font-display text-lg font-bold">{cat.plural}</RouterLink>
+            <button type="button" onClick={() => setEditing(cat.key)} aria-label={`Modifier les tags des ${cat.plural.toLowerCase()}`} className="ml-auto flex h-9 w-9 items-center justify-center rounded-xl bg-sable-2 text-sec hover:text-ecorce">
+              <Icon name="pencil" size={16} />
             </button>
-          );
-        })}
-      </div>
-      {selected && (
-        <div className="grid gap-2.5 md:grid-cols-2">
-          {list.map((l) => <RowCard key={l.id} link={l} />)}
-        </div>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {chips.map((c) => (
+              <RouterLink
+                key={c.id}
+                to={`/mes-idees?cat=${cat.slug}&tag=${encodeURIComponent(c.key)}`}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-card px-3 text-[13px] font-semibold shadow-[inset_0_0_0_1.5px_var(--color-line-2)] hover:bg-sable-2"
+              >
+                {c.label}<span className="font-medium opacity-65">{c.count}</span>
+              </RouterLink>
+            ))}
+          </div>
+        </section>
+      )) : (
+        <EmptyState icon="tag" title="Aucun tag" text="Cochez des tags quand vous rangez une idée (dessert, dehors, jour de pluie…) pour la retrouver d'un geste." />
       )}
+      {editing && <TagSetEditor category={editing} onClose={() => setEditing(null)} />}
     </div>
+  );
+}
+
+/** Idées de la tribu dans une catégorie, avec la ligne de tags pour affiner. */
+function CategoryIdeas({ cat, selected, onTags, onAdd }: {
+  cat: CategoryMeta;
+  selected: string[];
+  onTags: (keys: string[]) => void;
+  onAdd: () => void;
+}) {
+  const { links, tagSets } = useMyData();
+  const [editing, setEditing] = useState(false);
+  const inCat = useMemo(() => links.filter((l) => normalizeCategory(l.category) === cat.key).sort(byRecent), [links, cat.key]);
+  const result = useMemo(() => tagFilter(inCat, selected.map((k) => chipId(cat.key, k)), tagSets), [inCat, selected, cat.key, tagSets]);
+  const noun: [string, string] = [cat.label.toLowerCase(), cat.plural.toLowerCase()];
+  return (
+    <Page>
+      <Seo title={`Mes ${cat.plural.toLowerCase()} · Tribbae`} noindex />
+      <div className="flex items-center gap-3">
+        <RouterLink to="/mes-idees" aria-label="Retour à mes idées" className="flex h-11 w-11 items-center justify-center rounded-full bg-card shadow-soft hover:bg-sable-2">
+          <Icon name="chevronLeft" size={22} />
+        </RouterLink>
+        <span className={`flex h-11 w-11 items-center justify-center rounded-[14px] ${cat.bg} ${cat.ic}`}>
+          <Icon name={cat.icon} size={22} />
+        </span>
+        <div className="flex flex-col">
+          <h1 className="font-display text-[28px] leading-tight font-extrabold tracking-[-0.6px]">{cat.plural}</h1>
+          <span className="text-sm text-sec">{plural(inCat.length, "idée", "idées")} dans la tribu</span>
+        </div>
+      </div>
+      {result.chips.length ? (
+        <TagFilterRow
+          result={result}
+          noun={noun}
+          onToggle={(c) => onTags(c.active ? selected.filter((k) => k !== c.key) : [...result.active.map((id) => id.split("|")[1]), c.key])}
+          onClear={() => onTags([])}
+          onEdit={() => setEditing(true)}
+        />
+      ) : inCat.length > 0 && (
+        <p className="flex flex-wrap items-center gap-x-2 text-sm text-sec">
+          Cochez des tags sur vos {cat.plural.toLowerCase()} pour les retrouver ici d'un geste.
+          <button type="button" onClick={() => setEditing(true)} className="font-bold text-terracotta-dark">Voir les tags</button>
+        </p>
+      )}
+      {result.list.length ? (
+        <div className="columns-2 gap-3 md:columns-3 lg:columns-4">
+          {result.list.map((l, i) => <GridCard key={l.id} link={l} index={i} />)}
+        </div>
+      ) : (
+        <EmptyState
+          icon={cat.icon}
+          title={`Aucune ${cat.label.toLowerCase()} pour l'instant`}
+          action={<Button icon="plus" onClick={onAdd}>Ajouter</Button>}
+        />
+      )}
+      <RouterLink to={`/category/${cat.slug}`} className="flex items-center gap-2 self-start text-sm font-bold text-terracotta">
+        <Icon name="compass" size={18} />
+        Voir les {cat.plural.toLowerCase()} de la communauté
+      </RouterLink>
+      {editing && <TagSetEditor category={cat.key} onClose={() => setEditing(false)} />}
+    </Page>
   );
 }

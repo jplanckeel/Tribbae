@@ -387,7 +387,7 @@ function MyIdeasScreen({ family, liked, menuCount, toBuy, isDone, onShopping, on
         ))}
       {view === "tags" && (
         <div className="flex flex-wrap gap-1.5">
-          {tags.map((t) => <span key={t} className="rounded-full bg-card px-3 py-1.5 text-[12px] font-semibold shadow-card">#{t}</span>)}
+          {tags.map((t) => <span key={t} className="rounded-full bg-card px-3 py-1.5 text-[12px] font-semibold shadow-card">{t}</span>)}
         </div>
       )}
     </div>
