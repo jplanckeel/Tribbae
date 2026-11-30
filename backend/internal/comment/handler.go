@@ -2,6 +2,7 @@ package comment
 
 import (
 	"context"
+	"errors"
 	"log"
 	"strings"
 	"unicode/utf8"
@@ -23,6 +24,13 @@ type Handler struct {
 	pb.UnimplementedCommentServiceServer
 	svc     *Service
 	canView LinkVisibility
+	// blocked : comptes bloqués par l'utilisateur, dont on cache les commentaires
+	blocked func(ctx context.Context, userID string) map[string]bool
+}
+
+// SetBlocked branche le blocage entre comptes (modération).
+func (h *Handler) SetBlocked(fn func(ctx context.Context, userID string) map[string]bool) {
+	h.blocked = fn
 }
 
 // NewHandler crée le handler ; canView restreint les commentaires aux liens
@@ -114,10 +122,16 @@ func (h *Handler) GetComments(ctx context.Context, req *pb.GetCommentsRequest) (
 		return nil, status.Errorf(codes.Internal, "failed to get comments")
 	}
 
-	// Convert to proto
+	// Convert to proto, sans les commentaires des comptes bloqués
+	blocked := map[string]bool{}
+	if userID, err := interceptor.UserIDFromContext(ctx); err == nil && h.blocked != nil {
+		blocked = h.blocked(ctx, userID)
+	}
 	protoComments := make([]*pb.Comment, 0, len(comments))
 	for _, comment := range comments {
-		protoComments = append(protoComments, h.toProto(comment))
+		if !blocked[comment.UserID] {
+			protoComments = append(protoComments, h.toProto(comment))
+		}
 	}
 
 	return &pb.GetCommentsResponse{Comments: protoComments}, nil
@@ -138,16 +152,15 @@ func (h *Handler) DeleteComment(ctx context.Context, req *pb.DeleteCommentReques
 
 	// Delete comment
 	if err := h.svc.DeleteComment(ctx, req.CommentId, userID); err != nil {
-		log.Printf("ERROR: Failed to delete comment: %v", err)
-		if err.Error() == "invalid comment id" {
-			return nil, status.Errorf(codes.InvalidArgument, "invalid comment id")
+		switch {
+		case errors.Is(err, ErrInvalidID):
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		case errors.Is(err, ErrNotFound):
+			return nil, status.Error(codes.NotFound, err.Error())
+		case errors.Is(err, ErrNotAllowed):
+			return nil, status.Error(codes.PermissionDenied, err.Error())
 		}
-		if err.Error() == "comment not found" {
-			return nil, status.Errorf(codes.NotFound, "comment not found")
-		}
-		if err.Error() == "not authorized to delete this comment" {
-			return nil, status.Errorf(codes.PermissionDenied, "not authorized to delete this comment")
-		}
+		log.Printf("comment: delete: %v", err)
 		return nil, status.Errorf(codes.Internal, "failed to delete comment")
 	}
 
@@ -167,7 +180,13 @@ func (h *Handler) GetCommentCount(ctx context.Context, req *pb.GetCommentCountRe
 	}
 
 	// Get comment count
-	count, err := h.svc.GetCommentCount(ctx, req.LinkId)
+	var exclude []string
+	if userID, err := interceptor.UserIDFromContext(ctx); err == nil && h.blocked != nil {
+		for id := range h.blocked(ctx, userID) {
+			exclude = append(exclude, id)
+		}
+	}
+	count, err := h.svc.GetCommentCount(ctx, req.LinkId, exclude)
 	if err != nil {
 		log.Printf("ERROR: Failed to get comment count: %v", err)
 		return nil, status.Errorf(codes.Internal, "failed to get comment count")

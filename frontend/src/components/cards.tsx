@@ -6,11 +6,17 @@ import { countdown, keyDateOf, useFolderChildren } from "../lib/folderStyle";
 import { likeFeedback } from "../lib/feedback";
 import { useIdeaMorph } from "../lib/transitions";
 import { dayBadge, eventDateMs, metaLine, plural, safeImage } from "../lib/format";
+import { useMyData } from "../lib/data";
 import { useSession } from "../lib/session";
 import type { Folder, Link } from "../lib/types";
+import { AUDIENCE_LABEL, folderAudience } from "../lib/visibility";
 import { FolderCover, FolderGlyph } from "./FolderCover";
 import Icon from "./Icon";
 import { Avatar } from "./ui";
+import { DoneTick, useDoneIfAny } from "./Done";
+import { dimmedCard, dimmedTitle, doneMeta, familiesLabel, folderProgress } from "../lib/done";
+import GiftTag from "./GiftTag";
+import VisibilityBadge, { IdeaVisibility } from "./VisibilityBadge";
 
 /** Contour de l'idée d'où l'on vient (dossier ouvert depuis sa fiche). */
 const highlightStyle = (color?: string): React.CSSProperties | undefined =>
@@ -43,6 +49,8 @@ export function IdeaVisual({ link, height, iconSize = 46, className = "", style 
       ) : (
         <Icon name={cat.icon} size={iconSize} className="opacity-55" />
       )}
+      {/* Liste de cadeaux : réservé ou offert, jamais par qui */}
+      {link.giftStatus && <GiftTag status={link.giftStatus} className="absolute bottom-2 left-2 shadow-[0_0_0_2px_var(--color-card)]" />}
     </div>
   );
 }
@@ -72,8 +80,8 @@ export function LikeHeart({ liked, size }: { liked: boolean; size: number }) {
   );
 }
 
-export function LikeButton({ link, className = "", onRequireAuth }: {
-  link: Link; className?: string; onRequireAuth?: () => void;
+export function LikeButton({ link, className = "", onRequireAuth, onUnliked }: {
+  link: Link; className?: string; onRequireAuth?: () => void; onUnliked?: () => void;
 }) {
   const session = useSession();
   const [liked, setLiked] = useState(!!link.likedByMe);
@@ -93,6 +101,7 @@ export function LikeButton({ link, className = "", onRequireAuth }: {
     try {
       const r = next ? await api.links.like(link.id) : await api.links.unlike(link.id);
       if (typeof r?.likeCount === "number") setCount(r.likeCount);
+      if (!next) onUnliked?.();
     } catch {
       setLiked(!next);
       setCount((c) => c + (next ? -1 : 1));
@@ -129,6 +138,7 @@ export function RailCard({ link }: { link: Link }) {
       <div className="relative">
         <IdeaVisual link={link} height={120} style={morph.visualStyle} />
         <CategoryBadge cat={cat} />
+        <IdeaVisibility link={link} className="absolute bottom-2 left-2" />
       </div>
       <div className="flex flex-col gap-1 px-3.5 pt-3 pb-3.5">
         <span className="line-clamp-2 font-display text-base leading-tight font-bold" style={morph.titleStyle}>{link.title}</span>
@@ -141,27 +151,42 @@ export function RailCard({ link }: { link: Link }) {
 // Hauteurs variées pour l'effet mosaïque de l'Explorer
 const MOSAIC = [150, 110, 100, 120, 140, 96];
 
-/** Carte de la mosaïque (Explorer, favoris, dossiers). */
-export function GridCard({ link, index = 0, onRequireAuth, highlight }: { link: Link; index?: number; onRequireAuth?: () => void; highlight?: string }) {
+/** Carte de la mosaïque (Explorer, J'aime, dossiers). */
+export function GridCard({ link, index = 0, onRequireAuth, onUnliked, highlight, done }: {
+  link: Link; index?: number; onRequireAuth?: () => void; onUnliked?: () => void; highlight?: string;
+  /** Dossier de la tribu : coche « C'est fait » et état de l'idée (jamais dans Explorer). */
+  done?: boolean;
+}) {
   const cat = categoryMeta(link.category);
   const meta = metaLine(link) || cat.label;
   const author = useAuthor(link);
   const morph = useIdeaMorph(link);
+  const [now] = useState(() => Date.now());
+  const actions = useDoneIfAny();
+  const state = doneMeta(link, now, !!done, !!done && !!actions?.canMark(link));
+  const families = familiesLabel(link.doneFamilies);
   return (
     <RouterLink
       to={`/links/${link.id}`}
       {...morph.linkProps}
       style={highlightStyle(highlight)}
-      className="mb-3 block break-inside-avoid overflow-hidden rounded-[20px] bg-card shadow-card transition-transform hover:-translate-y-0.5"
+      className={`mb-3 block break-inside-avoid overflow-hidden rounded-[20px] bg-card shadow-card transition-transform hover:-translate-y-0.5 ${dimmedCard(link, !!done)}`}
     >
       <div className="relative">
         <IdeaVisual link={link} height={MOSAIC[index % MOSAIC.length]} iconSize={40} style={morph.visualStyle} />
-        <LikeButton link={link} onRequireAuth={onRequireAuth} className="absolute top-2 right-2" />
+        <LikeButton link={link} onRequireAuth={onRequireAuth} onUnliked={onUnliked} className="absolute top-2 right-2" />
+        <IdeaVisibility link={link} className="absolute bottom-2 left-2" />
+        {done && <DoneTick link={link} className="absolute right-0.5 bottom-0.5" />}
       </div>
       <div className="flex flex-col gap-1 px-3 pt-2.5 pb-3">
-        <span className="line-clamp-3 font-display text-[15px] leading-tight font-bold" style={morph.titleStyle}>{link.title}</span>
-        <span className="text-xs text-sec">{meta}</span>
+        <span className={`line-clamp-3 font-display text-[15px] leading-tight font-bold ${dimmedTitle(link, !!done)}`} style={morph.titleStyle}>{link.title}</span>
+        <span className={`text-xs ${state?.className ?? "text-sec"}`}>{state?.text ?? meta}</span>
         {author && <span className="truncate text-xs text-sec">{author}</span>}
+        {families && (
+          <span className="flex items-center gap-1 self-start rounded-full bg-done-bg px-2 py-0.5 text-[11px] font-bold text-done">
+            <Icon name="check" size={11} />{families}
+          </span>
+        )}
         {(link.likeCount ?? 0) > 0 && (
           <span className="flex items-center gap-1 text-xs text-sec">
             <Icon name="heart" size={13} />
@@ -174,7 +199,7 @@ export function GridCard({ link, index = 0, onRequireAuth, highlight }: { link: 
 }
 
 /** Tuile de la vue « Mosaïque » d'un dossier : visuel plein, titre en surimpression. */
-export function MosaicTile({ link, large, highlight }: { link: Link; large?: boolean; highlight?: string }) {
+export function MosaicTile({ link, large, highlight, done }: { link: Link; large?: boolean; highlight?: string; done?: boolean }) {
   const cat = categoryMeta(link.category);
   const morph = useIdeaMorph(link);
   return (
@@ -182,32 +207,44 @@ export function MosaicTile({ link, large, highlight }: { link: Link; large?: boo
       to={`/links/${link.id}`}
       {...morph.linkProps}
       style={highlightStyle(highlight)}
-      className={`group relative block overflow-hidden rounded-[20px] shadow-card transition-transform hover:-translate-y-0.5 ${large ? "row-span-2" : ""}`}
+      className={`group relative block overflow-hidden rounded-[20px] shadow-card transition-transform hover:-translate-y-0.5 ${large ? "row-span-2" : ""} ${dimmedCard(link, !!done)}`}
     >
       <IdeaVisual link={link} iconSize={large ? 56 : 36} className="h-full" style={morph.visualStyle} />
       <CategoryBadge cat={cat} />
+      <IdeaVisibility link={link} className="absolute top-2.5 right-2.5" />
       <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[rgba(42,22,18,0.78)] to-transparent px-3 pt-8 pb-2.5">
-        <span className={`line-clamp-2 font-display leading-tight font-bold text-white ${large ? "text-[17px]" : "text-sm"}`} style={morph.titleStyle}>{link.title}</span>
+        <span className={`line-clamp-2 font-display leading-tight font-bold text-white ${large ? "text-[17px]" : "text-sm"} ${done ? "pr-10" : ""} ${dimmedTitle(link, !!done)}`} style={morph.titleStyle}>{link.title}</span>
       </span>
+      {done && <DoneTick link={link} className="absolute right-0.5 bottom-0.5" />}
     </RouterLink>
   );
 }
 
 /** Ligne compacte (listes, résultats). */
-export function RowCard({ link, trailing, highlight }: { link: Link; trailing?: React.ReactNode; highlight?: string }) {
+export function RowCard({ link, trailing, highlight, done }: { link: Link; trailing?: React.ReactNode; highlight?: string; done?: boolean }) {
   const cat = categoryMeta(link.category);
   const meta = metaLine(link);
   const author = useAuthor(link);
   const morph = useIdeaMorph(link);
+  const [now] = useState(() => Date.now());
+  const actions = useDoneIfAny();
+  const state = doneMeta(link, now, !!done, !!done && !!actions?.canMark(link));
+  const isDone = (link.doneCount ?? 0) > 0;
   return (
     <RouterLink to={`/links/${link.id}`} {...morph.linkProps}
-      style={highlightStyle(highlight)} className="flex items-center gap-3 rounded-[18px] bg-card p-2.5 pr-3.5 shadow-card">
-      <IdeaVisual link={link} height={56} iconSize={24} className="w-14 shrink-0 rounded-[14px]" style={morph.visualStyle} />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[15px] font-bold" style={morph.titleStyle}>{link.title}</span>
-        <span className="truncate text-[13px] text-sec">{[cat.label, meta, author].filter(Boolean).join(" · ")}</span>
+      style={highlightStyle(highlight)} className={`flex items-center gap-3 rounded-[18px] bg-card p-2.5 pr-3.5 shadow-card ${dimmedCard(link, !!done)}`}>
+      <span className="relative shrink-0">
+        <IdeaVisual link={link} height={56} iconSize={24} className="w-14 rounded-[14px]" style={morph.visualStyle} />
+        {/* Vue liste : la coche d'une idée faite se pose sur la miniature */}
+        {done && isDone && <DoneTick link={link} small className="absolute -right-1 -bottom-1" />}
       </span>
-      {trailing ?? <Icon name="chevronRight" size={18} className="text-muted" />}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className={`truncate text-[15px] font-bold ${dimmedTitle(link, !!done)}`} style={morph.titleStyle}>{link.title}</span>
+        <span className={`truncate text-[13px] ${state?.className ?? "text-sec"}`}>{state?.text ?? [cat.label, meta, author].filter(Boolean).join(" · ")}</span>
+      </span>
+      <IdeaVisibility link={link} />
+      {done && !isDone ? <DoneTick link={link} className="-my-1.5 -mr-2" /> : null}
+      {trailing ?? (done && !isDone ? null : <Icon name="chevronRight" size={18} className="text-muted" />)}
     </RouterLink>
   );
 }
@@ -262,9 +299,11 @@ function folderMeta(folder: Folder, n: number, showOwner?: boolean): string {
   const collaborators = folder.collaborators ?? [];
   const who = showOwner && folder.ownerDisplayName
     ? `par ${folder.ownerDisplayName}`
-    : collaborators.length
-      ? `avec ${collaborators[0].displayName || collaborators[0].email || "un proche"}${collaborators.length > 1 ? ` +${collaborators.length - 1}` : ""}`
-      : folder.visibility === "VISIBILITY_PUBLIC" ? "public" : (folder.childIds?.length ? "" : "privé");
+    : folder.visibility === "VISIBILITY_PUBLIC"
+      ? "public"
+      : collaborators.length
+        ? `avec ${collaborators[0].displayName || collaborators[0].email || "un proche"}${collaborators.length > 1 ? ` +${collaborators.length - 1}` : ""}`
+        : "privé";
   return [plural(n, "idée", "idées"), who].filter(Boolean).join(" · ");
 }
 
@@ -276,9 +315,14 @@ export function FolderCard({ folder, count, showOwner }: { folder: Folder; count
   const color = folderColor(folder.color);
   const n = count ?? folder.linkCount ?? 0;
   const cd = useCountdown(folder);
+  const { peers, links } = useMyData();
+  const audience = folderAudience(folder, peers);
+  // Avancement : seulement pour les dossiers dont on a les idées (les nôtres)
+  const progress = folderProgress(links.filter((l) => l.folderId === folder.id), !!folder.giftReservations);
+  const tab = audience === "public" ? "var(--color-vis-public-ink)" : audience === "shared" ? "var(--color-vis-shared-bg)" : color.mid;
   return (
-    <RouterLink to={`/dossiers/${folder.id}`} className="group relative block pt-2.5 transition-transform hover:-translate-y-0.5">
-      <span aria-hidden="true" className="absolute top-0 left-0 h-[22px] w-[58px] rounded-t-[10px] rounded-tr-[12px]" style={{ background: color.mid }} />
+    <RouterLink to={`/dossiers/${folder.id}`} aria-label={`${folder.name}, ${AUDIENCE_LABEL[audience]}`} className="group relative block pt-2.5 transition-transform hover:-translate-y-0.5">
+      <span aria-hidden="true" className="absolute top-0 left-0 h-[22px] w-[58px] rounded-t-[10px] rounded-tr-[12px]" style={{ background: tab }} />
       <div className="relative overflow-hidden rounded-[20px] rounded-tl-none bg-card shadow-card">
         <div className="relative h-16 overflow-hidden">
           <FolderCover folder={folder} />
@@ -294,8 +338,11 @@ export function FolderCard({ folder, count, showOwner }: { folder: Folder; count
           )}
         </div>
         <div className="relative -mt-[18px] flex flex-col gap-2 px-3 pb-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-[13px] border-[3px] border-card text-on-solid" style={{ background: color.solid }}>
-            <FolderGlyph icon={folder.icon} size={20} />
+          <span className="flex items-end justify-between">
+            <span className="flex h-10 w-10 items-center justify-center rounded-[13px] border-[3px] border-card text-on-solid" style={{ background: color.solid }}>
+              <FolderGlyph icon={folder.icon} size={20} />
+            </span>
+            {audience !== "private" && <VisibilityBadge audience={audience} iconOnly />}
           </span>
           <span className="flex min-w-0 flex-col">
             <span className="line-clamp-2 font-display text-[15px] leading-tight font-bold">{folder.name}</span>
@@ -303,6 +350,14 @@ export function FolderCard({ folder, count, showOwner }: { folder: Folder; count
               {folderMeta(folder, n, showOwner)}
               {!showOwner && <ChildAvatars folder={folder} size={16} />}
             </span>
+            {progress && !showOwner && (
+              <span className="mt-1.5 flex items-center gap-2 text-xs text-sec" aria-label={`${progress.done} sur ${progress.total} faites`}>
+                <span aria-hidden="true" className="h-1.5 flex-1 overflow-hidden rounded-full bg-sable-2">
+                  <span className="block h-full rounded-full bg-done" style={{ width: `${Math.round((progress.done / progress.total) * 100)}%` }} />
+                </span>
+                <span aria-hidden="true">{progress.done}/{progress.total}</span>
+              </span>
+            )}
           </span>
         </div>
       </div>
@@ -316,8 +371,10 @@ export function PinnedFolderCard({ folder, count }: { folder: Folder; count?: nu
   const n = count ?? folder.linkCount ?? 0;
   const cd = useCountdown(folder);
   const sub = [folder.description, plural(n, "idée", "idées")].filter(Boolean).join(" · ");
+  const { peers } = useMyData();
+  const audience = folderAudience(folder, peers);
   return (
-    <RouterLink to={`/dossiers/${folder.id}`} className="relative block overflow-hidden rounded-[24px] bg-card shadow-card transition-transform hover:-translate-y-0.5">
+    <RouterLink to={`/dossiers/${folder.id}`} aria-label={`${folder.name}, ${AUDIENCE_LABEL[audience]}`} className="relative block overflow-hidden rounded-[24px] bg-card shadow-card transition-transform hover:-translate-y-0.5">
       <div className="relative h-24 overflow-hidden">
         <FolderCover folder={folder} />
         {cd && (
@@ -328,6 +385,7 @@ export function PinnedFolderCard({ folder, count }: { folder: Folder; count?: nu
             {cd.label}
           </span>
         )}
+        <VisibilityBadge audience={audience} className="absolute top-3 right-3" />
       </div>
       <div className="relative -mt-[22px] flex items-center gap-3 px-3.5 pb-3.5">
         <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[17px] border-[3px] border-card text-on-solid" style={{ background: color.solid }}>
@@ -365,6 +423,7 @@ export function IdeaCard({ link, onRequireAuth }: { link: Link; onRequireAuth?: 
         <IdeaVisual link={link} height={160} iconSize={56} style={morph.visualStyle} />
         <span className={`absolute top-3 left-3 rounded-full bg-card px-2.5 py-[5px] text-xs font-bold ${cat.ink}`}>{badge}</span>
         <LikeButton link={link} onRequireAuth={onRequireAuth} className="absolute top-2.5 right-2.5" />
+        <IdeaVisibility link={link} className="absolute bottom-2.5 left-2.5" />
       </div>
       <div className="flex flex-col gap-1.5 px-4 pt-3.5 pb-4">
         <span className="line-clamp-2 font-display text-[17px] leading-[1.2] font-bold" style={morph.titleStyle}>{link.title}</span>

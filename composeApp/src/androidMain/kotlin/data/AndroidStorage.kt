@@ -27,6 +27,20 @@ class AndroidStorage(context: Context) : Storage {
         settings.edit().putString("appearance", value).apply()
     }
 
+    /** Interrupteur général des rappels (Réglages), allumé par défaut. */
+    fun loadRemindersEnabled(): Boolean = settings.getBoolean("reminders", true)
+
+    fun saveRemindersEnabled(value: Boolean) {
+        settings.edit().putBoolean("reminders", value).apply()
+    }
+
+    /** « Me demander si on y est allés » (Réglages). */
+    fun loadAskDoneEnabled(): Boolean = settings.getBoolean("ask_done", true)
+
+    fun saveAskDoneEnabled(value: Boolean) {
+        settings.edit().putBoolean("ask_done", value).apply()
+    }
+
     override fun saveLinks(links: List<Link>) {
         prefs.edit().putString("links", json.encodeToString(links)).apply()
     }
@@ -54,6 +68,44 @@ class AndroidStorage(context: Context) : Storage {
         return try { json.decodeFromString(raw) } catch (_: Exception) { emptyMap() }
     }
 
+    override fun saveGiftPending(pending: Map<String, Long>) {
+        prefs.edit().putString("gift_pending", json.encodeToString(pending)).apply()
+    }
+
+    override fun loadGiftPending(): Map<String, Long> {
+        val raw = prefs.getString("gift_pending", null) ?: return emptyMap()
+        return try { json.decodeFromString(raw) } catch (_: Exception) { emptyMap() }
+    }
+
+    // Courses : fichier à part. L'ancienne sélection (recettes choisies, avant la
+    // liste partagée) n'y est lue qu'une fois, pour passer au menu de la tribu
+    private val courses: SharedPreferences =
+        context.getSharedPreferences("tribbae_courses", Context.MODE_PRIVATE)
+
+    override fun loadShopping() = ShoppingSelection(
+        recipes = courses.getStringSet("recipes", null)?.toSet().orEmpty(),
+        checked = courses.getStringSet("checked", null)?.toSet().orEmpty(),
+    )
+
+    override fun clearOldShopping() {
+        courses.edit().remove("recipes").remove("checked").apply()
+    }
+
+    override fun saveShoppingList(json: String) {
+        courses.edit().putString("shared", json).apply()
+    }
+
+    override fun loadShoppingList(): String? = courses.getString("shared", null)
+
+    override fun saveLiked(links: List<Link>) {
+        prefs.edit().putString("liked", json.encodeToString(links)).apply()
+    }
+
+    override fun loadLiked(): List<Link> {
+        val raw = prefs.getString("liked", null) ?: return emptyList()
+        return try { json.decodeFromString(raw) } catch (_: Exception) { emptyList() }
+    }
+
     override fun savePending(pending: PendingChanges) {
         prefs.edit().putString("pending", json.encodeToString(pending)).apply()
     }
@@ -63,14 +115,12 @@ class AndroidStorage(context: Context) : Storage {
         return try { json.decodeFromString(raw) } catch (_: Exception) { PendingChanges() }
     }
 
-    override fun saveTags(tags: List<String>) {
-        prefs.edit().putString("tags", json.encodeToString(tags)).apply()
+    override fun saveTagSets(json: String) {
+        // L'ancienne liste de tags libres n'est plus lue
+        prefs.edit().putString("tag_sets", json).remove("tags").apply()
     }
 
-    override fun loadTags(): List<String> {
-        val raw = prefs.getString("tags", null) ?: return emptyList()
-        return try { json.decodeFromString(raw) } catch (_: Exception) { emptyList() }
-    }
+    override fun loadTagSets(): String? = prefs.getString("tag_sets", null)
 
     override fun saveChildren(children: List<Child>) {
         prefs.edit().putString("children", json.encodeToString(children)).apply()

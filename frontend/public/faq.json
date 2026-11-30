@@ -19,7 +19,7 @@
   },
   {
     "title": "Idées & dossiers",
-    "icon": "idee",
+    "icon": "folder",
     "items": [
       [
         "Comment ajouter une idée ?",
@@ -27,7 +27,7 @@
       ],
       [
         "Quelles sont les catégories ?",
-        "Activité, Cadeau, Recette, Sortie, Idée, Livre et Déco. Chacune a sa couleur pour être repérée d'un coup d'œil."
+        "Activité, Cadeau, Recette, Sortie, Livre et Déco. Chacune a sa couleur pour être repérée d'un coup d'œil."
       ],
       [
         "Comment ranger mes idées ?",
@@ -53,7 +53,7 @@
       ],
       [
         "Comment rendre une idée publique ?",
-        "Dans le formulaire de l'idée, activez « Partager avec la communauté ». Elle apparaît alors dans l'Explorer. Un dossier peut aussi être rendu public."
+        "Dans le formulaire de l'idée, activez « Publier dans la communauté ». Elle apparaît alors dans l'Explorer. Un dossier peut aussi être rendu public."
       ],
       [
         "Comment garder une idée de la communauté ?",
@@ -89,7 +89,7 @@
       ],
       [
         "Comment supprimer mon compte ou récupérer mes données ?",
-        "Dans « Ma tribu » › Paramètres › « Mes données » : « Télécharger mes données » fournit un fichier avec tout ce que Tribbae conserve sur vous, et « Supprimer mon compte » efface définitivement votre compte, vos idées, dossiers, profils enfants et commentaires. Pour changer votre mot de passe, écrivez-nous à contact@tribbae.fr."
+        "Dans « Ma tribu » › Réglages › « Compte et données » : « Télécharger mes données » fournit un fichier avec tout ce que Tribbae conserve sur vous, et « Supprimer mon compte » efface définitivement votre compte, vos idées, dossiers, profils enfants et commentaires. Pour changer votre mot de passe, « Mot de passe » dans ces mêmes Réglages envoie un lien à l'adresse de votre compte."
       ]
     ]
   }

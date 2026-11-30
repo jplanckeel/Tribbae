@@ -34,13 +34,12 @@ import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import data.Link
 import data.LinkCategory
+import data.TagSets
 import data.LinkPreview
 import data.extractUrl
 import kotlinx.coroutines.launch
 import ui.campfire.*
-import ui.components.TagInputWithAutocomplete
 import viewmodel.LinkViewModel
-import java.util.Calendar
 
 private enum class PreviewStatus { Idle, Loading, Done, Failed }
 
@@ -74,29 +73,33 @@ fun IdeaFormScreen(
     initialCategory: LinkCategory? = null,
     initialFolderId: String? = null,
     initialTitle: String? = null,
+    draft: AddDraft? = null,
 ) {
     val folders by viewModel.folders.collectAsState()
     val kids by viewModel.children.collectAsState()
     val allLinks by viewModel.repository.links.collectAsState()
     val scope = rememberCoroutineScope()
 
-    var category by remember { mutableStateOf(existing?.category ?: initialCategory ?: LinkCategory.IDEE) }
-    var url by remember { mutableStateOf(existing?.url ?: initialUrl.orEmpty()) }
-    var title by remember { mutableStateOf(existing?.title ?: initialTitle.orEmpty()) }
-    var description by remember { mutableStateOf(existing?.description.orEmpty()) }
-    var imageUrl by remember { mutableStateOf(existing?.imageUrl.orEmpty()) }
-    var ingredients by remember { mutableStateOf(existing?.ingredients?.joinToString("\n").orEmpty()) }
-    var folderId by remember { mutableStateOf(existing?.folderId ?: initialFolderId) }
-    var tags by remember { mutableStateOf(existing?.tags ?: emptyList()) }
-    var ageRange by remember { mutableStateOf(existing?.ageRange.orEmpty()) }
-    var price by remember { mutableStateOf(existing?.price.orEmpty()) }
-    var location by remember { mutableStateOf(existing?.location.orEmpty()) }
-    var eventDate by remember { mutableStateOf(existing?.let { eventMs(it) }) }
+    var category by remember { mutableStateOf(existing?.category ?: draft?.category ?: initialCategory ?: LinkCategory.DEFAULT) }
+    var url by remember { mutableStateOf(existing?.url ?: draft?.url ?: initialUrl.orEmpty()) }
+    var title by remember { mutableStateOf(existing?.title ?: draft?.title ?: initialTitle.orEmpty()) }
+    var description by remember { mutableStateOf(existing?.description ?: draft?.description.orEmpty()) }
+    var imageUrl by remember { mutableStateOf(existing?.imageUrl ?: draft?.imageUrl.orEmpty()) }
+    var ingredients by remember { mutableStateOf((existing?.ingredients ?: draft?.ingredients.orEmpty()).joinToString("\n")) }
+    var servings by remember { mutableStateOf(existing?.servings ?: draft?.servings ?: 0) }
+    var folderId by remember { mutableStateOf(existing?.folderId ?: draft?.folderId ?: initialFolderId) }
+    var tags by remember { mutableStateOf(existing?.tags ?: draft?.tags.orEmpty()) }
+    // Nouvelle idée : les tags suggérés d'après le titre sont cochés tant qu'on n'y touche pas
+    var tagsTouched by remember { mutableStateOf(existing != null || !draft?.tags.isNullOrEmpty()) }
+    var ageRange by remember { mutableStateOf(existing?.ageRange ?: draft?.ageRange.orEmpty()) }
+    var price by remember { mutableStateOf(existing?.price ?: draft?.price.orEmpty()) }
+    var location by remember { mutableStateOf(existing?.location ?: draft?.location.orEmpty()) }
+    var eventDate by remember { mutableStateOf(existing?.let { eventMs(it) } ?: draft?.eventDate) }
     var reminder by remember { mutableStateOf(existing?.reminderEnabled ?: false) }
     var rating by remember { mutableStateOf(existing?.rating ?: 0) }
-    var isPublic by remember { mutableStateOf(existing?.visibility == "public") }
+    var isPublic by remember { mutableStateOf(existing?.visibility == "public" || draft?.isPublic == true) }
     var more by remember {
-        mutableStateOf(existing != null && (price.isNotBlank() || location.isNotBlank() || rating > 0))
+        mutableStateOf(price.isNotBlank() || location.isNotBlank() || rating > 0)
     }
     var previewStatus by remember { mutableStateOf(PreviewStatus.Idle) }
     var previewUrl by remember { mutableStateOf<String?>(null) }
@@ -105,16 +108,17 @@ fun IdeaFormScreen(
     // Resynchronisation d'une idée existante : les infos de la page remplacent les siennes
     var previewResync by remember { mutableStateOf(false) }
     // La catégorie suggérée par la page ne remplace pas un choix explicite
-    var categoryChosen by remember { mutableStateOf(existing != null || (initialCategory != null && initialCategory != LinkCategory.IDEE)) }
+    var categoryChosen by remember { mutableStateOf(existing != null || (draft?.category ?: initialCategory ?: LinkCategory.DEFAULT) != LinkCategory.DEFAULT) }
     val autoFilled = remember { AutoFilled() }
     var requestId by remember { mutableStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
     var showDate by remember { mutableStateOf(false) }
-    var showTime by remember { mutableStateOf(false) }
     var showFolders by remember { mutableStateOf(false) }
 
     val cat = categoryUi(category)
-    val knownTags = remember(allLinks) { allLinks.flatMap { it.tags }.distinct() }
+    val tagSets by viewModel.tagSets.collectAsState()
+    val suggestedTags = rememberTagSuggestions(viewModel, category, title, description, enabled = existing == null)
+    val shownTags = TagSets.withSuggested(tags, suggestedTags, tagsTouched)
     val isDated = category == LinkCategory.EVENEMENT || category == LinkCategory.ACTIVITE || eventDate != null
 
     fun applyPreview(p: LinkPreview, forUrl: String, resync: Boolean = false) {
@@ -158,8 +162,21 @@ fun IdeaFormScreen(
     // Lien partagé depuis une autre application ou collé dans « Ajouter » : aperçu tout de suite
     LaunchedEffect(Unit) { if (existing == null && url.isNotBlank()) fetchPreview() }
 
-    fun submit() {
+    val chosenFolder = folders.find { it.id == folderId }
+    val inMyPublicFolder = chosenFolder != null && chosenFolder.visibility.uppercase().contains("PUBLIC") &&
+        (chosenFolder.ownerId.isBlank() || chosenFolder.ownerId == viewModel.currentUserId())
+    var confirmMove by remember { mutableStateOf(false) }
+    val authorIsOther = existing != null && existing.ownerId.isNotBlank() && existing.ownerId != viewModel.currentUserId()
+
+    fun submit(confirmed: Boolean = false) {
         if (title.isBlank()) { error = "Donnez un titre à votre idée."; return }
+        // Ranger une idée dans son dossier public la publie : même confirmation que l'interrupteur.
+        // Le serveur refuse de déplacer l'idée d'un autre vers un dossier public
+        if (inMyPublicFolder && existing?.folderId != folderId) {
+            if (authorIsOther) { error = "Seul son auteur peut ranger cette idée dans un dossier public."; return }
+            if (existing?.hidden == true) { error = "Cette idée a été retirée par la modération : elle ne peut plus être publiée."; return }
+            if (!confirmed && !isPublic) { confirmMove = true; return }
+        }
         val ing = if (category == LinkCategory.RECETTE) ingredients.lines().map { it.trim() }.filter { it.isNotEmpty() } else existing?.ingredients ?: emptyList()
         val visibility = if (isPublic) "public" else "private"
         val remind = reminder && eventDate != null
@@ -167,17 +184,17 @@ fun IdeaFormScreen(
             viewModel.updateLink(
                 existing.copy(
                     title = title.trim(), url = url.trim(), description = description.trim(), category = category,
-                    folderId = folderId, tags = tags, ageRange = ageRange.trim(), location = location.trim(), price = price.trim(),
+                    folderId = folderId, tags = shownTags, ageRange = ageRange.trim(), location = location.trim(), price = price.trim(),
                     imageUrl = imageUrl, eventDate = eventDate, reminderEnabled = remind, rating = rating,
-                    ingredients = ing, visibility = visibility
+                    ingredients = ing, visibility = visibility, servings = if (category == LinkCategory.RECETTE) servings else existing.servings,
                 )
             )
         } else {
             viewModel.addLink(
                 title = title.trim(), url = url.trim(), description = description.trim(), category = category,
-                folderId = folderId, tags = tags, ageRange = ageRange.trim(), location = location.trim(), price = price.trim(),
+                folderId = folderId, tags = shownTags, ageRange = ageRange.trim(), location = location.trim(), price = price.trim(),
                 eventDate = eventDate, reminderEnabled = remind, rating = rating, imageUrl = imageUrl,
-                ingredients = ing, visibility = visibility
+                ingredients = ing, visibility = visibility, servings = if (category == LinkCategory.RECETTE) servings else 0,
             )
         }
         onSaved()
@@ -202,7 +219,11 @@ fun IdeaFormScreen(
                         val on = c.category == category
                         Row(
                             Modifier.height(38.dp).clip(CircleShape).background(if (on) Ecorce else c.bg)
-                                .clickable(role = Role.RadioButton) { category = c.category; categoryChosen = true }.padding(horizontal = 14.dp),
+                                .clickable(role = Role.RadioButton) {
+                                    // Un tag qui existe aussi dans la nouvelle catégorie reste coché
+                                    tags = TagSets.carry(shownTags.map(TagSets::key), TagSets.setFor(tagSets, c.category))
+                                    category = c.category; categoryChosen = true
+                                }.padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -262,6 +283,7 @@ fun IdeaFormScreen(
 
             if (category == LinkCategory.RECETTE) {
                 CampField("Ingrédients (un par ligne)", ingredients, { ingredients = it }, placeholder = "250 g de farine\n2 œufs\n50 cl de lait", singleLine = false, minLines = 4, maxLength = 5000)
+                ServingsField(servings) { servings = it }
             }
 
             // Dossier
@@ -280,10 +302,7 @@ fun IdeaFormScreen(
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Tags", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextSec)
-                TagInputWithAutocomplete(tagsList = tags, onTagsChanged = { tags = it }, allAvailableTags = knownTags, showLabel = false)
-            }
+            TagPicker(category, shownTags, { tagsTouched = true; tags = it }, tagSets, allLinks, suggestedTags, framed = false)
 
             AgePicker(ageRange, { ageRange = it }, kids)
 
@@ -323,7 +342,7 @@ fun IdeaFormScreen(
                             Modifier.weight(1f)
                         ) { showDate = true }
                         if (eventDate != null) {
-                            DateChip(Icons.Outlined.Schedule, formatTime(eventDate!!).ifEmpty { "Heure" }) { showTime = true }
+                            DateChip(Icons.Outlined.Schedule, formatTime(eventDate!!).ifEmpty { "Heure" }) { showDate = true }
                             CircleIconButton(Icons.Outlined.Close, "Retirer la date", { eventDate = null; reminder = false }, background = Sable2, size = 52.dp)
                         }
                     }
@@ -342,7 +361,6 @@ fun IdeaFormScreen(
             }
 
             // Idée d'un autre membre de la tribu : modifiable, mais seul son auteur la publie
-            val authorIsOther = existing != null && existing.ownerId.isNotBlank() && existing.ownerId != viewModel.currentUserId()
             if (authorIsOther) {
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CardColor).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -350,9 +368,17 @@ fun IdeaFormScreen(
                 ) {
                     Icon(Icons.Outlined.Lock, null, tint = TextSec, modifier = Modifier.size(15.dp).padding(top = 1.dp))
                     Text(
-                        "Idée de ${existing!!.ownerDisplayName.ifBlank { "un membre de la tribu" }} : seul son auteur peut la partager avec la communauté.",
+                        "Idée de ${existing!!.ownerDisplayName.ifBlank { "un membre de la tribu" }} : seul son auteur peut la publier dans la communauté.",
                         fontSize = 12.sp, color = TextSec
                     )
+                }
+            } else if (existing?.hidden == true) {
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CardColor).padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Outlined.Flag, null, tint = TextSec, modifier = Modifier.size(15.dp).padding(top = 1.dp))
+                    Text("Idée retirée par la modération : elle ne peut plus être publiée.", fontSize = 12.sp, color = TextSec)
                 }
             } else {
                 Row(
@@ -363,26 +389,37 @@ fun IdeaFormScreen(
                     val canPublish by viewModel.emailVerified.collectAsState()
                     Icon(Icons.Outlined.Public, null, tint = Color(0xFF2F7393), modifier = Modifier.size(20.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Partager avec la communauté", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ecorce)
-                        Text("Visible dans l'Explorer par toutes les tribus", fontSize = 12.sp, color = TextSec)
+                        Text("Publier dans la communauté", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ecorce)
+                        Text(if (inMyPublicFolder) "Visible par toutes les familles dans ce dossier" else "Visible dans l'Explorer par toutes les tribus", fontSize = 12.sp, color = TextSec)
                         if (!canPublish) PublishLockedNote(Modifier.padding(top = 4.dp))
                     }
                     // Publier attend la confirmation de l'adresse ; dépublier reste toujours possible
-                    CampSwitch(isPublic, { if (!it || canPublish) isPublic = it }, "Partager avec la communauté")
+                    var confirmPublish by remember { mutableStateOf(false) }
+                    CampSwitch(isPublic || inMyPublicFolder, { if (!inMyPublicFolder) { if (!it) isPublic = false else if (canPublish) confirmPublish = true } }, "Publier dans la communauté")
+                    if (confirmPublish) {
+                        ConfirmSheet(
+                            data.PublishConfirm.IDEA_TITLE, data.PublishConfirm.IDEA_TEXT, "Publier",
+                            onConfirm = { isPublic = true; confirmPublish = false },
+                            onDismiss = { confirmPublish = false },
+                        )
+                    }
                 }
+            }
+            if (confirmMove) {
+                ConfirmSheet(
+                    data.PublishConfirm.IDEA_TITLE, data.PublishConfirm.IDEA_IN_FOLDER_TEXT, "Publier",
+                    onConfirm = { confirmMove = false; submit(confirmed = true) },
+                    onDismiss = { confirmMove = false },
+                )
             }
             // Dans son propre dossier public, une idée est visible de tous même sans être partagée
             // à la communauté (les idées d'un collaborateur, elles, restent réservées aux membres).
-            val chosenFolder = folders.find { it.id == folderId }
             PublicFolderWaitingNote(viewModel, chosenFolder, Modifier.padding(horizontal = 4.dp))
-            val me = viewModel.currentUserId()
-            val inMyPublicFolder = chosenFolder != null && chosenFolder.visibility.uppercase().contains("PUBLIC") &&
-                (me == null || chosenFolder.collaborators.none { it.userId == me })
-            if (inMyPublicFolder && !isPublic) {
+            if (inMyPublicFolder && !authorIsOther && !isPublic) {
                 Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Outlined.Visibility, null, tint = TextSec, modifier = Modifier.size(15.dp).padding(top = 1.dp))
                     Text(
-                        "Le dossier « ${chosenFolder!!.name} » est public : cette idée y sera visible par tous ses visiteurs.",
+                        "Le dossier « ${chosenFolder.name} » est public : cette idée y sera visible par tous ses visiteurs.",
                         fontSize = 12.sp, color = TextSec
                     )
                 }
@@ -422,44 +459,14 @@ fun IdeaFormScreen(
     }
 
     if (showDate) {
-        val state = rememberDatePickerState(initialSelectedDateMillis = eventDate ?: System.currentTimeMillis())
-        DatePickerDialog(
-            onDismissRequest = { showDate = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let { utc ->
-                        // Le sélecteur renvoie minuit UTC : on garde le jour, en heure locale, avec l'heure déjà choisie
-                        val day = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply { timeInMillis = utc }
-                        val prev = Calendar.getInstance().apply { timeInMillis = eventDate ?: 0 }
-                        eventDate = Calendar.getInstance().apply {
-                            set(day.get(Calendar.YEAR), day.get(Calendar.MONTH), day.get(Calendar.DAY_OF_MONTH),
-                                if (eventDate != null) prev.get(Calendar.HOUR_OF_DAY) else 0,
-                                if (eventDate != null) prev.get(Calendar.MINUTE) else 0, 0)
-                            set(Calendar.MILLISECOND, 0)
-                        }.timeInMillis
-                    }
-                    showDate = false
-                }) { Text("Valider", color = Terracotta, fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = { TextButton(onClick = { showDate = false }) { Text("Annuler", color = Ecorce) } }
-        ) { DatePicker(state) }
-    }
-
-    if (showTime && eventDate != null) {
-        val c = Calendar.getInstance().apply { timeInMillis = eventDate!! }
-        val state = rememberTimePickerState(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), is24Hour = true)
-        AlertDialog(
-            onDismissRequest = { showTime = false },
-            containerColor = SheetColor,
-            title = { Text("Heure", style = display(20.sp, FontWeight.Bold)) },
-            text = { TimePicker(state) },
-            confirmButton = {
-                TextButton(onClick = {
-                    eventDate = c.apply { set(Calendar.HOUR_OF_DAY, state.hour); set(Calendar.MINUTE, state.minute) }.timeInMillis
-                    showTime = false
-                }) { Text("Valider", color = Terracotta, fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = { TextButton(onClick = { showTime = false }) { Text("Annuler", color = Ecorce) } }
+        DateWheelSheet(
+            title = "Date et heure",
+            kind = data.DateWheel.Kind.EVENT,
+            value = eventDate,
+            withTime = true,
+            onConfirm = { eventDate = it },
+            onClear = if (eventDate != null) { { eventDate = null; reminder = false } } else null,
+            onDismiss = { showDate = false },
         )
     }
 }

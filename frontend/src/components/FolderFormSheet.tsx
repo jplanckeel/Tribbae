@@ -1,18 +1,22 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useFeedback } from "./feedback";
+import * as api from "../lib/api";
 import { FOLDER_COLORS, FOLDER_ICONS, folderColor } from "../lib/categories";
 import { useMyData } from "../lib/data";
 import {
   COVERS, ILLUSTRATIONS, KEY_DATE_TYPES, SORTS, VIEW_MODES,
   autoIllustration, childColors, countdown, folderInput, resolvedCover, type CoverKey, type ViewMode,
 } from "../lib/folderStyle";
-import { safeImage } from "../lib/format";
+import { formatLongDate, safeImage } from "../lib/format";
 import type { Folder, FolderInput, Visibility } from "../lib/types";
 import { CoverArt, FolderGlyph, IllustrationArt } from "./FolderCover";
 import Icon, { type IconName } from "./Icon";
-import { useCanPublish } from "../lib/session";
+import { exposedBy, publishFolder } from "../lib/publish";
+import { useCanPublish, useSession } from "../lib/session";
 import Sheet from "./Sheet";
 import { PublishLockedNote } from "./VerifyEmailBanner";
 import { Avatar, Button, ErrorNote, Field, Toggle } from "./ui";
+import { DateSheet } from "./WheelPicker";
 
 const VISIBILITIES: { key: Visibility; label: string; hint: string; icon: IconName }[] = [
   { key: "VISIBILITY_PRIVATE", label: "Privé", hint: "Vous et les membres invités", icon: "lock" },
@@ -28,19 +32,9 @@ type Tab = (typeof TABS)[number]["key"];
 
 const empty: FolderInput = {
   name: "", icon: "CAMPING", color: "ORANGE", visibility: "VISIBILITY_PRIVATE",
-  description: "", cover: "", illustration: "", keyDate: 0, keyDateType: "", childIds: [], viewMode: "", sort: "", pinned: false,
+  description: "", cover: "", illustration: "", keyDate: 0, keyDateType: "", childIds: [], viewMode: "", sort: "", pinned: false, giftReservations: false,
 };
 
-// <input type="date"> ↔ timestamp ms (minuit local)
-const toDateInput = (ms: number) => {
-  if (!ms) return "";
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
-const fromDateInput = (v: string) => {
-  const [y, m, d] = v.split("-").map(Number);
-  return y && m && d ? new Date(y, m - 1, d).getTime() : 0;
-};
 const inDays = (n: number) => {
   const d = new Date();
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime();
@@ -62,8 +56,30 @@ export default function FolderFormSheet({ onClose, folder, onSubmit }: {
   const [tab, setTab] = useState<Tab>(folder ? "style" : "infos");
   // Publier attend la confirmation de l'adresse (un dossier déjà public le reste)
   const canPublish = useCanPublish();
+  const { confirm, toast } = useFeedback();
+  // Liste de cadeaux : effacer toutes les réservations (les proches peuvent à nouveau tout réserver)
+  const resetGifts = async () => {
+    if (!folder) return;
+    const ok = await confirm({
+      title: "Remettre les réservations à zéro ?",
+      text: "Les cadeaux redeviennent libres pour tous vos proches.",
+      confirmLabel: "Tout remettre à zéro",
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await api.gifts.reset(folder.id);
+      toast("Réservations remises à zéro");
+    } catch (e) {
+      toast((e as Error).message, "error");
+    }
+  };
   const publishLocked = !canPublish && folder?.visibility !== "VISIBILITY_PUBLIC";
+  // Le serveur ignore la visibilité envoyée par un autre compte que le propriétaire
+  const session = useSession();
+  const notOwner = !!folder && folder.ownerId !== session?.userId;
   const [saving, setSaving] = useState(false);
+  const [dateOpen, setDateOpen] = useState(false);
   const [error, setError] = useState("");
   const set = (patch: Partial<FolderInput>) => setForm((f) => ({ ...f, ...patch }));
 
@@ -331,16 +347,17 @@ export default function FolderFormSheet({ onClose, folder, onSubmit }: {
                         );
                       })}
                     </div>
-                    <label className="flex items-center gap-3 text-[13px] font-bold text-sec">
+                    <div className="flex items-center gap-3 text-[13px] font-bold text-sec">
                       {form.keyDateType === "anniv" ? "Date de l'anniversaire" : "Date"}
-                      <input
-                        type="date"
-                        required
-                        value={toDateInput(keyDate)}
-                        onChange={(e) => set({ keyDate: fromDateInput(e.target.value) || keyDate })}
-                        className="h-10 flex-1 rounded-xl border-[1.5px] border-line-2 bg-card px-3 text-[15px] font-semibold text-ecorce outline-none focus:border-terracotta"
-                      />
-                    </label>
+                      <button
+                        type="button"
+                        onClick={() => setDateOpen(true)}
+                        className="flex h-10 flex-1 items-center justify-between gap-2 rounded-xl border-[1.5px] border-line-2 bg-card px-3 text-left text-[15px] font-semibold text-ecorce outline-none focus-visible:border-terracotta"
+                      >
+                        {formatLongDate(keyDate)}
+                        <Icon name="calendar" size={18} className="text-muted" />
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -390,8 +407,12 @@ export default function FolderFormSheet({ onClose, folder, onSubmit }: {
                         key={v.key}
                         type="button"
                         aria-pressed={active}
-                        disabled={publishLocked && v.key === "VISIBILITY_PUBLIC"}
-                        onClick={() => set({ visibility: v.key })}
+                        disabled={notOwner || (publishLocked && v.key === "VISIBILITY_PUBLIC")}
+                        onClick={async () => {
+                          const publishing = v.key === "VISIBILITY_PUBLIC" && form.visibility !== "VISIBILITY_PUBLIC";
+                          if (publishing && !(await confirm(publishFolder(folder ? links.filter((l) => exposedBy(l, folder)).length : 0)))) return;
+                          set({ visibility: v.key });
+                        }}
                         className={`flex flex-col items-start gap-1 rounded-medium border-2 p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${active ? "border-ecorce bg-card" : "border-transparent bg-sable-2"}`}
                       >
                         <span className="flex items-center gap-1.5 text-sm font-bold"><Icon name={v.icon} size={16} />{v.label}</span>
@@ -400,7 +421,9 @@ export default function FolderFormSheet({ onClose, folder, onSubmit }: {
                     );
                   })}
                 </div>
-                {publishLocked && <div className="mt-2"><PublishLockedNote /></div>}
+                {notOwner
+                  ? <p className="mt-2 text-xs text-sec">Seul le propriétaire du dossier peut changer sa visibilité.</p>
+                  : publishLocked && <div className="mt-2"><PublishLockedNote /></div>}
               </Group>
             </>
           )}
@@ -452,12 +475,38 @@ export default function FolderFormSheet({ onClose, folder, onSubmit }: {
                 </span>
                 <Toggle label="Épingler en haut de Mes idées" checked={!!form.pinned} onChange={(pinned) => set({ pinned })} />
               </div>
+              {/* « Offrir une idée » : les proches réservent les idées Cadeau, sans que personne sache qui offre quoi */}
+              <div className="flex flex-col gap-2.5 rounded-2xl bg-card p-3.5">
+                <div className="flex items-center gap-3">
+                  <Icon name="cadeau" size={20} className="text-cadeau-ic" />
+                  <span className="flex flex-1 flex-col">
+                    <span className="text-[15px] font-bold">C'est une liste de cadeaux</span>
+                    <span className="text-xs text-sec">Avec le lien du dossier, vos proches disent « Je l'offre » sur une idée Cadeau. Personne ne voit qui offre quoi.</span>
+                  </span>
+                  <Toggle label="C'est une liste de cadeaux" checked={!!form.giftReservations} onChange={(giftReservations) => set({ giftReservations })} />
+                </div>
+                {folder?.giftReservations && (
+                  <div className="flex items-center justify-between gap-2 border-t border-line pt-2.5 text-xs text-sec">
+                    <span>Les réservations restent jusqu'à ce que vous les effaciez.</span>
+                    <button type="button" onClick={resetGifts} className="shrink-0 font-semibold text-link">Tout remettre à zéro</button>
+                  </div>
+                )}
+              </div>
             </>
           )}
 
           {error && <ErrorNote>{error}</ErrorNote>}
         </div>
       </form>
+      {dateOpen && (
+        <DateSheet
+          title={form.keyDateType === "anniv" ? "Date de l'anniversaire" : "Date clé"}
+          kind={form.keyDateType === "anniv" ? "anniv" : "key"}
+          value={keyDate}
+          onConfirm={(ms) => set({ keyDate: ms })}
+          onClose={() => setDateOpen(false)}
+        />
+      )}
     </Sheet>
   );
 }

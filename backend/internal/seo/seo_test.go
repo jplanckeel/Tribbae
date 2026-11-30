@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/xml"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -79,6 +80,10 @@ func newTestHandler(t *testing.T) *Handler {
 	}
 	about := `{"intro":"Tribbae rassemble les idées.","contact":"contact@tribbae.test","sections":[{"title":"Pourquoi Tribbae ?","paragraphs":["Les idées s'éparpillent."]},{"title":"Nos principes","items":["Gratuit.","Aucun cookie."]}]}`
 	if err := os.WriteFile(filepath.Join(dir, "about.json"), []byte(about), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	guides := `[{"slug":"liste-de-cadeaux-partagee","title":"Liste de cadeaux partagée · Tribbae","description":"Une liste de cadeaux sans doublon.","h1":"Une liste de cadeaux partagée","intro":"Tribbae fait des listes de cadeaux.","ideas":{"category":"LINK_CATEGORY_RECETTE","title":"Des recettes"},"sections":[{"title":"Pour quelles occasions","items":["Noël"]}],"steps":{"title":"Créer la liste","items":["Créez un dossier."]},"faq":[["Faut-il un compte ?","Non."]],"related":["autre-guide"]},{"slug":"autre-guide","title":"Autre · Tribbae","description":"Autre.","h1":"Un autre guide","intro":"Autre."},{"slug":"Pas Valide","h1":"x"}]`
+	if err := os.WriteFile(filepath.Join(dir, "guides.json"), []byte(guides), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	src := &fakeSource{
@@ -236,7 +241,7 @@ func TestListingsAndFAQ(t *testing.T) {
 
 func TestLegacyRedirects(t *testing.T) {
 	h := newTestHandler(t)
-	for from, to := range map[string]string{"/login": "/connexion", "/categorie/recette": "/category/recette", "/discover": "/explorer?vue=dossiers"} {
+	for from, to := range map[string]string{"/login": "/connexion", "/categorie/recette": "/category/recette", "/discover": "/explorer?vue=dossiers", "/category/idee": "/category/activite", "/categorie/idee": "/category/activite"} {
 		w := get(t, h, from)
 		if w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != to {
 			t.Errorf("%s → %d %s, want 301 %s", from, w.Code, w.Header().Get("Location"), to)
@@ -296,6 +301,10 @@ func TestCleanTitle(t *testing.T) {
 		"Le ciel des tout-petits – Planetarium":                                                                  "Le ciel des tout-petits – Planetarium",
 		"Un titre unique beaucoup trop long pour tenir dans un résultat de recherche":                            "Un titre unique beaucoup trop long pour tenir…",
 		"Livre": "Livre",
+		`Lou Elsener sur Instagram: "Salade de pâtes croustillantes pour mes djeuns"`:  "Salade de pâtes croustillantes pour mes djeuns",
+		`CG | Nutritionniste on Instagram: "🍪 Cookies sans cuisson #recette #healthy"`: "Cookies sans cuisson",
+		`Zoe sur Instagram : « Cuire à 180°C pendant 20 min ✨ »`:                       "Cuire à 180°C pendant 20 min",
+		`Zoe sur Instagram: ""`: "Publication de Zoe sur Instagram",
 	} {
 		if got := cleanTitle(in); got != want {
 			t.Errorf("cleanTitle(%q) = %q, want %q", in, got, want)
@@ -312,6 +321,8 @@ func TestIdeaDescription(t *testing.T) {
 		{Idea{Title: "Le voleur", Description: "Un album.", AgeRange: "3–6 ans", Author: "Alice"}, "Livre partagé par Alice sur Tribbae, pour les 3–6 ans : Un album."},
 		{Idea{Title: "Le voleur", Description: "Le voleur", AgeRange: "Tous âges"}, "Livre partagé sur Tribbae, pour tous les âges : Le voleur."},
 		{Idea{Title: "Le voleur", AgeRange: "petits", Price: "12 €"}, "Livre partagé sur Tribbae, âge : petits : Le voleur. Prix : 12 €."},
+		{Idea{Title: `Lou sur Instagram: "Salade"`, Description: `151K likes, 788 comments - louloukitchen_ le October 9, 2025: "Salade"`}, "Livre partagé sur Tribbae : Salade."},
+		{Idea{Title: `Lou sur Instagram: "Salade"`, Description: `1 234 J’aime, 56 commentaires - lou le 9 octobre 2025 : « Une salade d'été 🥗 »`}, "Livre partagé sur Tribbae : Une salade d'été"},
 	} {
 		if got := ideaDescription(&c.idea, book); got != c.want {
 			t.Errorf("ideaDescription = %q, want %q", got, c.want)
@@ -375,6 +386,124 @@ func TestMalformedAddressesAreUnknownPages(t *testing.T) {
 		}
 		if body := w.Body.String(); strings.Contains(body, "<script>alert") || strings.Contains(body, "onerror") {
 			t.Errorf("%s : l'adresse se retrouve dans la page :\n%s", path, body)
+		}
+	}
+}
+
+func TestTrailingSlashRedirects(t *testing.T) {
+	h := newTestHandler(t)
+	for target, want := range map[string]string{
+		"/category/recette/":  "/category/recette",
+		"/explorer/?q=crepes": "/explorer?q=crepes",
+		"//evil.example/":     "/",
+	} {
+		w := get(t, h, target)
+		if w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != want {
+			t.Errorf("%s → %d %q, want 301 %q", target, w.Code, w.Header().Get("Location"), want)
+		}
+	}
+	if w := get(t, h, "/"); w.Code != http.StatusOK {
+		t.Errorf("/ → %d", w.Code)
+	}
+}
+
+func TestHomeNamesTheBrandAndVerifiesOwnership(t *testing.T) {
+	h := newTestHandler(t)
+	h.opts = Options{GoogleVerification: "g-123", BingVerification: "b-456", SameAs: []string{"https://play.google.com/store/apps/details?id=fr.tribbae.app"}}
+	home := get(t, h, "/").Body.String()
+	for _, want := range []string{
+		"<h1>Tribbae, les idées de la famille au même endroit</h1>",
+		`<meta name="google-site-verification" content="g-123" />`,
+		`<meta name="msvalidate.01" content="b-456" />`,
+		"<h2>Partager avec sa tribu</h2>",
+		`href="/a-propos"`,
+	} {
+		if !strings.Contains(home, want) {
+			t.Errorf("accueil sans %q", want)
+		}
+	}
+	var org map[string]any
+	for _, ld := range jsonLD(t, home) {
+		if graph, ok := ld["@graph"].([]any); ok {
+			for _, n := range graph {
+				if m := n.(map[string]any); m["@type"] == "Organization" {
+					org = m
+				}
+			}
+		}
+	}
+	if org == nil || fmt.Sprint(org["sameAs"]) != "[https://play.google.com/store/apps/details?id=fr.tribbae.app]" {
+		t.Errorf("Organization sans sameAs : %v", org)
+	}
+	// La vérification ne figure que sur l'accueil
+	if strings.Contains(get(t, h, "/explorer").Body.String(), "google-site-verification") {
+		t.Error("balise de vérification hors de l'accueil")
+	}
+}
+
+func TestGuidePages(t *testing.T) {
+	h := newTestHandler(t)
+	w := get(t, h, "/liste-de-cadeaux-partagee")
+	body := w.Body.String()
+	if w.Code != http.StatusOK {
+		t.Fatalf("guide : %d", w.Code)
+	}
+	for _, want := range []string{
+		"<title data-seo>Liste de cadeaux partagée · Tribbae</title>",
+		"<h1>Une liste de cadeaux partagée</h1>",
+		"<h2>Pour quelles occasions</h2>",
+		"<ol><li>Créez un dossier.</li></ol>",
+		"<h2>Questions fréquentes</h2>",
+		"<h3>Faut-il un compte ?</h3>",
+		`href="/autre-guide"`,
+		`href="/links/0000000000000000000000a1"`,
+		`href="/category/recette"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("guide sans %q", want)
+		}
+	}
+	types := map[any]bool{}
+	for _, ld := range jsonLD(t, body) {
+		types[ld["@type"]] = true
+	}
+	for _, want := range []string{"Article", "FAQPage", "BreadcrumbList", "ItemList"} {
+		if !types[want] {
+			t.Errorf("guide sans schema %s (%v)", want, types)
+		}
+	}
+	// Index, liens depuis l'accueil et la catégorie, guide invalide ignoré
+	if !strings.Contains(get(t, h, "/guides").Body.String(), `href="/liste-de-cadeaux-partagee"`) {
+		t.Error("/guides ne liste pas le guide")
+	}
+	if !strings.Contains(get(t, h, "/").Body.String(), `href="/autre-guide"`) {
+		t.Error("l'accueil ne lie pas les guides")
+	}
+	if !strings.Contains(get(t, h, "/category/recette").Body.String(), `href="/liste-de-cadeaux-partagee"`) {
+		t.Error("la catégorie ne lie pas son guide")
+	}
+	if w := get(t, h, "/pas-un-guide"); w.Code != http.StatusNotFound {
+		t.Errorf("adresse inconnue : %d", w.Code)
+	}
+}
+
+func TestFeedsForSearchAndAI(t *testing.T) {
+	h := newTestHandler(t)
+	ctx := context.Background()
+	sm, err := h.sitemap(ctx)
+	if err != nil || !strings.Contains(string(sm), "https://tribbae.test/liste-de-cadeaux-partagee</loc>") || !strings.Contains(string(sm), "https://tribbae.test/guides</loc>") {
+		t.Errorf("sitemap sans guides (%v)", err)
+	}
+	llms, _ := h.llms(ctx)
+	for _, want := range []string{"## En bref", "## Guides", "/liste-de-cadeaux-partagee", "llms-full.txt"} {
+		if !strings.Contains(string(llms), want) {
+			t.Errorf("llms.txt sans %q", want)
+		}
+	}
+	full, _ := h.llmsFull(ctx)
+	for _, want := range []string{"## Une liste de cadeaux partagée", "Tribbae fait des listes de cadeaux.", "1. Créez un dossier.", "**Faut-il un compte ?**", "## À propos de Tribbae", "**Comment créer ma tribu ?**"} {
+		if !strings.Contains(string(full), want) {
+			t.Errorf("llms-full.txt sans %q", want)
 		}
 	}
 }

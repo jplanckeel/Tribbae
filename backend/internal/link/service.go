@@ -3,39 +3,56 @@ package link
 import (
 	"context"
 	"errors"
+	"log"
+	"slices"
 	"time"
 
+	"github.com/tribbae/backend/internal/tags"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 type Link struct {
-	ID              bson.ObjectID `bson:"_id,omitempty"    json:"id"`
-	OwnerID         string        `bson:"owner_id"         json:"owner_id"`
-	FolderID        string        `bson:"folder_id"        json:"folder_id"`
-	Title           string        `bson:"title"            json:"title"`
-	URL             string        `bson:"url"              json:"url"`
-	Description     string        `bson:"description"      json:"description"`
-	Category        string        `bson:"category"         json:"category"`
-	Tags            []string      `bson:"tags"             json:"tags"`
-	AgeRange        string        `bson:"age_range"        json:"age_range"`
-	Location        string        `bson:"location"         json:"location"`
-	Price           string        `bson:"price"            json:"price"`
-	ImageURL        string        `bson:"image_url"        json:"image_url"`
-	EventDate       int64         `bson:"event_date"       json:"event_date"`
-	ReminderEnabled bool          `bson:"reminder_enabled" json:"reminder_enabled"`
-	Rating          int32         `bson:"rating"           json:"rating"`
-	Ingredients     []string      `bson:"ingredients"      json:"ingredients"`
-	Visibility      string        `bson:"visibility"       json:"visibility"` // "private" | "public"
-	Favorite        bool          `bson:"favorite"         json:"favorite"`
-	CreatedAt       time.Time     `bson:"created_at"       json:"created_at"`
-	UpdatedAt       time.Time     `bson:"updated_at"       json:"updated_at"`
+	ID          bson.ObjectID `bson:"_id,omitempty"    json:"id"`
+	OwnerID     string        `bson:"owner_id"         json:"owner_id"`
+	FolderID    string        `bson:"folder_id"        json:"folder_id"`
+	Title       string        `bson:"title"            json:"title"`
+	URL         string        `bson:"url"              json:"url"`
+	Description string        `bson:"description"      json:"description"`
+	Category    string        `bson:"category"         json:"category"`
+	Tags        []string      `bson:"tags"             json:"tags"`
+	AgeRange    string        `bson:"age_range"        json:"age_range"`
+	Location    string        `bson:"location"         json:"location"`
+	Price       string        `bson:"price"            json:"price"`
+	ImageURL    string        `bson:"image_url"        json:"image_url"`
+	// ImageSource : adresse d'origine d'une image copiée chez Tribbae (voir mirror.go)
+	ImageSource     string   `bson:"image_source,omitempty" json:"-"`
+	EventDate       int64    `bson:"event_date"       json:"event_date"`
+	ReminderEnabled bool     `bson:"reminder_enabled" json:"reminder_enabled"`
+	Rating          int32    `bson:"rating"           json:"rating"`
+	Ingredients     []string `bson:"ingredients"      json:"ingredients"`
+	// Recette : nombre de personnes prévu par les ingrédients (0 = non précisé)
+	Servings   int32  `bson:"servings,omitempty" json:"servings,omitempty"`
+	Visibility string `bson:"visibility"       json:"visibility"` // "private" | "public"
+	// Hidden : retirée par la modération. Son auteur la garde, sans pouvoir la
+	// republier ni l'exposer dans un dossier public.
+	Hidden    bool      `bson:"hidden,omitempty" json:"hidden,omitempty"`
+	Favorite  bool      `bson:"favorite"         json:"favorite"`
+	CreatedAt time.Time `bson:"created_at"       json:"created_at"`
+	UpdatedAt time.Time `bson:"updated_at"       json:"updated_at"`
 	// Provenance : "mcp" pour une idée ajoutée par une application connectée
 	// (Claude), avec l'identifiant de son client OAuth. Absente sinon, et
 	// jamais modifiée ensuite (Update ne touche pas ces champs).
 	CreatedVia    string `bson:"created_via,omitempty"     json:"created_via,omitempty"`
 	OAuthClientID string `bson:"oauth_client_id,omitempty" json:"oauth_client_id,omitempty"`
+	// « C'est fait » (done.go) : « À refaire », et « Pas cette fois » répondu au
+	// rappel d'une sortie passée. Update ne touche pas ces champs.
+	Redo                bool `bson:"redo,omitempty"                  json:"redo,omitempty"`
+	DonePromptDismissed bool `bson:"done_prompt_dismissed,omitempty" json:"done_prompt_dismissed,omitempty"`
+
+	// tagLabels : tags reçus, avec leur libellé (sanitize) ; non enregistré
+	tagLabels []tags.Tag
 }
 
 // CreatedViaMCP marque les idées ajoutées par le serveur MCP.
@@ -55,6 +72,38 @@ type Service struct {
 	folderCol   *mongo.Collection
 	linkLikeCol *mongo.Collection
 	userCol     *mongo.Collection
+	mirror      ImageMirror
+	// publicChanged : une page publique d'idée a changé (moteurs de recherche, IndexNow)
+	publicChanged func(paths ...string)
+	// tagsSeen : tags posés sur une idée, ajoutés à la liste de la tribu s'ils n'y sont pas
+	tagsSeen func(ctx context.Context, userID, category string, ts []tags.Tag) error
+}
+
+// SetTagsSeen branche les listes de tags par catégorie (tags.Service.Ensure).
+func (s *Service) SetTagsSeen(f func(ctx context.Context, userID, category string, ts []tags.Tag) error) {
+	s.tagsSeen = f
+}
+
+// seeTags : un tag posé sur une idée rejoint la liste de sa catégorie pour la
+// tribu (« Autre » à l'ajout, application hors ligne). Un échec ne fait pas
+// échouer l'enregistrement de l'idée.
+func (s *Service) seeTags(ctx context.Context, userID string, l *Link) {
+	if s.tagsSeen == nil || len(l.tagLabels) == 0 {
+		return
+	}
+	if err := s.tagsSeen(ctx, userID, l.Category, l.tagLabels); err != nil {
+		log.Printf("link: tags of %s: %v", l.ID.Hex(), err)
+	}
+}
+
+// SetPublicChange branche la notification des pages publiques modifiées
+// (création, modification ou retrait d'une idée publique).
+func (s *Service) SetPublicChange(f func(paths ...string)) { s.publicChanged = f }
+
+func (s *Service) notifyPublic(id bson.ObjectID, public bool) {
+	if public && s.publicChanged != nil {
+		s.publicChanged("/links/" + id.Hex())
+	}
 }
 
 func NewService(col *mongo.Collection, folderCol *mongo.Collection) *Service {
@@ -150,7 +199,7 @@ func (s *Service) canAccessLink(ctx context.Context, l *Link, userID string) boo
 		return true
 	}
 	member, publicOwner := s.folderAccess(ctx, l.FolderID, userID)
-	return member || (publicOwner != "" && l.OwnerID == publicOwner)
+	return member || (publicOwner != "" && l.OwnerID == publicOwner && !l.Hidden)
 }
 
 // CanView indique si l'utilisateur (éventuellement anonyme) peut voir le lien.
@@ -269,7 +318,7 @@ func (s *Service) DeleteCreatedByClient(ctx context.Context, ownerID, clientID s
 		ids = append(ids, d.ID)
 		hexIDs = append(hexIDs, d.ID.Hex())
 	}
-	for _, c := range []*mongo.Collection{s.linkLikeCol, s.col.Database().Collection("comments")} {
+	for _, c := range []*mongo.Collection{s.linkLikeCol, s.col.Database().Collection("comments"), s.col.Database().Collection("gift_reservations"), s.dones()} {
 		if _, err := c.DeleteMany(ctx, bson.M{"link_id": bson.M{"$in": hexIDs}}); err != nil {
 			return 0, err
 		}
@@ -320,6 +369,13 @@ func (s *Service) Create(ctx context.Context, ownerID string, l *Link) (*Link, e
 	}
 	if _, err := s.col.InsertOne(ctx, l); err != nil {
 		return nil, err
+	}
+	s.seeTags(ctx, ownerID, l)
+	s.notifyPublic(l.ID, l.Visibility == "public")
+	// Image d'Instagram, Facebook, TikTok : copiée avant qu'elle n'expire
+	if ExpiringImage(l.ImageURL) {
+		_, _ = s.col.UpdateOne(ctx, bson.M{"_id": l.ID}, bson.M{"$set": bson.M{"image_expiring": true}})
+		s.mirrorSoon(l.ID, ownerID, l.ImageURL, l.URL)
 	}
 	return l, nil
 }
@@ -394,7 +450,7 @@ func (s *Service) List(ctx context.Context, ownerID, folderID string) ([]*Link, 
 // membres (dossier public, lien de partage) : celles de son propriétaire et
 // celles que leur auteur a rendues publiques.
 func PublicFolderFilter(folderID, folderOwnerID string) bson.M {
-	return bson.M{"folder_id": folderID, "$or": bson.A{
+	return bson.M{"folder_id": folderID, "hidden": bson.M{"$ne": true}, "$or": bson.A{
 		bson.M{"owner_id": folderOwnerID},
 		bson.M{"visibility": "public"},
 	}}
@@ -460,12 +516,22 @@ func (s *Service) Update(ctx context.Context, linkID, userID string, l *Link) (*
 	}
 	// La publier, ou la ranger dans un dossier public, exige une adresse confirmée
 	publishes := l.Visibility == "public" && existing.Visibility != "public"
-	if publishes || (l.FolderID != existing.FolderID && l.FolderID != "" && s.folderIsPublic(ctx, l.FolderID)) {
+	intoPublicFolder := l.FolderID != existing.FolderID && l.FolderID != "" && s.folderIsPublic(ctx, l.FolderID)
+	// Retirée par la modération : elle ne peut plus être republiée
+	if existing.Hidden && (publishes || intoPublicFolder) {
+		return nil, ErrHidden
+	}
+	if publishes || intoPublicFolder {
 		if err := s.requireVerified(ctx, userID); err != nil {
 			return nil, err
 		}
 	}
 
+	// Un client qui ne connaît pas encore la copie de l'image renvoie l'adresse
+	// d'origine : on garde la copie
+	if l.ImageURL != "" && l.ImageURL == existing.ImageSource {
+		l.ImageURL = existing.ImageURL
+	}
 	l.UpdatedAt = time.Now()
 	update := bson.M{"$set": bson.M{
 		"folder_id": l.FolderID, "title": l.Title, "url": l.URL,
@@ -475,14 +541,33 @@ func (s *Service) Update(ctx context.Context, linkID, userID string, l *Link) (*
 		"reminder_enabled": l.ReminderEnabled, "rating": l.Rating,
 		"ingredients": l.Ingredients, "visibility": l.Visibility, "updated_at": l.UpdatedAt,
 	}}
+	// 0 : client qui ne connaît pas le champ, on garde la valeur enregistrée
+	if l.Servings > 0 {
+		update["$set"].(bson.M)["servings"] = l.Servings
+	}
+	// Nouvelle image : marquée à copier si elle expire, adresse d'origine oubliée
+	if l.ImageURL != existing.ImageURL {
+		set, unset := imageFields(l.ImageURL)
+		for k, v := range set {
+			update["$set"].(bson.M)[k] = v
+		}
+		update["$unset"] = unset
+	}
 	if _, err := s.col.UpdateOne(ctx, bson.M{"_id": id}, update); err != nil {
 		return nil, err
 	}
+	l.ID = id
+	s.seeTags(ctx, userID, l)
 	// Idée sans image dont l'adresse change (ou dont l'image est retirée) :
 	// on cherche aussitôt l'image de la page, en arrière-plan
 	if l.ImageURL == "" && l.URL != "" && (l.URL != existing.URL || existing.ImageURL != "") {
 		s.backfillSoon(id, l.URL)
 	}
+	if l.ImageURL != existing.ImageURL && ExpiringImage(l.ImageURL) {
+		s.mirrorSoon(id, existing.OwnerID, l.ImageURL, l.URL)
+	}
+	// Publiée, modifiée en restant publique, ou rendue privée : la page publique change
+	s.notifyPublic(id, l.Visibility == "public" || existing.Visibility == "public")
 	return s.Get(ctx, linkID, userID)
 }
 
@@ -504,8 +589,17 @@ func (s *Service) Delete(ctx context.Context, linkID, userID string) error {
 		return ErrForbidden
 	}
 
-	_, err = s.col.DeleteOne(ctx, bson.M{"_id": id})
-	return err
+	// Ses « j'aime », ses commentaires et ses souvenirs partent avec elle (pas d'orphelins en base)
+	for _, c := range []*mongo.Collection{s.linkLikeCol, s.col.Database().Collection("comments"), s.col.Database().Collection("gift_reservations"), s.dones()} {
+		if _, err := c.DeleteMany(ctx, bson.M{"link_id": linkID}); err != nil {
+			return err
+		}
+	}
+	if _, err = s.col.DeleteOne(ctx, bson.M{"_id": id}); err != nil {
+		return err
+	}
+	s.notifyPublic(id, existing.Visibility == "public")
+	return nil
 }
 
 // LikeLink ajoute un like à un lien
@@ -552,6 +646,102 @@ func (s *Service) GetLikeCount(ctx context.Context, linkID string) (int32, error
 	return int32(count), nil
 }
 
+// likedListLimit borne la liste « J'aime » d'un compte.
+const likedListLimit = 300
+
+// ListLiked retourne les idées aimées par le compte, la plus récemment aimée
+// d'abord, sans celles qu'il ne peut plus voir (redevenues privées). Le contrôle
+// d'accès n'interroge la base que pour les idées ni publiques ni de la tribu.
+func (s *Service) ListLiked(ctx context.Context, userID string) ([]*Link, error) {
+	opts := options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}}).
+		SetLimit(likedListLimit).SetProjection(bson.M{"link_id": 1})
+	cur, err := s.linkLikeCol.Find(ctx, bson.M{"user_id": userID}, opts)
+	if err != nil {
+		return nil, err
+	}
+	var likes []struct {
+		LinkID string `bson:"link_id"`
+	}
+	if err := cur.All(ctx, &likes); err != nil {
+		return nil, err
+	}
+	ids := make([]bson.ObjectID, 0, len(likes))
+	for _, l := range likes {
+		if id, err := bson.ObjectIDFromHex(l.LinkID); err == nil {
+			ids = append(ids, id)
+		}
+	}
+	links := []*Link{}
+	if len(ids) == 0 {
+		return links, nil
+	}
+	cursor, err := s.col.Find(ctx, bson.M{"_id": bson.M{"$in": ids}})
+	if err != nil {
+		return nil, err
+	}
+	var found []*Link
+	if err := cursor.All(ctx, &found); err != nil {
+		return nil, err
+	}
+	byID := make(map[bson.ObjectID]*Link, len(found))
+	for _, l := range found {
+		byID[l.ID] = l
+	}
+	peers := map[string]bool{userID: true}
+	for _, p := range s.peerIDs(ctx, userID) {
+		peers[p] = true
+	}
+	orphans := bson.A{}
+	for _, id := range ids {
+		l := byID[id]
+		if l == nil {
+			orphans = append(orphans, id.Hex())
+		} else if l.Visibility == "public" || peers[l.OwnerID] || s.canAccessLink(ctx, l, userID) {
+			links = append(links, l)
+		}
+	}
+	// J'aime d'une idée supprimée avant leur nettoyage : ils prendraient une place de la liste
+	if len(orphans) > 0 {
+		if _, err := s.linkLikeCol.DeleteMany(ctx, bson.M{"user_id": userID, "link_id": bson.M{"$in": orphans}}); err != nil {
+			log.Printf("link: clean orphan likes: %v", err)
+		}
+	}
+	return links, nil
+}
+
+// MigrateFavorites transforme chaque favori en J'aime de l'auteur de l'idée.
+// Une idée reprise est marquée, sinon relancer la reprise annulerait le retrait
+// d'un J'aime. Le champ favorite reste pour les anciennes versions de l'app.
+func (s *Service) MigrateFavorites(ctx context.Context) (int, error) {
+	filter := bson.M{"favorite": true, "favorite_migrated": bson.M{"$ne": true}}
+	cur, err := s.col.Find(ctx, filter, options.Find().SetProjection(bson.M{"owner_id": 1, "updated_at": 1}))
+	if err != nil {
+		return 0, err
+	}
+	var rows []struct {
+		ID        bson.ObjectID `bson:"_id"`
+		OwnerID   string        `bson:"owner_id"`
+		UpdatedAt time.Time     `bson:"updated_at"`
+	}
+	if err := cur.All(ctx, &rows); err != nil {
+		return 0, err
+	}
+	for _, r := range rows {
+		if _, err := s.linkLikeCol.UpdateOne(ctx,
+			bson.M{"link_id": r.ID.Hex(), "user_id": r.OwnerID},
+			// Date de l'idée : un favori ancien ne passe pas devant les vrais J'aime récents
+			bson.M{"$setOnInsert": bson.M{"_id": bson.NewObjectID(), "created_at": r.UpdatedAt}},
+			options.UpdateOne().SetUpsert(true),
+		); err != nil {
+			return 0, err
+		}
+		if _, err := s.col.UpdateOne(ctx, bson.M{"_id": r.ID}, bson.M{"$set": bson.M{"favorite_migrated": true}}); err != nil {
+			return 0, err
+		}
+	}
+	return len(rows), nil
+}
+
 // ToggleFavorite bascule le statut favori d'un lien
 func (s *Service) ToggleFavorite(ctx context.Context, linkID, ownerID string) (bool, error) {
 	id, err := bson.ObjectIDFromHex(linkID)
@@ -572,7 +762,8 @@ func (s *Service) ToggleFavorite(ctx context.Context, linkID, ownerID string) (b
 	_, err = s.col.UpdateOne(
 		ctx,
 		bson.M{"_id": id},
-		bson.M{"$set": bson.M{"favorite": newFavorite, "updated_at": time.Now()}},
+		// Une ancienne version de l'app peut encore ajouter un favori : il sera repris
+		bson.M{"$set": bson.M{"favorite": newFavorite, "updated_at": time.Now()}, "$unset": bson.M{"favorite_migrated": ""}},
 	)
 	if err != nil {
 		return false, err
@@ -582,7 +773,7 @@ func (s *Service) ToggleFavorite(ctx context.Context, linkID, ownerID string) (b
 }
 
 // ListCommunity retourne les idées publiées (visibility="public"), d'une catégorie ou de toutes
-func (s *Service) ListCommunity(ctx context.Context, category string, limit int32) ([]*Link, error) {
+func (s *Service) ListCommunity(ctx context.Context, category string, limit int32, tagFilter ...string) ([]*Link, error) {
 	if limit <= 0 {
 		limit = 6
 	}
@@ -593,6 +784,16 @@ func (s *Service) ListCommunity(ctx context.Context, category string, limit int3
 	filter := bson.M{"visibility": "public"}
 	if category != "" {
 		filter["category"] = category
+		// Tags de départ seulement : les autres sont propres à chaque tribu
+		var keys []string
+		for _, t := range tagFilter {
+			if k := tags.Key(t); tags.IsStarter(category, k) && !slices.Contains(keys, k) {
+				keys = append(keys, k)
+			}
+		}
+		if len(keys) > 0 {
+			filter["tags"] = bson.M{"$all": keys}
+		}
 	}
 
 	// Les plus récemment modifiées d'abord : au-delà de la limite, ce sont les
@@ -654,22 +855,42 @@ type Stats struct {
 	LikeCount map[string]int32
 	LikedByMe map[string]bool
 	Owners    map[string]OwnerInfo
+	// Dossiers publics du lot et leur propriétaire : leurs idées à lui sont
+	// visibles de tous (même règle que PublicFolderFilter)
+	PublicFolders map[string]string
+	// Liste de cadeaux : statut de chaque cadeau vu par le lecteur
+	// (reserved, bought, mine, mine_bought) ; personne ne voit qui offre quoi
+	Gifts map[string]string
+	// « C'est fait » : état des idées dont le lecteur est membre (DoneVisible),
+	// et nombre de tribus qui ont fait une idée publique (à partir de 5)
+	Done         map[string]DoneInfo
+	DoneVisible  map[string]bool
+	DoneFamilies map[string]int32
 }
 
 // LoadStats charge likes, "aimé par moi" et auteurs pour une liste de liens.
 func (s *Service) LoadStats(ctx context.Context, links []*Link, userID string) *Stats {
 	st := &Stats{
-		LikeCount: map[string]int32{},
-		LikedByMe: map[string]bool{},
-		Owners:    map[string]OwnerInfo{},
+		LikeCount:     map[string]int32{},
+		LikedByMe:     map[string]bool{},
+		Owners:        map[string]OwnerInfo{},
+		PublicFolders: map[string]string{},
+		Gifts:         map[string]string{},
+		Done:          map[string]DoneInfo{},
+		DoneVisible:   map[string]bool{},
+		DoneFamilies:  map[string]int32{},
 	}
 	if len(links) == 0 {
 		return st
 	}
 	ids := make([]string, 0, len(links))
 	ownerSet := map[bson.ObjectID]struct{}{}
+	folderSet := map[bson.ObjectID]struct{}{}
 	for _, l := range links {
 		ids = append(ids, l.ID.Hex())
+		if fid, err := bson.ObjectIDFromHex(l.FolderID); err == nil {
+			folderSet[fid] = struct{}{}
+		}
 		if oid, err := bson.ObjectIDFromHex(l.OwnerID); err == nil {
 			ownerSet[oid] = struct{}{}
 		}
@@ -722,7 +943,119 @@ func (s *Service) LoadStats(ctx context.Context, links []*Link, userID string) *
 			}
 		}
 	}
+
+	fids := make([]bson.ObjectID, 0, len(folderSet))
+	for fid := range folderSet {
+		fids = append(fids, fid)
+	}
+	if len(fids) > 0 {
+		filter := bson.M{"_id": bson.M{"$in": fids}, "visibility": "public"}
+		if cur, err := s.folderCol.Find(ctx, filter, options.Find().SetProjection(bson.M{"owner_id": 1})); err == nil {
+			var rows []struct {
+				ID      bson.ObjectID `bson:"_id"`
+				OwnerID string        `bson:"owner_id"`
+			}
+			if cur.All(ctx, &rows) == nil {
+				for _, r := range rows {
+					st.PublicFolders[r.ID.Hex()] = r.OwnerID
+				}
+			}
+		}
+	}
+	s.loadGifts(ctx, links, ids, userID, st)
+	s.loadDones(ctx, links, ids, userID, st)
 	return st
+}
+
+// loadGifts : statut des cadeaux réservés, tant que l'idée est dans le dossier
+// réservé et que le dossier reste une liste de cadeaux. Une idée Cadeau d'une
+// liste déjà marquée « C'est fait » par la tribu compte comme offerte.
+func (s *Service) loadGifts(ctx context.Context, links []*Link, ids []string, viewerID string, st *Stats) {
+	cur, err := s.col.Database().Collection("gift_reservations").Find(ctx, bson.M{"link_id": bson.M{"$in": ids}},
+		options.Find().SetProjection(bson.M{"link_id": 1, "folder_id": 1, "status": 1, "user_id": 1, "expires_at": 1}))
+	if err != nil {
+		return
+	}
+	var rows []struct {
+		LinkID    string     `bson:"link_id"`
+		FolderID  string     `bson:"folder_id"`
+		Status    string     `bson:"status"`
+		UserID    string     `bson:"user_id"`
+		ExpiresAt *time.Time `bson:"expires_at"`
+	}
+	if cur.All(ctx, &rows) != nil {
+		return
+	}
+	folderOf := make(map[string]string, len(links))
+	fids := bson.A{}
+	for _, l := range links {
+		folderOf[l.ID.Hex()] = l.FolderID
+		if l.Category != giftCategory {
+			continue
+		}
+		if fid, err := bson.ObjectIDFromHex(l.FolderID); err == nil {
+			fids = append(fids, fid)
+		}
+	}
+	for _, r := range rows {
+		if fid, err := bson.ObjectIDFromHex(r.FolderID); err == nil {
+			fids = append(fids, fid)
+		}
+	}
+	if len(fids) == 0 {
+		return
+	}
+	lists := map[string]bool{}
+	if cur, err := s.folderCol.Find(ctx, bson.M{"_id": bson.M{"$in": fids}, "gift_reservations": true}, options.Find().SetProjection(bson.M{"_id": 1})); err == nil {
+		var fs []struct {
+			ID bson.ObjectID `bson:"_id"`
+		}
+		if cur.All(ctx, &fs) == nil {
+			for _, f := range fs {
+				lists[f.ID.Hex()] = true
+			}
+		}
+	}
+	if len(lists) == 0 {
+		return
+	}
+	listed := []string{}
+	for _, l := range links {
+		if l.Category == giftCategory && lists[l.FolderID] {
+			listed = append(listed, l.ID.Hex())
+		}
+	}
+	if len(listed) > 0 {
+		if cur, err := s.dones().Find(ctx, bson.M{"link_id": bson.M{"$in": listed}}, options.Find().SetProjection(bson.M{"_id": 0, "link_id": 1})); err == nil {
+			var done []struct {
+				LinkID string `bson:"link_id"`
+			}
+			if cur.All(ctx, &done) == nil {
+				for _, d := range done {
+					st.Gifts[d.LinkID] = "bought"
+				}
+			}
+		}
+	}
+	for _, r := range rows {
+		if folderOf[r.LinkID] != r.FolderID || !lists[r.FolderID] {
+			continue
+		}
+		if r.Status == "pending" && r.ExpiresAt != nil && r.ExpiresAt.Before(time.Now()) {
+			continue
+		}
+		mine := viewerID != "" && r.UserID == viewerID
+		switch {
+		case r.Status == "bought" && mine:
+			st.Gifts[r.LinkID] = "mine_bought"
+		case r.Status == "bought":
+			st.Gifts[r.LinkID] = "bought"
+		case mine:
+			st.Gifts[r.LinkID] = "mine"
+		default:
+			st.Gifts[r.LinkID] = "reserved"
+		}
+	}
 }
 
 // ListPublished retourne les idées publiées par leur auteur, les plus

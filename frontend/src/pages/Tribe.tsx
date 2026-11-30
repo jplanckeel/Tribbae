@@ -1,12 +1,13 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { Link as RouterLink, useNavigate, useSearchParams } from "react-router";
+import { Link as RouterLink, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useComposer } from "../components/Composer";
 import { useFeedback } from "../components/feedback";
 import { FolderGlyph } from "../components/FolderCover";
-import Icon, { type IconName } from "../components/Icon";
+import Icon from "../components/Icon";
 import ShareFolderSheet from "../components/ShareFolderSheet";
 import Sheet from "../components/Sheet";
 import { Button, EmptyState, ErrorNote, Field, PageHeader, Spinner, Toggle } from "../components/ui";
+import { DateField, DateSheet } from "../components/WheelPicker";
 import * as api from "../lib/api";
 import { AVATAR_COLORS, folderColor } from "../lib/categories";
 import { useMyData } from "../lib/data";
@@ -14,11 +15,13 @@ import { childColors, countdown } from "../lib/folderStyle";
 import { formatAge, formatLongDate, initial, plural } from "../lib/format";
 import { scopeLabels } from "../lib/oauth";
 import { clearSession, useSession } from "../lib/session";
-import { birthdayLabel, circleOf, ideasForChild, monthName, RING_SLOTS, ringPosition, yearInIdeas, type CircleMember } from "../lib/tribe";
+import { bestMonthLine, birthdayLabel, circleOf, ideasForChild, RING_SLOTS, ringPosition, yearInIdeas, yearLabels, type CircleMember } from "../lib/tribe";
 import type { Child, CircleInvitation, CollaboratorRole, ConnectedApp, Folder, Tribe as TribeData, TribeInvitation, TribeMember } from "../lib/types";
-import { setThemePref, useThemePref, type ThemePref } from "../lib/theme";
 import { useAsync } from "../lib/useAsync";
 import Seo from "../components/Seo";
+import SettingsView from "../components/SettingsView";
+import BlockedSheet from "../components/BlockedSheet";
+import { TagSetsSheet } from "../components/TagSetEditor";
 import { Page } from "../components/Shell";
 
 const CARD = "rounded-large bg-card shadow-[0_1px_0_rgba(58,33,27,0.06),0_8px_24px_rgba(58,33,27,0.06)]";
@@ -43,7 +46,7 @@ interface Seat {
 export default function Tribe() {
   const session = useSession()!;
   const navigate = useNavigate();
-  const { toast } = useFeedback();
+  const { toast, confirm } = useFeedback();
   const { links, folders, children, upsertFolder, tribe, setTribe, isTribePeer } = useMyData();
   const { openAi } = useComposer();
   const [tab, setTab] = useState<"foyer" | "cercle">("foyer");
@@ -59,13 +62,21 @@ export default function Tribe() {
   const panel = params.get("ouvrir");
   const settingsOpen = panel === "parametres";
   const appsOpen = panel === "applications";
+  const location = useLocation();
+  // Les Réglages sont un écran : on les empile dans l'historique, pour que le
+  // retour du navigateur revienne à Ma tribu
   const openPanel = (name: "parametres" | "applications" | null) =>
     setParams((p) => {
       if (name) p.set("ouvrir", name);
       else p.delete("ouvrir");
       return p;
-    }, { replace: true });
+    }, name === "parametres" ? { state: { fromTribe: true } } : { replace: true });
+  const closeSettings = () => ((location.state as { fromTribe?: boolean } | null)?.fromTribe ? navigate(-1) : openPanel(null));
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [blockedOpen, setBlockedOpen] = useState(false);
+  const [tagsOpen, setTagsOpen] = useState(false);
+  // Applications connectées ouvertes depuis les Réglages : on y revient en fermant
+  const [appsFromSettings, setAppsFromSettings] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [now] = useState(() => Date.now());
   const following = useAsync(() => api.follows.following(session.userId), [session.userId]);
@@ -90,7 +101,10 @@ export default function Tribe() {
   );
   const likesReceived = mine.reduce((n, l) => n + (l.likeCount ?? 0), 0) + myFolders.reduce((n, f) => n + (f.likeCount ?? 0), 0);
   const year = new Date(now).getFullYear();
-  const yearStats = useMemo(() => yearInIdeas(links, year), [links, year]);
+  // Le serveur compte : une idée refaite compte plusieurs fois
+  const summary = useAsync(() => api.done.summary(year), [session.userId, year]);
+  const yearStats = yearInIdeas(summary.data);
+  const yearWords = yearLabels(yearStats);
   const accountName = (m: TribeMember) =>
     m.userId === session.userId ? m.displayName || session.displayName || "Moi" : m.displayName || m.email || "Membre";
 
@@ -122,6 +136,24 @@ export default function Tribe() {
     clearSession();
     navigate("/bienvenue", { replace: true });
   };
+  // Adresse du compte, pour la carte des Réglages et le lien de mot de passe
+  const account = useAsync(() => (settingsOpen ? api.auth.me() : Promise.resolve(undefined)), [settingsOpen]);
+  const sendPasswordLink = async () => {
+    const email = account.data?.email;
+    if (!email) return toast("Adresse du compte introuvable, réessayez dans un instant.", "error");
+    const ok = await confirm({
+      title: "Changer de mot de passe\u00a0?",
+      text: `Nous envoyons à ${email} un lien pour choisir un nouveau mot de passe.`,
+      confirmLabel: "Envoyer le lien",
+    });
+    if (!ok) return;
+    try {
+      await api.auth.forgotPassword(email);
+      toast(`Lien envoyé à ${email}`);
+    } catch (e) {
+      toast((e as Error).message, "error");
+    }
+  };
   const exportData = async () => {
     setExporting(true);
     try {
@@ -138,9 +170,33 @@ export default function Tribe() {
 
   return (
     <div>
-      <Seo title="Ma tribu · Tribbae" noindex />
-
+      {settingsOpen ? (
+        <SettingsView
+          name={session.displayName}
+          email={account.data?.email}
+          owner={!tribe?.members?.length || me?.role === "TRIBE_ROLE_OWNER"}
+          isAdmin={!!session.isAdmin}
+          tribeName={tribeName}
+          membersLabel={[String(accounts.length), invitations.length ? `${invitations.length} en attente` : ""].filter(Boolean).join(" · ")}
+          childrenLabel={children.length ? children.map((c) => c.name).join(", ") : undefined}
+          followingCount={following.data?.length}
+          exporting={exporting}
+          onBack={closeSettings}
+          onRename={() => setNameOpen(true)}
+          onMembers={() => setMembersOpen(true)}
+          onChildren={() => { closeSettings(); setTab("foyer"); }}
+          onFollowing={() => setFollowingOpen(true)}
+          onBlocked={() => setBlockedOpen(true)}
+          onTags={() => setTagsOpen(true)}
+          onApps={() => setAppsFromSettings(true)}
+          onPassword={() => void sendPasswordLink()}
+          onExport={() => void exportData()}
+          onDelete={() => setDeleteOpen(true)}
+          onLogout={logout}
+        />
+      ) : (
       <Page>
+      <Seo title="Ma tribu · Tribbae" noindex />
         <PageHeader
           title="Ma tribu"
           subtitle={
@@ -154,7 +210,7 @@ export default function Tribe() {
             <button
               type="button"
               onClick={() => openPanel("parametres")}
-              aria-label="Paramètres"
+              aria-label="Réglages"
               // Sur grand écran, les paramètres sont dans le menu du compte de l'en-tête
               className={`flex h-11 w-11 items-center justify-center rounded-full bg-card text-ecorce shadow-soft hover:bg-sable-2 md:hidden ${PRESS}`}
             >
@@ -361,14 +417,12 @@ export default function Tribe() {
               <path d="M24 22l11 19H13z" fill="#5E4558" stroke="var(--color-ecorce)" strokeWidth="2.4" strokeLinejoin="round" />
             </svg>
             <div className="relative grid grid-cols-3 gap-2">
-              <YearTile n={yearStats.outings} label={yearStats.outings > 1 ? "sorties gardées" : "sortie gardée"} color="text-sortie-ink" />
-              <YearTile n={yearStats.recipes} label={yearStats.recipes > 1 ? "recettes gardées" : "recette gardée"} color="text-recette-ink" />
-              <YearTile n={yearStats.gifts} label={yearStats.gifts > 1 ? "idées cadeaux" : "idée cadeau"} color="text-cadeau-ink" />
+              <YearTile n={yearStats.outings} label={yearWords.outings} color="text-sortie-ink" />
+              <YearTile n={yearStats.recipes} label={yearWords.recipes} color="text-recette-ink" />
+              <YearTile n={yearStats.books} label={yearWords.books} color="text-livre-ink" />
             </div>
             <p className="relative mt-3 mr-14 mb-[18px] text-sm font-semibold">
-              {yearStats.bestMonth
-                ? `Votre meilleur mois : ${monthName(yearStats.bestMonth.month)}, ${plural(yearStats.bestMonth.count, "idée gardée", "idées gardées")}.`
-                : "Gardez vos premières idées : elles rempliront votre année."}
+              {bestMonthLine(yearStats)}
             </p>
           </div>
           <p className="text-[13px] text-sec">
@@ -376,28 +430,13 @@ export default function Tribe() {
           </p>
         </section>
 
-        <section className="flex flex-col gap-2.5" aria-labelledby="settings-title">
-          <h2 id="settings-title" className="font-display text-xl font-bold">Réglages</h2>
-          <nav aria-label="Réglages" className="overflow-hidden rounded-large bg-card">
-            <AppearanceRow />
-            <ListRow icon="heart" label="Tribus suivies" value={following.data ? String(following.data.length) : undefined} onClick={() => setFollowingOpen(true)} />
-            <ListRow icon="cart" label="Liste de courses" to="/courses" />
-            <ListRow icon="lock" label="Confidentialité & mes données" to="/confidentialite" />
-            <ListRow icon="help" label="Aide & FAQ" to="/aide" />
-            <ListRow icon="tipi" label="À propos de Tribbae" to="/a-propos" last={!session.isAdmin} />
-            {session.isAdmin && <ListRow icon="crown" label="Administration" to="/admin" last />}
-          </nav>
-          <p className="py-1 text-center text-xs text-muted">
-            Connecté en tant que {session.displayName} ·{" "}
-            <button type="button" onClick={logout} className="font-semibold text-sec underline-offset-2 hover:text-terracotta hover:underline">
-              Se déconnecter
-            </button>
-          </p>
-        </section>
       </Page>
+      )}
 
       {deleteOpen && <DeleteAccountSheet onClose={() => setDeleteOpen(false)} />}
-      {appsOpen && <ConnectedAppsSheet onClose={() => openPanel(null)} />}
+      {blockedOpen && <BlockedSheet onClose={() => setBlockedOpen(false)} />}
+      {tagsOpen && <TagSetsSheet onClose={() => setTagsOpen(false)} />}
+      {(appsOpen || appsFromSettings) && <ConnectedAppsSheet onClose={() => (appsFromSettings ? setAppsFromSettings(false) : openPanel(null))} />}
       {kid && (
         <KidSheet
           kid={kid}
@@ -467,59 +506,6 @@ export default function Tribe() {
         )}
       </Sheet>
 
-      <Sheet open={settingsOpen} onClose={() => openPanel(null)} title="Paramètres">
-        <div className="flex flex-col gap-4">
-          <div className="flex items-center gap-3 rounded-medium bg-card p-3.5">
-            <span className="flex h-12 w-12 items-center justify-center rounded-medium bg-braise font-display text-xl font-extrabold">{initial(session.displayName)}</span>
-            <span className="flex flex-col">
-              <span className="font-bold">{session.displayName}</span>
-              <span className="text-xs text-sec">{session.isAdmin ? "Administrateur" : "Membre"}</span>
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => { openPanel(null); setNameOpen(true); }}
-            className="flex items-center gap-3 rounded-medium bg-card p-3.5 text-left hover:bg-sable-2"
-          >
-            <Icon name="tipi" size={20} className="text-terracotta" />
-            <span className="flex flex-1 flex-col">
-              <span className="text-xs text-sec">Nom de la tribu</span>
-              <span className="font-bold">La tribu {tribeName}</span>
-            </span>
-            <Icon name="pencil" size={17} className="text-sec" />
-          </button>
-          <button
-            type="button"
-            onClick={() => openPanel("applications")}
-            className="flex items-center gap-3 rounded-medium bg-card p-3.5 text-left hover:bg-sable-2"
-          >
-            <Icon name="sparkles" size={20} className="text-prune" />
-            <span className="flex flex-1 flex-col">
-              <span className="font-bold">Applications connectées</span>
-              <span className="text-xs text-sec">Voir et retirer l'accès donné à Claude</span>
-            </span>
-            <Icon name="dots" size={17} className="text-sec" />
-          </button>
-          <section aria-labelledby="my-data" className="flex flex-col gap-2 rounded-medium bg-card p-3.5">
-            <h3 id="my-data" className="font-bold">Mes données</h3>
-            <p className="text-sm text-sec">
-              Récupérez tout ce que Tribbae conserve sur vous, ou supprimez votre compte. Détails dans la{" "}
-              <RouterLink to="/confidentialite" className="font-semibold text-terracotta">politique de confidentialité</RouterLink>.
-            </p>
-            <Button variant="ghost" size="sm" icon="send" loading={exporting} onClick={() => void exportData()}>
-              Télécharger mes données
-            </Button>
-            <Button variant="danger" size="sm" icon="trash" onClick={() => { openPanel(null); setDeleteOpen(true); }}>
-              Supprimer mon compte
-            </Button>
-          </section>
-          <p className="text-sm text-sec">
-            Pour modifier votre mot de passe, écrivez-nous à{" "}
-            <a href="mailto:contact@tribbae.fr" className="font-semibold text-terracotta">contact@tribbae.fr</a>.
-          </p>
-          <Button variant="danger" icon="logout" onClick={logout}>Se déconnecter</Button>
-        </div>
-      </Sheet>
     </div>
   );
 }
@@ -533,46 +519,6 @@ function YearTile({ n, label, color }: { n: number; label: string; color: string
   );
 }
 
-/** « Apparence » : jour, soir (mode sombre « veillée ») ou comme l'appareil. Retenue sur cet appareil. */
-function AppearanceRow() {
-  const pref = useThemePref();
-  const options: [ThemePref, string][] = [["jour", "Jour"], ["soir", "Soir"], ["auto", "Auto"]];
-  return (
-    <div className="flex items-center gap-3 border-b border-sable-2 px-4 py-3">
-      <Icon name="sun" size={20} className="text-sec" />
-      <span id="appearance-label" className="flex-1 text-[15px] font-semibold">Apparence</span>
-      <div role="radiogroup" aria-labelledby="appearance-label" className="flex gap-0.5 rounded-small bg-sable-2 p-[3px]">
-        {options.map(([k, label]) => (
-          <button
-            key={k}
-            type="button"
-            role="radio"
-            aria-checked={pref === k}
-            onClick={() => setThemePref(k)}
-            className={`h-[30px] rounded-[9px] px-2.5 text-xs font-bold transition-colors ${pref === k ? "bg-card text-ecorce" : "text-sec"}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function ListRow({ icon, label, value, to, onClick, last }: {
-  icon: IconName; label: string; value?: string; to?: string; onClick?: () => void; last?: boolean;
-}) {
-  const cls = `flex w-full items-center gap-3 px-4 py-3.5 text-left text-[15px] font-semibold transition-colors hover:bg-sable/60 ${last ? "" : "border-b border-sable-2"}`;
-  const content = (
-    <>
-      <Icon name={icon} size={20} className="text-sec" />
-      <span className="flex-1">{label}</span>
-      {value && <span className="text-[13px] font-normal text-sec">{value}</span>}
-      <Icon name="chevronRight" size={18} className="text-muted" />
-    </>
-  );
-  return to ? <RouterLink to={to} className={cls}>{content}</RouterLink> : <button type="button" onClick={onClick} className={cls}>{content}</button>;
-}
 
 function UnfollowButton({ userId, onDone }: { userId: string; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -695,7 +641,7 @@ function PendingCircleInvitation({ invitation, now, onChange }: {
   invitation: CircleInvitation; now: number; onChange: (inv: CircleInvitation | undefined) => void;
 }) {
   const folders = invitation.folderNames ?? [];
-  const role = invitation.role === "COLLABORATOR_ROLE_EDITOR" ? "éditeur" : "lecteur";
+  const role = invitation.role === "COLLABORATOR_ROLE_EDITOR" ? "peut ajouter" : "lecture seule";
   return (
     <PendingCard
       email={invitation.email}
@@ -758,7 +704,7 @@ function CircleCard({ member, index, canManage, onFolder }: {
           <span className="truncate text-[13px] text-sec">{plural(member.folders.length, "dossier ouvert", "dossiers ouverts")}</span>
         </span>
         <span className={`rounded-[10px] px-2.5 py-1 text-xs font-bold ${member.editor ? "bg-recette-bg text-recette-ink" : "bg-sable-2 text-sec"}`}>
-          {member.editor ? "Éditeur" : "Lecteur"}
+          {member.editor ? "Peut ajouter" : "Lecture seule"}
         </span>
       </div>
       <div className="flex flex-wrap gap-1.5">
@@ -780,9 +726,10 @@ function CircleCard({ member, index, canManage, onFolder }: {
 
 // ── Enfants ───────────────────────────────────────────────────────────
 
-const toDateInput = (v: Child["birthDate"]) => {
-  const d = new Date(Number(v));
-  return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
+// Date de naissance enregistrée (ms) ; 0 si absente ou illisible
+const birthMs = (v: Child["birthDate"]) => {
+  const ms = Number(v);
+  return Number.isFinite(ms) && ms > 0 ? ms : 0;
 };
 
 /** Fiche d'un enfant (anniversaire, ses dossiers, idées de l'IA) ou formulaire d'ajout. À monter quand elle est ouverte. */
@@ -791,7 +738,8 @@ function KidSheet({ kid, now, onClose, onIdeas }: { kid: Child | "new"; now: num
   const { toast, confirm } = useFeedback();
   const [editing, setEditing] = useState(kid === "new");
   const [name, setName] = useState(kid === "new" ? "" : kid.name);
-  const [birth, setBirth] = useState(kid === "new" ? "" : toDateInput(kid.birthDate));
+  const [birth, setBirth] = useState(kid === "new" ? 0 : birthMs(kid.birthDate));
+  const [dateOpen, setDateOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   // Après une modification, la fiche affiche la version à jour
@@ -800,7 +748,8 @@ function KidSheet({ kid, now, onClose, onIdeas }: { kid: Child | "new"; now: num
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !birth) return setError("Le prénom et la date de naissance sont nécessaires.");
-    const ms = new Date(`${birth}T12:00:00`).getTime();
+    // Midi local (sélecteur à roulettes, kind « birth ») : la date ne glisse pas d'un fuseau à l'autre
+    const ms = birth;
     if (ms > Date.now()) return setError("La date de naissance est dans le futur.");
     setBusy(true);
     setError("");
@@ -834,7 +783,7 @@ function KidSheet({ kid, now, onClose, onIdeas }: { kid: Child | "new"; now: num
       <Sheet open onClose={onClose} title={child ? `Modifier ${child.name}` : "Ajouter un enfant"}>
         <form onSubmit={save} className="flex flex-col gap-3">
           <Field label="Prénom" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoFocus />
-          <Field label="Date de naissance" type="date" value={birth} max={new Date(now).toISOString().slice(0, 10)} onChange={(e) => setBirth(e.target.value)} />
+          <DateField label="Date de naissance" text={birth ? formatLongDate(birth) : undefined} placeholder="Choisir une date" onOpen={() => setDateOpen(true)} />
           <p className="text-xs text-muted">L'âge sert à filtrer l'Explorer et à guider les idées de l'IA. Rien n'est public.</p>
           {error && <ErrorNote>{error}</ErrorNote>}
           <div className="flex gap-2">
@@ -847,6 +796,9 @@ function KidSheet({ kid, now, onClose, onIdeas }: { kid: Child | "new"; now: num
             </button>
           )}
         </form>
+        {dateOpen && (
+          <DateSheet title="Date de naissance" kind="birth" value={birth} onConfirm={(ms) => { setBirth(ms); setError(""); }} onClose={() => setDateOpen(false)} />
+        )}
       </Sheet>
     );
   }
@@ -1049,7 +1001,7 @@ function InviteForm({ onDone }: { onDone: (t: TribeData) => void }) {
   return (
     <form onSubmit={invite} className="flex flex-col gap-3">
       <p className="text-[15px] text-ecorce-2">
-        Votre proche reçoit un lien pour rejoindre la tribu et tout gérer avec vous : idées, dossiers, enfants et liste de courses.
+        Votre proche reçoit un lien pour rejoindre la tribu et tout gérer avec vous : idées, dossiers et enfants.
       </p>
       <Field label="Son adresse email" type="email" icon="send" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="camille@exemple.fr" autoComplete="email" />
       {error && <ErrorNote>{error}</ErrorNote>}
@@ -1121,7 +1073,7 @@ function CircleInviteForm({ folders, onDone }: { folders: Folder[]; onDone: (inv
         </div>
       </div>
       <div role="radiogroup" aria-label="Ses droits" className="flex gap-0.5 self-start rounded-small bg-sable-2 p-[3px]">
-        {([["COLLABORATOR_ROLE_VIEWER", "Lecteur"], ["COLLABORATOR_ROLE_EDITOR", "Éditeur"]] as const).map(([k, label]) => (
+        {([["COLLABORATOR_ROLE_VIEWER", "Lecture seule"], ["COLLABORATOR_ROLE_EDITOR", "Peut ajouter"]] as const).map(([k, label]) => (
           <button
             key={k}
             type="button"
@@ -1140,7 +1092,7 @@ function CircleInviteForm({ folders, onDone }: { folders: Folder[]; onDone: (inv
       <p className="text-center text-xs text-muted">
         Le lien expire dans 7 jours. Pas encore de compte ? Il pourra en créer un depuis le lien.{" "}
         {role === "COLLABORATOR_ROLE_EDITOR" ? "Il pourra ajouter ses idées" : "Il pourra consulter"} sans voir le reste de la tribu.
-        Vous pourrez changer les accès à tout moment.
+        Vous pourrez retirer cet accès à tout moment.
       </p>
     </form>
   );

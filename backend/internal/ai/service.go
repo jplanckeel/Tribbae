@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/tribbae/backend/internal/tags"
 )
 
 // SuggestedLink représente une idée générée par l'IA.
@@ -161,13 +163,17 @@ func parseIdeas(raw string, n int, exclude ...string) ([]SuggestedLink, error) {
 			continue
 		}
 		seen[key] = true
+		desc := truncate(clean(r.Description), maxDescRunes)
+		cat := categoryFor(r.Category)
 		idea := SuggestedLink{
 			Title:       title,
-			Description: truncate(clean(r.Description), maxDescRunes),
-			Category:    categoryFor(r.Category),
-			Tags:        cleanTags(r.Tags),
-			AgeRange:    known(r.AgeRange),
-			Why:         truncate(strings.TrimRight(clean(r.Why), "."), maxWhyRunes),
+			Description: desc,
+			Category:    cat,
+			// Tags de la liste de la catégorie (clés), d'après le titre et la
+			// description ; ceux du modèle ne servent que d'indices
+			Tags:     tags.Suggest(cat, title, desc, cleanTags(r.Tags), tags.Starter(cat)),
+			AgeRange: known(r.AgeRange),
+			Why:      truncate(strings.TrimRight(clean(r.Why), "."), maxWhyRunes),
 		}
 		ideas = append(ideas, idea)
 		if len(ideas) == n {
@@ -217,7 +223,8 @@ func categoryFor(key string) string {
 			return c
 		}
 	}
-	return "LINK_CATEGORY_IDEE"
+	// Catégorie inconnue (dont l'ancienne « idee ») : la plus générale
+	return "LINK_CATEGORY_ACTIVITE"
 }
 
 func cleanTags(tags []string) []string {

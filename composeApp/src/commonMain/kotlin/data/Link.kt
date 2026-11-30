@@ -1,6 +1,12 @@
 package data
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 @Serializable
 data class Collaborator(
@@ -19,6 +25,7 @@ data class Folder(
     val bannerUrl: String = "",
     val tags: List<String> = emptyList(),
     val visibility: String = "",
+    val shareToken: String = "",       // lien de partage actif, connu du propriétaire seul
     val ownerDisplayName: String = "",
     val ownerIsAdmin: Boolean = false,
     val linkCount: Int = 0,
@@ -35,8 +42,10 @@ data class Folder(
     val keyDateType: String = "",      // anniv | vacances | event
     val childIds: List<String> = emptyList(),
     val viewMode: String = "",         // grid | list | mosaic
-    val sort: String = "",             // recent | date | category
+    val sort: String = "",             // recent | date | category | todo
     val pinned: Boolean = false,
+    /** Liste de cadeaux : les proches peuvent dire « Je l'offre » */
+    val giftReservations: Boolean = false,
     val ownerId: String = "",          // "" = dossier local pas encore synchronisé (le mien)
 )
 
@@ -57,6 +66,7 @@ data class Link(
     val reminderEnabled: Boolean = false,
     val rating: Int = 0,           // 0 = pas de note, 1-5 étoiles
     val ingredients: List<String> = emptyList(),  // pour les recettes
+    val servings: Int = 0,         // recette : nombre de personnes (0 = non précisé)
     val favorite: Boolean = false,
     val likeCount: Int = 0,
     val likedByMe: Boolean = false,
@@ -68,18 +78,56 @@ data class Link(
     val createdAt: String = "",
     val updatedAt: String = "",
     /** Provenance : "mcp" pour une idée ajoutée par une application connectée (Claude) */
-    val createdVia: String = ""
+    val createdVia: String = "",
+    /** Visible de tous parce que son auteur l'a rangée dans son dossier public. */
+    val publicViaFolder: Boolean = false,
+    /** Retirée par la modération : son auteur la garde, sans pouvoir la republier. */
+    val hidden: Boolean = false,
+    /** Liste de cadeaux : "" (libre), reserved, bought, mine, mine_bought. Jamais qui offre. */
+    val giftStatus: String = "",
+    /** « C'est fait » (data/Done.kt) : nombre de fois faite. Vide hors de la tribu et du dossier. */
+    val doneCount: Int = 0,
+    /** Dernier jour où elle a été faite (seule la date compte : voir Done.doneDay). */
+    val lastDoneAt: String = "",
+    /** « À refaire » */
+    val redo: Boolean = false,
+    /** « Pas cette fois » a été répondu au rappel d'une sortie passée. */
+    val donePromptDismissed: Boolean = false,
+    /** Idée publique : nombre de tribus qui l'ont faite (0 en dessous de 5). */
+    val doneFamilies: Int = 0,
 )
 
-@Serializable
+/**
+ * Catégorie d'une idée. « Idée » (IDEE), devenue un fourre-tout, a été fusionnée
+ * dans Activité : [parse] et le sérialiseur la convertissent, pour les idées
+ * gardées sur le téléphone comme pour les réponses d'un serveur pas encore migré.
+ */
+@Serializable(with = LinkCategorySerializer::class)
 enum class LinkCategory(val label: String, val iconName: String) {
-    IDEE("Idée", "Lightbulb"),
     CADEAU("Cadeau", "CardGiftcard"),
     ACTIVITE("Activité", "DirectionsRun"),
     EVENEMENT("Sortie", "Event"),
     RECETTE("Recette", "Restaurant"),
     LIVRE("Livre", "MenuBook"),
-    DECORATION("Déco", "Palette")
+    DECORATION("Déco", "Palette");
+
+    companion object {
+        /** Catégorie d'une idée qui n'en a pas, ou de l'ancienne « Idée ». */
+        val DEFAULT = ACTIVITE
+
+        /** « RECETTE » ou « LINK_CATEGORY_RECETTE » ; inconnue, vide ou « IDEE » : [DEFAULT]. */
+        fun parse(raw: String?): LinkCategory {
+            val name = raw.orEmpty().removePrefix("LINK_CATEGORY_")
+            return entries.find { it.name == name } ?: DEFAULT
+        }
+    }
+}
+
+/** Enregistrée par son nom (« RECETTE ») ; relit l'ancienne « IDEE » en Activité. */
+object LinkCategorySerializer : KSerializer<LinkCategory> {
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("data.LinkCategory", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: LinkCategory) = encoder.encodeString(value.name)
+    override fun deserialize(decoder: Decoder): LinkCategory = LinkCategory.parse(decoder.decodeString())
 }
 
 @Serializable

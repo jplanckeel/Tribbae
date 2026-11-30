@@ -62,9 +62,15 @@ type Service struct {
 	notify       CircleNotifier
 	markVerified func(ctx context.Context, userID string) error
 
+	// Liste de cadeaux (gifts.go)
+	giftNotify  GiftNotifier
+	giftCanView func(ctx context.Context, linkID, userID string) bool
+
 	// Emails d'ajout comme collaborateur déjà envoyés (limite d'envoi)
 	collabMu     sync.Mutex
 	collabEmails map[string][]collabEmail
+	// publicChanged : une page publique de dossier a changé (moteurs de recherche, IndexNow)
+	publicChanged func(paths ...string)
 }
 
 func NewService(col *mongo.Collection, linkCol *mongo.Collection, userCol *mongo.Collection, baseURL string) *Service {
@@ -141,6 +147,16 @@ func sanitizeFolder(name, bannerURL string, tags []string) (string, string, []st
 	return name, bannerURL, clean, nil
 }
 
+// SetPublicChange branche la notification des pages publiques modifiées
+// (création, modification ou suppression d'un dossier public).
+func (s *Service) SetPublicChange(f func(paths ...string)) { s.publicChanged = f }
+
+func (s *Service) notifyPublic(id string, public bool) {
+	if public && s.publicChanged != nil {
+		s.publicChanged("/dossiers/" + id)
+	}
+}
+
 func (s *Service) Create(ctx context.Context, ownerID, name, icon, color, visibility, bannerURL string, tags []string, style Style) (*Folder, error) {
 	name, bannerURL, tags, err := sanitizeFolder(name, bannerURL, tags)
 	if err != nil {
@@ -170,6 +186,7 @@ func (s *Service) Create(ctx context.Context, ownerID, name, icon, color, visibi
 	if _, err := s.col.InsertOne(ctx, f); err != nil {
 		return nil, err
 	}
+	s.notifyPublic(f.ID.Hex(), f.Visibility == "public")
 	return f, nil
 }
 
@@ -252,6 +269,7 @@ func (s *Service) Update(ctx context.Context, folderID, userID, name, icon, colo
 	if _, err := s.col.UpdateOne(ctx, bson.M{"_id": id}, update); err != nil {
 		return nil, err
 	}
+	s.notifyPublic(folderID, visibility == "public" || existing.Visibility == "public")
 	return s.Get(ctx, folderID, userID)
 }
 
@@ -263,15 +281,19 @@ func (s *Service) Delete(ctx context.Context, folderID, ownerID string) error {
 	// Seuls le propriétaire et sa tribu peuvent supprimer
 	filter := s.ownedByTribe(ctx, ownerID)
 	filter["_id"] = id
-	res, err := s.col.DeleteOne(ctx, filter)
-	if err != nil {
+	var gone Folder
+	if err := s.col.FindOneAndDelete(ctx, filter).Decode(&gone); err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return errors.New("folder not found or not authorized to delete")
+		}
 		return err
 	}
-	if res.DeletedCount == 0 {
-		return errors.New("folder not found or not authorized to delete")
-	}
+	s.notifyPublic(folderID, gone.Visibility == "public")
 
 	s.forgetFolder(ctx, folderID)
+	if _, err := s.gifts().DeleteMany(ctx, bson.M{"folder_id": folderID}); err != nil {
+		return err
+	}
 
 	// Orphan associated links by setting their folder_id to empty string
 	// This preserves user data while removing the folder association
@@ -288,24 +310,62 @@ func (s *Service) Delete(ctx context.Context, folderID, ownerID string) error {
 	return nil
 }
 
+// GenerateShareToken renvoie le lien du dossier et ne le crée que s'il n'existe
+// pas : un lien déjà envoyé continue de marcher. Seul le propriétaire y accède.
 func (s *Service) GenerateShareToken(ctx context.Context, folderID, ownerID string) (string, string, error) {
 	id, err := bson.ObjectIDFromHex(folderID)
 	if err != nil {
-		return "", "", errors.New("invalid folder id")
+		return "", "", ErrInvalidInput
+	}
+	var f Folder
+	if err := s.col.FindOne(ctx, bson.M{"_id": id, "owner_id": ownerID}).Decode(&f); err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return "", "", ErrNotFound
+		}
+		return "", "", err
+	}
+	if f.ShareToken != "" {
+		return f.ShareToken, s.baseURL + "/share/" + f.ShareToken, nil
 	}
 	b := make([]byte, 16)
 	if _, err := rand.Read(b); err != nil {
 		return "", "", err
 	}
 	token := hex.EncodeToString(b)
-	_, err = s.col.UpdateOne(ctx,
-		bson.M{"_id": id, "owner_id": ownerID},
+	// Deux demandes simultanées : seule la première écrit, l'autre reprend son lien
+	res, err := s.col.UpdateOne(ctx,
+		bson.M{"_id": id, "owner_id": ownerID, "share_token": bson.M{"$in": bson.A{nil, ""}}},
 		bson.M{"$set": bson.M{"share_token": token, "updated_at": time.Now()}},
 	)
 	if err != nil {
 		return "", "", err
 	}
+	if res.MatchedCount == 0 {
+		if err := s.col.FindOne(ctx, bson.M{"_id": id, "owner_id": ownerID}).Decode(&f); err != nil {
+			return "", "", err
+		}
+		token = f.ShareToken
+	}
 	return token, s.baseURL + "/share/" + token, nil
+}
+
+// RevokeShareToken coupe le lien du dossier : il cesse de marcher tout de suite.
+func (s *Service) RevokeShareToken(ctx context.Context, folderID, ownerID string) error {
+	id, err := bson.ObjectIDFromHex(folderID)
+	if err != nil {
+		return ErrInvalidInput
+	}
+	res, err := s.col.UpdateOne(ctx,
+		bson.M{"_id": id, "owner_id": ownerID},
+		bson.M{"$unset": bson.M{"share_token": ""}, "$set": bson.M{"updated_at": time.Now()}},
+	)
+	if err != nil {
+		return err
+	}
+	if res.MatchedCount == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // SharedLink : ce qu'un lien de partage montre d'une idée du dossier (lu sans

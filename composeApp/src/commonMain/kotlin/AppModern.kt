@@ -36,6 +36,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.key
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -61,6 +71,8 @@ data class SharedContent(
     val circleToken: String? = null,
     val resetToken: String? = null,
     val verifyToken: String? = null,
+    /** Idée dont la notification « Vous y êtes allés ? » a été touchée */
+    val doneLinkId: String? = null,
     val id: Long = System.nanoTime(),
 )
 
@@ -92,7 +104,11 @@ fun AppModern(vm: LinkViewModel = viewModel(), incoming: SharedContent? = null) 
 
     // Compte connecté : les cartes signent du nom de leur auteur les idées des autres (tribu, communauté)
     val currentUserId by sessionManager.userId.collectAsState()
-    CompositionLocalProvider(ui.campfire.LocalCurrentUserId provides currentUserId) {
+    val myFolders by vm.folders.collectAsState()
+    val tribe by vm.tribe.collectAsState()
+    val audiences = remember(myFolders, tribe, currentUserId) { ui.campfire.Audiences(myFolders, vm::isTribePeer) }
+    val done = ui.rememberDoneController(vm)
+    CompositionLocalProvider(ui.campfire.LocalCurrentUserId provides currentUserId, ui.campfire.LocalAudiences provides audiences, ui.LocalDone provides done) {
         ModernMainApp(vm, incoming, sessionManager, authRepository, followRepository, commentRepository)
     }
 }
@@ -108,15 +124,26 @@ private sealed class Screen {
         val category: LinkCategory? = null,
         val folderId: String? = null,
         val title: String? = null,
+        /** Brouillon du parcours « + » repris par « Plus de détails ». */
+        val draft: AddDraft? = null,
     ) : Screen()
     data class FolderForm(val existing: Folder? = null) : Screen()
     /** `origin` : visuel de la carte touchée, d'où la fiche s'ouvre (et où elle revient). */
-    data class Detail(val link: Link, val public: Boolean = false, val origin: Rect? = CardOrigins[link.id]) : Screen()
+    /** `sequence` : idées du dossier d'où l'on vient, dans l'ordre affiché (on y glisse d'une fiche à l'autre). */
+    data class Detail(val link: Link, val public: Boolean = false, val origin: Rect? = CardOrigins[link.id], val sequence: List<String> = emptyList()) : Screen()
     /** `fromLinkId` : idée d'où l'on a « creusé » vers ce dossier, surlignée. */
     data class FolderDetail(val folder: Folder, val fromLinkId: String? = null) : Screen()
-    data class Category(val category: LinkCategory?) : Screen()
+    /** `tag` : clé d'un tag à filtrer d'emblée (toucher un tag sur une fiche). */
+    data class Category(val category: LinkCategory?, val tag: String? = null) : Screen()
+    /** « Tags des recettes » */
+    data class TagEditor(val category: LinkCategory) : Screen()
+    /** Réglages › La tribu › Tags */
+    object TagSetsList : Screen()
+    /** « Les ranger » : les idées sans tag, une par une */
+    object TagQueue : Screen()
     data class Ai(val folderId: String? = null, val prompt: String = "", val childId: String? = null) : Screen()
-    object Shopping : Screen()
+    /** `recipeId` : recette d'où l'on vient, ajoutée à la liste. */
+    data class Shopping(val recipeId: String? = null) : Screen()
     object Faq : Screen()
     object Admin : Screen()
     /** Dossier d'un autre membre : public (folder) ou ouvert par lien de partage (shareToken). */
@@ -152,6 +179,7 @@ private fun ModernMainApp(
     var resetToken by remember { mutableStateOf<String?>(null) }
     // Lien de confirmation de l'adresse email
     var verifyToken by remember { mutableStateOf<String?>(null) }
+    val doneActions = ui.LocalDone.current
     // Partage reçu (au lancement ou app déjà ouverte) : on ouvre l'écran correspondant
     LaunchedEffect(incoming?.id) {
         val s = incoming ?: return@LaunchedEffect
@@ -161,10 +189,20 @@ private fun ModernMainApp(
         if (s.circleToken != null) { circleToken = s.circleToken; circleHidden = false }
         if (s.resetToken != null) resetToken = s.resetToken
         if (s.verifyToken != null) verifyToken = s.verifyToken
+        // « Oui, on y était » : la fiche de la sortie, sur la feuille souvenir au jour de l'événement
+        s.doneLinkId?.let { id ->
+            vm.repository.links.value.find { it.id == id }?.let { l ->
+                val now = System.currentTimeMillis()
+                stack.add(Screen.Detail(l, origin = null))
+                if (!data.Done.isDone(l)) doneActions?.remember(l, data.Done.dayOf(data.Done.eventMs(l) ?: now), data.Done.promptDay(l, now))
+            }
+        }
     }
     var showAdd by remember { mutableStateOf(false) }
     var exploreQuery by remember { mutableStateOf("") }
     var exploreCategory by remember { mutableStateOf<LinkCategory?>(null) }
+    // Change à chaque demande, pour qu'une recherche identique à la précédente s'applique
+    var exploreRequest by remember { mutableStateOf(0) }
 
     val links by vm.repository.links.collectAsState()
     val folders by vm.folders.collectAsState()
@@ -174,13 +212,29 @@ private fun ModernMainApp(
     val navScroll = rememberBottomNavScrollState()
     fun push(s: Screen) { stack.add(s); navScroll.hidden = false }
     fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex); navScroll.hidden = false }
+    val tagNav = ui.TagNav(
+        editor = { push(Screen.TagEditor(it)) },
+        sets = { push(Screen.TagSetsList) },
+        queue = { push(Screen.TagQueue) },
+        category = { c, k -> push(Screen.Category(c, k)) },
+    )
     // Un dossier de la communauté dont je suis membre s'ouvre en mode normal
     fun openCommunityFolder(f: Folder) {
         push(folders.find { it.id == f.id }?.let { Screen.FolderDetail(it) } ?: Screen.PublicFolder(folder = f))
     }
+    // Action réservée aux comptes : sans compte, renvoie vers l'écran de connexion
+    fun ensureSignedIn(): Boolean {
+        if (sessionManager.hasToken()) return true
+        stack.clear(); tab = NavDestination.PROFILE
+        return false
+    }
+    // Une idée de mes idées ou de la tribu s'ouvre en mode normal, les autres en lecture seule
+    fun openPublicLink(l: Link) {
+        push(links.find { it.id == l.id }?.let { Screen.Detail(it) } ?: Screen.Detail(l, public = l.ownerId != sessionManager.getUserId()))
+    }
     fun openLink(id: String) { links.find { it.id == id }?.let { push(Screen.Detail(it)) } }
     fun openExplore(query: String = "", category: LinkCategory? = null) {
-        exploreQuery = query; exploreCategory = category
+        exploreQuery = query; exploreCategory = category; exploreRequest++
         stack.clear(); tab = NavDestination.EXPLORE
     }
 
@@ -248,36 +302,36 @@ private fun ModernMainApp(
                         }
                     }
                 ) {
+                // Seul l'onglet affiché, sans écran par-dessus, réagit au retour arrière
+                CompositionLocalProvider(ui.LocalTabActive provides (t == current && stack.isEmpty()), ui.LocalTagNav provides tagNav) {
                 when (t) {
                     NavDestination.HOME, NavDestination.ADD -> NewHomeScreen(
                         links = links,
                         onNavigateToExplore = { openExplore() },
+                        onOpenMyIdeas = { tab = NavDestination.MY_IDEAS },
                         onNavigateToCategory = { push(Screen.Category(it)) },
                         onNavigateToDetail = ::openLink,
-                        onSaveLink = { vm.toggleFavorite(it.id) },
+                        onSaveLink = { vm.toggleMyLike(it) },
                         sessionManager = sessionManager,
                         onNavigateToAI = { push(Screen.Ai()) },
                         viewModel = vm,
                         onSearch = { openExplore(query = it) },
-                        onOpenCommunityLink = { push(Screen.Detail(it, public = it.ownerId != sessionManager.getUserId())) },
+                        onOpenCommunityLink = ::openPublicLink,
                         onAddWithCategory = { push(Screen.IdeaForm(category = it)) },
                         onNavigateToTribe = { tab = NavDestination.PROFILE },
                     )
                     NavDestination.EXPLORE -> {
                         ExploreScreen(
                             links = communityLinks,
+                            ensureSignedIn = ::ensureSignedIn,
                             onNavigateBack = { tab = NavDestination.HOME },
-                            onNavigateToDetail = { id ->
-                                communityLinks.find { it.id == id }?.let { l ->
-                                    // Ses propres idées publiques s'ouvrent en mode édition
-                                    val mine = links.find { it.id == id }
-                                    push(if (mine != null) Screen.Detail(mine) else Screen.Detail(l, public = true))
-                                }
-                            },
-                            onSaveLink = { vm.toggleFavorite(it.id) },
+                            onNavigateToDetail = { id -> communityLinks.find { it.id == id }?.let(::openPublicLink) },
+                            onSaveLink = { vm.toggleMyLike(it) },
                             viewModel = vm,
                             initialQuery = exploreQuery,
                             initialCategory = exploreCategory,
+                            onOpenMine = ::openLink,
+                            searchRequest = exploreRequest,
                             onNavigateToAI = { push(Screen.Ai(prompt = exploreQuery)) },
                             onOpenFolder = ::openCommunityFolder,
                         )
@@ -286,13 +340,14 @@ private fun ModernMainApp(
                         links = links,
                         folders = folders,
                         onNavigateToDetail = ::openLink,
-                        onSaveLink = { vm.toggleFavorite(it.id) },
+                        onOpenLiked = ::openPublicLink,
+                        onSaveLink = { vm.toggleMyLike(it) },
                         onAddFolderClick = { push(Screen.FolderForm()) },
                         onFolderClick = { push(Screen.FolderDetail(it)) },
                         onNavigateToAdd = { showAdd = true },
                         onNavigateToCategory = { push(Screen.Category(it)) },
                         viewModel = vm,
-                        onOpenShopping = { push(Screen.Shopping) },
+                        onOpenShopping = { push(Screen.Shopping()) },
                         onOpenLoose = { push(Screen.Category(null)) },
                     )
                     NavDestination.PROFILE -> ProfileModernScreen(
@@ -302,11 +357,12 @@ private fun ModernMainApp(
                         authRepository = authRepository,
                         onLoginSuccess = { vm.syncWithBackend(sessionManager) },
                         onNavigateToFaq = { push(Screen.Faq) },
-                        onOpenShopping = { push(Screen.Shopping) },
+                        onOpenShopping = { push(Screen.Shopping()) },
                         onOpenAdmin = { push(Screen.Admin) },
                         onOpenAi = { push(Screen.Ai(childId = it)) },
                         onOpenFolder = { push(Screen.FolderDetail(it)) },
                     )
+                }
                 }
                 }
                 }
@@ -393,6 +449,7 @@ private fun ModernMainApp(
                 initialCategory = screen.category,
                 initialFolderId = screen.folderId,
                 initialTitle = screen.title,
+                draft = screen.draft,
                 onSaved = {
                     pop()
                     // Après une modification, la fiche affichée reprend la version à jour
@@ -404,28 +461,68 @@ private fun ModernMainApp(
             is Screen.FolderForm -> FolderFormScreen(vm, ::pop, screen.existing?.let { e -> folders.find { it.id == e.id } ?: e })
 
             is Screen.Detail -> {
-                val fresh = if (screen.public) screen.link else links.find { it.id == screen.link.id } ?: screen.link
-                LinkDetailScreen(
-                    link = fresh,
-                    onBack = ::pop,
-                    onDelete = { vm.deleteLink(fresh.id); pop() },
-                    onEdit = { push(Screen.IdeaForm(existing = fresh)) },
-                    onOpenUrl = vm.urlOpener,
-                    readOnly = screen.public,
-                    onSaveToMyList = if (screen.public) { l, folderId ->
-                        vm.addLink(
-                            title = l.title, url = l.url, description = l.description, category = l.category,
-                            folderId = folderId, tags = l.tags, ageRange = l.ageRange, location = l.location,
-                            price = l.price, imageUrl = l.imageUrl, rating = l.rating, ingredients = l.ingredients
+                // Une fiche : celle de l'idée affichée (le dossier peut en faire défiler plusieurs)
+                val detail: @Composable (Link) -> Unit = { fresh ->
+                    // Idée d'un dossier où l'on n'est que lecteur : en lecture, comme une idée de la communauté
+                    val readOnly = screen.public || !data.Rights.canEditIdea(fresh, folders.find { it.id == fresh.folderId }, vm.currentUserId(), vm::isTribePeer)
+                    LinkDetailScreen(
+                        link = fresh,
+                        onBack = ::pop,
+                        onDelete = { vm.deleteLink(fresh.id); pop() },
+                        onEdit = { push(Screen.IdeaForm(existing = fresh)) },
+                        onOpenUrl = vm.urlOpener,
+                        readOnly = readOnly,
+                        onSaveToMyList = if (readOnly) { l, folderId ->
+                            vm.addLink(
+                                title = l.title, url = l.url, description = l.description, category = l.category,
+                                folderId = folderId, tags = l.tags, ageRange = l.ageRange, location = l.location,
+                                price = l.price, eventDate = l.eventDate, imageUrl = l.imageUrl, rating = l.rating, ingredients = l.ingredients
+                            )
+                        } else null,
+                        folders = folders,
+                        followRepository = followRepository,
+                        sessionManager = sessionManager,
+                        commentRepository = commentRepository,
+                        viewModel = vm,
+                        ensureSignedIn = ::ensureSignedIn,
+                        onOpenFolder = { f -> push(Screen.FolderDetail(f, fromLinkId = fresh.id)) },
+                        onOpenShopping = if (readOnly) null else { { push(Screen.Shopping(fresh.id)) } },
+                    )
+            
+                }
+                val current = if (screen.public) screen.link else links.find { it.id == screen.link.id } ?: screen.link
+                // Ouverte depuis un dossier : glisser sur le côté passe aux idées voisines,
+                // dans l'ordre affiché ; « Retour » ramène au dossier
+                val sequence = remember(screen.sequence, links) {
+                    data.IdeaSequence.usable(screen.sequence, screen.link.id) { id -> links.any { it.id == id } }
+                }
+                if (screen.public || data.IdeaSequence.neighbors(sequence, current.id) == null) {
+                    detail(current)
+                } else {
+                    val pager = rememberPagerState(initialPage = sequence.indexOf(current.id).coerceAtLeast(0)) { sequence.size }
+                    // La fiche affichée devient celle de la pile : modifier, retour vers sa carte
+                    LaunchedEffect(pager, sequence) {
+                        snapshotFlow { pager.settledPage }.collect { page ->
+                            val id = sequence.getOrNull(page) ?: return@collect
+                            val top = stack.lastOrNull() as? Screen.Detail ?: return@collect
+                            if (top.link.id != id && top.sequence == screen.sequence) {
+                                links.find { it.id == id }?.let { stack[stack.lastIndex] = top.copy(link = it, origin = CardOrigins[id]) }
+                            }
+                        }
+                    }
+                    Box(Modifier.fillMaxSize()) {
+                        HorizontalPager(pager, key = { sequence[it] }, beyondViewportPageCount = 1) { page ->
+                            links.find { it.id == sequence[page] }?.let { detail(it) }
+                        }
+                        Text(
+                            "${pager.currentPage + 1} / ${sequence.size}",
+                            fontSize = 13.sp, fontWeight = FontWeight.Bold, color = ui.Ecorce,
+                            modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 20.dp)
+                                .clip(CircleShape).background(ui.PhotoVeil).padding(horizontal = 12.dp, vertical = 5.dp)
+                                .semantics { liveRegion = LiveRegionMode.Polite },
                         )
-                    } else null,
-                    folders = folders,
-                    followRepository = followRepository,
-                    sessionManager = sessionManager,
-                    commentRepository = commentRepository,
-                    viewModel = vm,
-                    onOpenFolder = { f -> push(Screen.FolderDetail(f, fromLinkId = fresh.id)) },
-                )
+                    }
+                }
             }
 
             is Screen.FolderDetail -> {
@@ -437,11 +534,12 @@ private fun ModernMainApp(
                     onEdit = { push(Screen.FolderForm(fresh)) },
                     onDelete = { vm.deleteFolder(fresh.id) { pop() } },
                     onLinkClick = ::openLink,
-                    onSaveLink = { vm.toggleFavorite(it.id) },
+                    onSaveLink = { vm.toggleMyLike(it) },
                     viewModel = vm,
                     onAddIdea = { push(Screen.IdeaForm(folderId = fresh.id)) },
                     onAi = { push(Screen.Ai(folderId = fresh.id, prompt = fresh.name)) },
                     highlightLinkId = screen.fromLinkId,
+                    onOpenIdea = { id, sequence -> links.find { it.id == id }?.let { push(Screen.Detail(it, sequence = sequence)) } },
                 )
             }
 
@@ -449,15 +547,21 @@ private fun ModernMainApp(
                 val ids = folders.map { it.id }.toSet()
                 CategoryDetailScreen(
                     category = screen.category,
+                    initialTag = screen.tag,
+                    viewModel = vm,
                     links = if (screen.category != null) links.filter { it.category == screen.category }
                     else links.filter { it.folderId == null || it.folderId !in ids },
                     onBack = ::pop,
                     onLinkClick = { push(Screen.Detail(it)) },
-                    onSaveLink = { vm.toggleFavorite(it.id) },
+                    onSaveLink = { vm.toggleMyLike(it) },
                     onAdd = { push(Screen.IdeaForm(category = screen.category)) },
                     onExplore = { openExplore(category = screen.category) },
                 )
             }
+
+            is Screen.TagEditor -> ui.TagSetEditorScreen(screen.category, vm, onBack = ::pop)
+            Screen.TagSetsList -> ui.TagSetsScreen(vm, onBack = ::pop, onOpen = { push(Screen.TagEditor(it)) })
+            Screen.TagQueue -> ui.TagQueueScreen(vm, onBack = ::pop)
 
             is Screen.Ai -> AiGenerateScreen(
                 viewModel = vm,
@@ -474,7 +578,7 @@ private fun ModernMainApp(
                 },
             )
 
-            Screen.Shopping -> ShoppingListScreen(vm, onBack = ::pop, onAddRecipe = { push(Screen.IdeaForm(category = LinkCategory.RECETTE)) })
+            is Screen.Shopping -> ShoppingListScreen(vm, recipeId = screen.recipeId, onBack = ::pop, onAddRecipe = { push(Screen.IdeaForm(category = LinkCategory.RECETTE)) }, onEditRecipe = { push(Screen.IdeaForm(existing = it)) })
 
             Screen.Faq -> FaqScreen(onBack = ::pop)
             is Screen.PublicFolder -> PublicFolderScreen(
@@ -540,24 +644,29 @@ private fun ModernMainApp(
                         if (dim > 0f) drawRect(Color(0xFF2A1612), alpha = dim)
                     }
             ) {
-                CompositionLocalProvider(LocalOpenProgress provides { open }) { screenContent(screen) }
+                CompositionLocalProvider(LocalOpenProgress provides { open }, ui.LocalTagNav provides tagNav) { screenContent(screen) }
             }
         }
         // Une fois la fiche refermée, le retour prédictif repart de zéro
         LaunchedEffect(nav.isRunning, stack.size) { if (!nav.isRunning && stack.lastOrNull() !is Screen.Detail) backProgress = 0f }
 
         if (showAdd) {
-            val folderId = (stack.lastOrNull() as? Screen.FolderDetail)?.folder?.id
+            // Le « + » ne range pas d'office dans un dossier où l'on n'est que lecteur
+            val folderId = (stack.lastOrNull() as? Screen.FolderDetail)?.folder
+                ?.takeIf { data.Rights.canEditFolder(it, vm.currentUserId(), vm::isTribePeer) }?.id
             AddFlowSheet(
                 viewModel = vm,
                 presetFolderId = folderId,
                 onDismiss = { showAdd = false },
                 onAi = { showAdd = false; push(Screen.Ai(folderId = folderId)) },
-                onMore = { d -> showAdd = false; push(Screen.IdeaForm(url = d.url, category = d.category, folderId = d.folderId, title = d.title)) },
+                onMore = { d -> showAdd = false; push(Screen.IdeaForm(draft = d)) },
                 onNewFolder = { showAdd = false; push(Screen.FolderForm()) },
                 onOpenLink = { id -> showAdd = false; openLink(id) },
             )
         }
+
+        doneActions?.let { ui.DoneHost(it, vm, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 116.dp)) }
+        ui.campfire.ErrorToast(vm.actionErrors, Modifier.align(Alignment.BottomCenter).padding(start = 20.dp, end = 20.dp, bottom = 116.dp))
     }
 }
 

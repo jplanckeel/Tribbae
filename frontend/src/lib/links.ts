@@ -1,5 +1,5 @@
 import { normalizeCategory } from "./categories";
-import { eventDateMs } from "./format";
+import { eventDateMs, matchesQuery } from "./format";
 import type { Folder, Link, LinkInput } from "./types";
 
 /** Reconstitue les champs modifiables d'une idée (le PUT remplace tous les champs). */
@@ -18,14 +18,15 @@ export function toInput(l: Link): LinkInput {
     reminderEnabled: !!l.reminderEnabled,
     rating: l.rating ?? 0,
     ingredients: l.ingredients ?? [],
+    servings: l.servings ?? 0,
     folderId: l.folderId ?? "",
     visibility: l.visibility === "public" ? "public" : "private",
   };
 }
 
-/** Copie d'une idée d'un autre membre vers ses propres idées. */
+/** Copie d'une idée d'un autre membre vers ses propres idées : privée, date gardée, rappel à activer soi-même. */
 export function copyInput(l: Link, folderId?: string): LinkInput {
-  return { ...toInput(l), folderId: folderId ?? "", visibility: "private", eventDate: 0, reminderEnabled: false };
+  return { ...toInput(l), folderId: folderId ?? "", visibility: "private", reminderEnabled: false };
 }
 
 const startOfToday = () => {
@@ -130,4 +131,11 @@ export function extractUrl(text: string | null | undefined): string | undefined 
   } catch {
     return undefined;
   }
+}
+
+/** Recherche dans ses propres idées, les plus récentes d'abord : mêmes cas que data/IdeaSearch.kt. */
+export function searchMine(links: Link[], query: string): Link[] {
+  const q = query.trim();
+  if (!q) return [];
+  return links.filter((l) => matchesQuery(l, q)).sort((a, b) => (b.createdAt ?? b.updatedAt ?? "").localeCompare(a.createdAt ?? a.updatedAt ?? ""));
 }

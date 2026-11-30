@@ -50,6 +50,7 @@ data class ApiAuthFolder(
     val viewMode: String = "",
     val sort: String = "",
     val pinned: Boolean = false,
+    val giftReservations: Boolean = false,
 )
 
 /** Membre d'une tribu (compte). `sharing` : son contenu est partagé avec la tribu. */
@@ -125,6 +126,7 @@ data class ApiAuthLink(
     val reminderEnabled: Boolean = false,
     val rating: Int = 0,
     val ingredients: List<String> = emptyList(),
+    val servings: Int = 0,
     val likeCount: Int = 0,
     val likedByMe: Boolean = false,
     val favorite: Boolean = false,
@@ -133,8 +135,26 @@ data class ApiAuthLink(
     val ownerDisplayName: String = "",
     val ownerIsAdmin: Boolean = false,
     val visibility: String = "private",
-    val createdVia: String = ""
+    val createdVia: String = "",
+    val publicViaFolder: Boolean = false,
+    val hidden: Boolean = false,
+    val giftStatus: String = "",
+    // « C'est fait » (data/Done.kt)
+    val doneCount: Int = 0,
+    val lastDoneAt: String = "",
+    val redo: Boolean = false,
+    val donePromptDismissed: Boolean = false,
+    val doneFamilies: Int = 0,
 )
+
+@Serializable
+data class DoneResult(val done: LinkDone = LinkDone(), val link: ApiLink = ApiLink())
+
+@Serializable
+data class DoneLinkResult(val link: ApiLink = ApiLink())
+
+@Serializable
+data class DoneList(val dones: List<LinkDone> = emptyList())
 
 /** Application connectée (Claude) à laquelle le compte a donné accès. */
 @Serializable
@@ -199,6 +219,7 @@ data class UpdateFolderRequest(
     val viewMode: String,
     val sort: String,
     val pinned: Boolean,
+    val giftReservations: Boolean,
 )
 
 @Serializable
@@ -228,6 +249,7 @@ data class CreateLinkRequest(
     val reminderEnabled: Boolean = false,
     val rating: Int = 0,
     val ingredients: List<String> = emptyList(),
+    val servings: Int = 0,
     val visibility: String = "private"
 )
 
@@ -248,6 +270,7 @@ data class UpdateLinkRequest(
     val reminderEnabled: Boolean = false,
     val rating: Int = 0,
     val ingredients: List<String> = emptyList(),
+    val servings: Int = 0,
     val visibility: String = "private"
 )
 
@@ -355,6 +378,10 @@ class AuthenticatedApiClient(
         }
     }
 
+    suspend fun revokeShare(folderId: String) {
+        request("/v1/folders/$folderId/share", "DELETE", null) { _ -> Unit }
+    }
+
     // Collaborators
     suspend fun removeCollaborator(folderId: String, userId: String): AddCollaboratorResponse {
         return request("/v1/folders/$folderId/collaborators/$userId", "DELETE", null) { response ->
@@ -393,6 +420,10 @@ class AuthenticatedApiClient(
     }
 
     // Link likes
+    suspend fun listLikedLinks(): ApiLinkListResponse {
+        return request("/v1/liked-links", "GET") { response -> json.decodeFromString(response) }
+    }
+
     suspend fun likeLink(linkId: String): Int {
         return request("/v1/links/$linkId/like", "POST", "{}") { response ->
             @Serializable
@@ -426,18 +457,136 @@ class AuthenticatedApiClient(
         }
     }
 
-    /** Favori personnel (distinct du like communautaire) : bascule et renvoie le nouvel état. */
-    suspend fun toggleFavorite(linkId: String): Boolean {
-        return request("/v1/links/$linkId/favorite", "POST", "{}") { response ->
-            @Serializable
-            data class FavoriteResponse(val favorite: Boolean = false)
-            json.decodeFromString<FavoriteResponse>(response).favorite
-        }
-    }
 
     // Droits RGPD sur le compte
     /** Toutes les données du compte, en JSON (export complet). */
     suspend fun exportAccount(): String = request("/v1/account/export", "GET") { it }
+
+    // Modération : signaler un contenu, bloquer un compte
+    /** Liste de cadeaux : reserve | bought | unbought | release ; renvoie le statut (pending/reserved/bought, vide une fois libéré). */
+    suspend fun giftAction(linkId: String, action: String): String =
+        request("/v1/links/$linkId/gift", "POST", json.encodeToString(kotlinx.serialization.json.JsonObject.serializer(),
+            kotlinx.serialization.json.buildJsonObject { put("action", kotlinx.serialization.json.JsonPrimitive(action)) })) { body ->
+            val gift = json.parseToJsonElement(body).let { it as? kotlinx.serialization.json.JsonObject }?.get("gift") as? kotlinx.serialization.json.JsonObject
+            (gift?.get("status") as? kotlinx.serialization.json.JsonPrimitive)?.content.orEmpty()
+        }
+
+    // « Les courses » : la liste de la tribu (data/ShoppingRepository.kt)
+    @Serializable
+    private data class ShoppingResponse(val list: ShoppingList.Shared = ShoppingList.Shared(), val unchanged: Boolean = false)
+
+    @Serializable
+    private data class ShoppingOpsRequest(val ops: List<ShoppingList.Op>)
+
+    /** null si rien n'a changé depuis [sinceVersion]. */
+    suspend fun getShopping(sinceVersion: Long): ShoppingList.Shared? =
+        request("/v1/shopping" + if (sinceVersion > 0) "?sinceVersion=$sinceVersion" else "", "GET") { body ->
+            json.decodeFromString<ShoppingResponse>(body).let { if (it.unchanged) null else it.list }
+        }
+
+    suspend fun applyShoppingOps(ops: List<ShoppingList.Op>): ShoppingList.Shared =
+        request("/v1/shopping/ops", "POST", json.encodeToString(ShoppingOpsRequest.serializer(), ShoppingOpsRequest(ops))) { body ->
+            json.decodeFromString<ShoppingResponse>(body).list
+        }
+
+    // Tags par catégorie (data/TagSets.kt) : listes de la tribu, modifiées en ligne seulement
+    @Serializable
+    private data class TagSetsResponse(val sets: List<TagSet> = emptyList())
+    @Serializable
+    private data class TagSetResponse(val set: TagSet? = null)
+    @Serializable
+    private data class TagEntryIn(val key: String = "", val label: String, val hidden: Boolean = false)
+    @Serializable
+    private data class UpdateTagSetRequest(val tags: List<TagEntryIn> = emptyList(), val reset: Boolean = false)
+    @Serializable
+    private data class RenameTagRequest(val from: String, val to: String)
+    @Serializable
+    data class RenameTagResponse(val set: TagSet? = null, val merged: Boolean = false, val updatedLinks: Int = 0)
+    @Serializable
+    private data class SuggestTagsRequest(val category: String, val title: String, val description: String, val hints: List<String> = emptyList())
+    @Serializable
+    private data class SuggestTagsResponse(val keys: List<String> = emptyList())
+
+    private fun categoryPath(c: LinkCategory) = "LINK_CATEGORY_${c.name}"
+
+    suspend fun getTagSets(): List<TagSet> =
+        request("/v1/tag-sets", "GET") { json.decodeFromString<TagSetsResponse>(it).sets }
+
+    /** La liste complète, dans l'ordre ; une entrée sans clé est un ajout. */
+    suspend fun updateTagSet(category: LinkCategory, tags: List<TagEntry>): TagSet =
+        request(
+            "/v1/tag-sets/${categoryPath(category)}", "PUT",
+            json.encodeToString(UpdateTagSetRequest.serializer(), UpdateTagSetRequest(tags.map { TagEntryIn(it.key, it.label, it.hidden) })),
+        ) { json.decodeFromString<TagSetResponse>(it).set ?: TagSets.starter(category) }
+
+    /** Revenir aux tags de départ ; les idées gardent leurs tags. */
+    suspend fun resetTagSet(category: LinkCategory): TagSet =
+        request("/v1/tag-sets/${categoryPath(category)}", "PUT", json.encodeToString(UpdateTagSetRequest.serializer(), UpdateTagSetRequest(reset = true))) {
+            json.decodeFromString<TagSetResponse>(it).set ?: TagSets.starter(category)
+        }
+
+    /** Change le mot d'un tag (et sur les idées de la tribu) ; vers un tag existant, les réunit. */
+    suspend fun renameTag(category: LinkCategory, from: String, to: String): RenameTagResponse =
+        request("/v1/tag-sets/${categoryPath(category)}/rename", "POST", json.encodeToString(RenameTagRequest.serializer(), RenameTagRequest(from, to))) {
+            json.decodeFromString<RenameTagResponse>(it)
+        }
+
+    /** Deux tags au plus de la liste de la tribu, à cocher d'office. */
+    suspend fun suggestTags(category: LinkCategory, title: String, description: String): List<String> =
+        request("/v1/tags/suggest", "POST", json.encodeToString(SuggestTagsRequest.serializer(), SuggestTagsRequest(categoryPath(category), title, description))) {
+            json.decodeFromString<SuggestTagsResponse>(it).keys
+        }
+
+    // « C'est fait » : marquer une idée comme faite et garder un souvenir (data/Done.kt)
+    private fun doneResult(body: String): DoneResult = json.decodeFromString(body)
+
+    suspend fun markDone(linkId: String, input: DoneInput): DoneResult =
+        request("/v1/links/$linkId/done", "POST", json.encodeToString(DoneInput.serializer(), input), ::doneResult)
+
+    suspend fun updateDone(linkId: String, doneId: String, input: DoneInput): DoneResult =
+        request("/v1/links/$linkId/done/$doneId", "PATCH", json.encodeToString(DoneInput.serializer(), input), ::doneResult)
+
+    /** « Plus fait », ou « Annuler » du toast ; renvoie l'idée à jour. */
+    suspend fun unmarkDone(linkId: String, doneId: String): ApiLink =
+        request("/v1/links/$linkId/done/$doneId", "DELETE", null) { body -> json.decodeFromString<DoneLinkResult>(body).link }
+
+    /** Souvenirs d'une idée, du plus récent au plus ancien. */
+    suspend fun listDones(linkId: String): List<LinkDone> =
+        request("/v1/links/$linkId/done", "GET") { body -> json.decodeFromString<DoneList>(body).dones }
+
+    /** « Pas cette fois » : ne plus demander si la sortie passée a été faite. */
+    suspend fun dismissDonePrompt(linkId: String): ApiLink =
+        request("/v1/links/$linkId/done-prompt/dismiss", "POST", "{}") { body -> json.decodeFromString<DoneLinkResult>(body).link }
+
+    suspend fun doneSummary(year: Int): DoneSummary =
+        request("/v1/done/summary?year=$year", "GET") { body -> json.decodeFromString(body) }
+
+    /** Remet à zéro les réservations d'une liste de cadeaux (sa tribu). */
+    suspend fun resetGifts(folderId: String) {
+        request("/v1/folders/$folderId/reservations", "DELETE", null) { _ -> Unit }
+    }
+
+    suspend fun report(targetType: String, targetId: String, reason: String, details: String) {
+        request("/v1/reports", "POST", json.encodeToString(kotlinx.serialization.json.JsonObject.serializer(),
+            kotlinx.serialization.json.buildJsonObject {
+                put("targetType", kotlinx.serialization.json.JsonPrimitive(targetType))
+                put("targetId", kotlinx.serialization.json.JsonPrimitive(targetId))
+                put("reason", kotlinx.serialization.json.JsonPrimitive(reason))
+                put("details", kotlinx.serialization.json.JsonPrimitive(details))
+            })) { it }
+    }
+
+    suspend fun blockUser(userId: String) {
+        request("/v1/blocks", "POST", json.encodeToString(kotlinx.serialization.json.JsonObject.serializer(),
+            kotlinx.serialization.json.buildJsonObject { put("userId", kotlinx.serialization.json.JsonPrimitive(userId)) })) { it }
+    }
+
+    suspend fun unblockUser(userId: String) {
+        request("/v1/blocks/$userId", "DELETE") { it }
+    }
+
+    suspend fun blockedUsers(): List<ApiBlockedUser> =
+        request("/v1/blocks", "GET") { json.decodeFromString<ApiBlockedUsers>(it).users }
 
     /** Suppression définitive du compte ; le mot de passe est exigé. */
     suspend fun deleteAccount(password: String) {
@@ -584,3 +733,10 @@ data class ApiChild(
     val createdAt: String = "",
     val updatedAt: String = ""
 )
+
+@Serializable
+data class ApiBlockedUser(val userId: String = "", val displayName: String = "")
+
+@Serializable
+data class ApiBlockedUsers(val users: List<ApiBlockedUser> = emptyList())
+

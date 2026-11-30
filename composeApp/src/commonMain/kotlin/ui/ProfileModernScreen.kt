@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Logout
@@ -224,6 +225,8 @@ private fun TribeContent(
     var showFollowing by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showLogout by remember { mutableStateOf(false) }
+    var logoutSending by remember { mutableStateOf(false) }
+    var logoutUnsent by remember { mutableStateOf(0) }
     var showDelete by remember { mutableStateOf(false) }
     var showApps by remember { mutableStateOf(false) }
     var dataMessage by remember { mutableStateOf<String?>(null) }
@@ -269,7 +272,12 @@ private fun TribeContent(
         TribePage.circleOf(folders) { id -> id == userId || accounts.any { it.userId == id } || viewModel.isTribePeer(id) }
     }
     val year = remember(now) { java.util.Calendar.getInstance().apply { timeInMillis = now }.get(java.util.Calendar.YEAR) }
-    val yearStats = remember(links, year) { TribePage.yearInIdeas(links, year) }
+    // Le serveur compte : une idée refaite compte plusieurs fois
+    val doneSummary by viewModel.doneSummary.collectAsState()
+    val doneTotal = links.sumOf { it.doneCount }
+    LaunchedEffect(userId, year, doneTotal) { viewModel.refreshDoneSummary(year) }
+    val yearStats = remember(doneSummary, year) { TribePage.yearInIdeas(doneSummary?.takeIf { it.year == year }) }
+    val yearWords = TribePage.yearLabels(yearStats)
     val foyerCount = accounts.size + children.size
 
     // Autour du feu : les comptes, puis les enfants
@@ -286,14 +294,60 @@ private fun TribeContent(
     val shown = if (seats.size > TribePage.RING_SLOTS) seats.take(TribePage.RING_SLOTS - 1) else seats
     val extra = seats.size - shown.size
 
-    Column(modifier.fillMaxSize().background(Sable).verticalScroll(rememberScrollState()).padding(bottom = ui.components.bottomNavClearance())) {
+    // Adresse du compte : demandée à l'ouverture des Réglages
+    var accountEmail by remember { mutableStateOf<String?>(null) }
+    var showPassword by remember { mutableStateOf(false) }
+    var showBlocked by remember { mutableStateOf(false) }
+    LaunchedEffect(showSettings) { if (showSettings && accountEmail == null) accountEmail = viewModel.account()?.email?.ifBlank { null } }
+
+    if (showSettings) {
+        androidx.activity.compose.BackHandler(enabled = LocalTabActive.current) { showSettings = false }
+        val me = tribe?.members?.find { it.userId == userId }
+        val tagNav = LocalTagNav.current
+        SettingsScreen(
+            SettingsState(
+                name = name,
+                email = accountEmail,
+                owner = tribe?.members.isNullOrEmpty() || me?.isOwner == true,
+                isAdmin = sessionManager.isAdmin(),
+                tribeName = tribeName,
+                membersLabel = listOfNotNull("${accounts.size}", invitations.size.takeIf { it > 0 }?.let { "$it en attente" }).joinToString(" · "),
+                childrenLabel = children.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name },
+                followingCount = following?.size,
+                version = viewModel.appVersion,
+            ),
+            SettingsActions(
+                onBack = { showSettings = false },
+                onRename = { showRename = true },
+                onMembers = { showMembers = true },
+                onChildren = { showSettings = false; tab = 0 },
+                onFollowing = { showFollowing = true },
+                onBlocked = { showBlocked = true },
+                onTags = tagNav.sets,
+                onShopping = onOpenShopping,
+                onApps = { showApps = true },
+                onPassword = { if (accountEmail != null) showPassword = true else dataMessage = "Adresse du compte introuvable, réessayez dans un instant." },
+                onPrivacy = { uriHandler.openUri(PRIVACY_URL) },
+                onExport = { exportLauncher.launch("tribbae-mes-donnees-${java.time.LocalDate.now()}.json") },
+                onDelete = { showDelete = true },
+                onFaq = onFaq,
+                onAbout = { uriHandler.openUri(ABOUT_URL) },
+                onTerms = { uriHandler.openUri(TERMS_URL) },
+                onLegalNotice = { uriHandler.openUri(LEGAL_NOTICE_URL) },
+                onAdmin = onOpenAdmin,
+                onLogout = { showLogout = true },
+            ),
+            dataMessage = dataMessage,
+            modifier = modifier,
+        )
+    } else Column(modifier.fillMaxSize().background(Sable).verticalScroll(rememberScrollState()).padding(bottom = ui.components.bottomNavClearance())) {
         PageHeader(
             "Ma tribu",
             Modifier.statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 20.dp),
             subtitle = "$foyerCount au foyer · ${circle.size} dans le cercle" +
                 (if (invitations.isNotEmpty()) " · ${invitations.size} invitation${if (invitations.size > 1) "s" else ""} en attente" else "") +
                 (if (sessionManager.isAdmin()) " · administrateur" else ""),
-            action = { CircleIconButton(Icons.Outlined.Settings, "Paramètres", { showSettings = true }, background = CardColor) },
+            action = { CircleIconButton(Icons.Outlined.Settings, "Réglages", { showSettings = true }, background = CardColor) },
         )
 
         // ── La tribu installée autour du feu ──
@@ -480,7 +534,7 @@ private fun TribeContent(
                                     Text("$n dossier${if (n > 1) "s" else ""} ouvert${if (n > 1) "s" else ""}", fontSize = 13.sp, color = TextSec)
                                 }
                                 Text(
-                                    if (c.editor) "Éditeur" else "Lecteur", fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                    if (c.editor) "Peut ajouter" else "Lecture seule", fontSize = 12.sp, fontWeight = FontWeight.Bold,
                                     color = if (c.editor) RecetteInk else TextSec,
                                     modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (c.editor) RecetteBg else Sable2).padding(horizontal = 9.dp, vertical = 4.dp)
                                 )
@@ -546,13 +600,12 @@ private fun TribeContent(
                     TipiMark(34.dp, stroke = 2.4f, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 22.dp))
                     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 18.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            YearTile(yearStats.outings, if (yearStats.outings > 1) "sorties gardées" else "sortie gardée", SortieInk, Modifier.weight(1f))
-                            YearTile(yearStats.recipes, if (yearStats.recipes > 1) "recettes gardées" else "recette gardée", RecetteInk, Modifier.weight(1f))
-                            YearTile(yearStats.gifts, if (yearStats.gifts > 1) "idées cadeaux" else "idée cadeau", CadeauInk, Modifier.weight(1f))
+                            YearTile(yearStats.outings, yearWords.outings, SortieInk, Modifier.weight(1f))
+                            YearTile(yearStats.recipes, yearWords.recipes, RecetteInk, Modifier.weight(1f))
+                            YearTile(yearStats.books, yearWords.books, CategoryPalettes["LIVRE"]?.ink ?: Prune, Modifier.weight(1f))
                         }
                         Text(
-                            yearStats.bestMonth?.let { (m, n) -> "Votre meilleur mois : ${TribePage.monthName(m)}, $n idée${if (n > 1) "s" else ""} gardée${if (n > 1) "s" else ""}." }
-                                ?: "Gardez vos premières idées : elles rempliront votre année.",
+                            TribePage.bestMonthLine(yearStats),
                             fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ecorce,
                             modifier = Modifier.padding(top = 12.dp, end = 56.dp, bottom = 18.dp)
                         )
@@ -564,26 +617,6 @@ private fun TribeContent(
                 )
             }
 
-            // ── Réglages ──
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Réglages", style = display(20.sp, FontWeight.Bold))
-                Column(Modifier.fillMaxWidth().clip(CardShape).background(CardColor)) {
-                    AppearanceRow()
-                    ListRow(Icons.Outlined.FavoriteBorder, "Tribus suivies", following?.size?.toString()) { showFollowing = true }
-                    ListRow(Icons.Outlined.ShoppingCart, "Liste de courses", onClick = onOpenShopping)
-                    ListRow(Icons.Outlined.Lock, "Confidentialité & mes données") { uriHandler.openUri(PRIVACY_URL) }
-                    ListRow(Icons.Outlined.HelpOutline, "Aide & FAQ", onClick = onFaq)
-                    ListRow(Icons.Outlined.Info, "À propos de Tribbae", last = !sessionManager.isAdmin()) { uriHandler.openUri(ABOUT_URL) }
-                    if (sessionManager.isAdmin()) ListRow(Icons.Outlined.AdminPanelSettings, "Administration", last = true, onClick = onOpenAdmin)
-                }
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Connecté en tant que $name · ", fontSize = 12.sp, color = TextMuted)
-                    Text(
-                        "Se déconnecter", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TextSec,
-                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button) { showLogout = true }.padding(4.dp)
-                    )
-                }
-            }
         }
     }
 
@@ -626,7 +659,7 @@ private fun TribeContent(
                 if (role == 0) {
                     var email by remember { mutableStateOf("") }
                     Text(
-                        "Votre proche reçoit un lien pour rejoindre la tribu et tout gérer avec vous : idées, dossiers, enfants et liste de courses.",
+                        "Votre proche reçoit un lien pour rejoindre la tribu et tout gérer avec vous : idées, dossiers et enfants.",
                         fontSize = 15.sp, color = Ecorce2
                     )
                     CampField(
@@ -698,38 +731,6 @@ private fun TribeContent(
         }
     }
 
-    if (showSettings) {
-        ModalBottomSheet(onDismissRequest = { showSettings = false }, containerColor = SheetColor, dragHandle = { SheetHandle() }) {
-            Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("Paramètres", style = display(24.sp))
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CardColor).padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    InitialAvatar(name, 0, 48.dp, 16.dp, 20.sp)
-                    Column {
-                        Text(name, fontWeight = FontWeight.Bold, color = Ecorce)
-                        Text("Synchronisé avec tribbae.fr", fontSize = 12.sp, color = TextSec)
-                    }
-                }
-                MenuRow(Icons.Outlined.Edit, "Nom de la tribu : $tribeName") { showSettings = false; showRename = true }
-                MenuRow(Icons.Outlined.AutoAwesome, "Applications connectées", tint = Prune) { showSettings = false; showApps = true }
-                Text("Mes données", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextSec)
-                MenuRow(Icons.Outlined.Download, "Télécharger mes données") {
-                    exportLauncher.launch("tribbae-mes-donnees-${java.time.LocalDate.now()}.json")
-                }
-                MenuRow(Icons.Outlined.Lock, "Politique de confidentialité") { uriHandler.openUri(PRIVACY_URL) }
-                MenuRow(Icons.Outlined.DeleteForever, "Supprimer mon compte", danger = true) { showSettings = false; showDelete = true }
-                dataMessage?.let { Text(it, fontSize = 13.sp, color = TextSec) }
-                Text(
-                    "Pour modifier votre mot de passe, écrivez à contact@tribbae.fr.",
-                    fontSize = 14.sp, color = TextSec
-                )
-                MenuRow(Icons.Outlined.HelpOutline, "Aide & FAQ") { showSettings = false; onFaq() }
-                MenuRow(Icons.Outlined.Logout, "Se déconnecter", danger = true) { showSettings = false; showLogout = true }
-            }
-        }
-    }
 
     if (showApps) ConnectedAppsSheet(viewModel) { showApps = false }
 
@@ -865,18 +866,74 @@ private fun TribeContent(
         }
     }
 
-    if (showLogout) {
-        AlertDialog(
-            onDismissRequest = { showLogout = false },
-            containerColor = SheetColor,
-            title = { Text("Se déconnecter ?", style = display(20.sp, FontWeight.Bold)) },
-            text = { Text("Vos idées restent sur votre compte. Elles sont retirées de cet appareil jusqu'à votre prochaine connexion.", color = Ecorce2) },
-            confirmButton = {
-                TextButton(onClick = { viewModel.signOut(); showLogout = false }) {
-                    Text("Se déconnecter", color = Terracotta, fontWeight = FontWeight.Bold)
+    if (showBlocked) BlockedSheet(viewModel, onDismiss = { showBlocked = false })
+
+    if (showPassword) {
+        val email = accountEmail
+        ConfirmSheet(
+            "Changer de mot de passe ?",
+            if (email != null) "Nous envoyons à $email un lien pour choisir un nouveau mot de passe." else "Adresse du compte introuvable, réessayez dans un instant.",
+            "Envoyer le lien",
+            onConfirm = {
+                showPassword = false
+                if (email != null) scope.launch {
+                    dataMessage = if (viewModel.sendPasswordLink(email)) "Lien envoyé à $email." else "Le lien n'a pas pu partir. Réessayez dans un instant."
                 }
             },
-            dismissButton = { TextButton(onClick = { showLogout = false }) { Text("Annuler", color = Ecorce) } }
+            onDismiss = { showPassword = false },
+        )
+    }
+
+    if (showLogout) {
+        val closeLogout = { showLogout = false; logoutUnsent = 0 }
+        val leave = { viewModel.signOut(); closeLogout() }
+        val sendThenLeave: () -> Unit = {
+            logoutSending = true
+            scope.launch {
+                val unsent = viewModel.sendBeforeSignOut()
+                logoutSending = false
+                if (unsent == 0) leave() else logoutUnsent = unsent
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { if (!logoutSending) closeLogout() },
+            containerColor = SheetColor,
+            title = {
+                Text(
+                    if (logoutUnsent > 0) "Des changements n'ont pas pu partir" else "Se déconnecter ?",
+                    style = display(20.sp, FontWeight.Bold),
+                )
+            },
+            text = {
+                Text(
+                    when {
+                        logoutUnsent > 1 -> "$logoutUnsent changements faits sur cet appareil n'ont pas été envoyés. Si vous vous déconnectez, ils seront perdus."
+                        logoutUnsent == 1 -> "Un changement fait sur cet appareil n'a pas été envoyé. Si vous vous déconnectez, il sera perdu."
+                        else -> "Vos idées restent sur votre compte. Elles sont retirées de cet appareil jusqu'à votre prochaine connexion."
+                    },
+                    color = Ecorce2,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = sendThenLeave, enabled = !logoutSending) {
+                    Text(
+                        when {
+                            logoutSending -> "Envoi en cours…"
+                            logoutUnsent > 0 -> "Réessayer"
+                            else -> "Se déconnecter"
+                        },
+                        color = TerracottaDark,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            },
+            dismissButton = {
+                if (logoutUnsent > 0) {
+                    TextButton(onClick = { leave() }, enabled = !logoutSending) { Text("Se déconnecter quand même", color = Ecorce) }
+                } else {
+                    TextButton(onClick = { closeLogout() }, enabled = !logoutSending) { Text("Annuler", color = Ecorce) }
+                }
+            }
         )
     }
 
@@ -1119,7 +1176,7 @@ private fun CircleInviteForm(folders: List<data.Folder>, viewModel: LinkViewMode
             }
         }
         Row(Modifier.clip(RoundedCornerShape(12.dp)).background(Sable2).padding(3.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            listOf(false to "Lecteur", true to "Éditeur").forEach { (value, label) ->
+            listOf(false to "Lecture seule", true to "Peut ajouter").forEach { (value, label) ->
                 Text(
                     label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (editor == value) Ecorce else TextSec,
                     modifier = Modifier.height(30.dp).clip(RoundedCornerShape(9.dp)).background(if (editor == value) CardColor else Color.Transparent)
@@ -1148,7 +1205,7 @@ private fun CircleInviteForm(folders: List<data.Folder>, viewModel: LinkViewMode
         Text(
             "Le lien expire dans 7 jours. Pas encore de compte ? Il pourra en créer un depuis le lien. " +
                 (if (editor) "Il pourra ajouter ses idées" else "Il pourra consulter") +
-                " sans voir le reste de la tribu. Vous pourrez changer les accès à tout moment.",
+                " sans voir le reste de la tribu. Vous pourrez retirer cet accès à tout moment.",
             fontSize = 12.sp, color = TextMuted, textAlign = TextAlign.Center
         )
     }
@@ -1268,33 +1325,13 @@ private fun KidSheet(
     }
 
     if (showDate) {
-        val state = rememberDatePickerState(
-            initialSelectedDateMillis = birth?.let { local ->
-                // Le sélecteur travaille en minuit UTC
-                val c = java.util.Calendar.getInstance().apply { timeInMillis = local }
-                java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply { clear(); set(c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH), c.get(java.util.Calendar.DAY_OF_MONTH)) }.timeInMillis
-            },
-            selectableDates = object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= System.currentTimeMillis()
-            }
+        DateWheelSheet(
+            title = "Date de naissance",
+            kind = data.DateWheel.Kind.BIRTH,
+            value = birth,
+            onConfirm = { birth = it; error = null },
+            onDismiss = { showDate = false },
         )
-        DatePickerDialog(
-            onDismissRequest = { showDate = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let { utc ->
-                        val day = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply { timeInMillis = utc }
-                        // Midi local, comme le web : la date ne glisse pas d'un jour selon le fuseau
-                        birth = java.util.Calendar.getInstance().apply {
-                            clear(); set(day.get(java.util.Calendar.YEAR), day.get(java.util.Calendar.MONTH), day.get(java.util.Calendar.DAY_OF_MONTH), 12, 0)
-                        }.timeInMillis
-                        error = null
-                    }
-                    showDate = false
-                }) { Text("Valider", color = Terracotta, fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = { TextButton(onClick = { showDate = false }) { Text("Annuler", color = Ecorce) } }
-        ) { DatePicker(state) }
     }
 
     if (confirmRemove && child != null) {
@@ -1314,6 +1351,8 @@ private fun KidSheet(
 
 /** Politique de confidentialité, publiée sur le site. */
 private const val PRIVACY_URL = "${data.Backend.PRODUCTION}/confidentialite"
+internal const val TERMS_URL = "${data.Backend.PRODUCTION}/cgu"
+internal const val LEGAL_NOTICE_URL = "${data.Backend.PRODUCTION}/mentions-legales"
 
 /** Page À propos (pourquoi Tribbae, principes), publiée sur le site. */
 private const val ABOUT_URL = "${data.Backend.PRODUCTION}/a-propos"
@@ -1371,7 +1410,7 @@ private fun DeleteAccountDialog(viewModel: LinkViewModel, onDismiss: () -> Unit)
 
 /** « Apparence » : jour, soir (mode sombre « veillée ») ou comme l'appareil. Retenue sur cet appareil. */
 @Composable
-private fun AppearanceRow() {
+internal fun AppearanceRow() {
     Column {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -1400,22 +1439,6 @@ private fun AppearanceRow() {
     }
 }
 
-@Composable
-private fun ListRow(icon: ImageVector, label: String, value: String? = null, last: Boolean = false, onClick: () -> Unit) {
-    Column {
-        Row(
-            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Icon(icon, null, tint = Ecorce, modifier = Modifier.size(20.dp))
-            Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ecorce, modifier = Modifier.weight(1f))
-            if (value != null) Text(value, fontSize = 13.sp, color = TextSec)
-            Icon(Icons.Outlined.ChevronRight, null, tint = TextMuted, modifier = Modifier.size(18.dp))
-        }
-        if (!last) HorizontalDivider(color = Sable2)
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1444,7 +1467,7 @@ private fun SimpleAuthDialog(
     AlertDialog(onDismissRequest = { if (!isLoading) onDismiss() }) {
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = Color.White
+            color = SheetColor
         ) {
             Column(
                 modifier = Modifier
@@ -1493,7 +1516,7 @@ private fun SimpleAuthDialog(
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = Color(0xFFC8492C),
-                            focusedLabelColor = Color(0xFFC8492C)
+                            focusedLabelColor = TerracottaDark
                         )
                     )
                 }
@@ -1511,7 +1534,7 @@ private fun SimpleAuthDialog(
                     ),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color(0xFFC8492C),
-                        focusedLabelColor = Color(0xFFC8492C)
+                        focusedLabelColor = TerracottaDark
                     )
                 )
 
@@ -1537,7 +1560,7 @@ private fun SimpleAuthDialog(
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color(0xFFC8492C),
-                        focusedLabelColor = Color(0xFFC8492C)
+                        focusedLabelColor = TerracottaDark
                     )
                 )
 
@@ -1547,7 +1570,7 @@ private fun SimpleAuthDialog(
                         modifier = Modifier.align(Alignment.End),
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                     ) {
-                        Text("Mot de passe oublié ?", color = Color(0xFFC8492C), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Mot de passe oublié ?", color = TerracottaDark, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
 
@@ -1559,7 +1582,7 @@ private fun SimpleAuthDialog(
                     ) {
                         Text(
                             text = errorMessage ?: "",
-                            color = Color(0xFFB2412A),
+                            color = CoralInk,
                             fontSize = 12.sp,
                             modifier = Modifier.padding(10.dp)
                         )
@@ -1568,6 +1591,11 @@ private fun SimpleAuthDialog(
 
                 if (!isLoginMode) {
                     val uri = androidx.compose.ui.platform.LocalUriHandler.current
+                    Text(
+                        "En créant votre compte, vous acceptez les conditions d'utilisation.",
+                        fontSize = 12.sp, color = TerracottaDark, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { uri.openUri(TERMS_URL) }.padding(4.dp)
+                    )
                     Text(
                         "Vos idées restent privées tant que vous ne les partagez pas. Ce que nous conservons et comment supprimer votre compte : politique de confidentialité.",
                         fontSize = 12.sp, color = TextSec,
@@ -1590,13 +1618,15 @@ private fun SimpleAuthDialog(
                             } catch (e: Exception) {
                                 println("ERROR: Auth failed - ${e.message}")
                                 errorMessage = when {
+                                    e.message?.contains("account suspended") == true ->
+                                        "Ce compte a été suspendu par la modération. Pour en savoir plus, écrivez à contact@tribbae.fr."
                                     e.message?.contains("401") == true || e.message?.contains("invalid credentials") == true ->
                                         "Email ou mot de passe incorrect"
                                     e.message?.contains("409") == true || e.message?.contains("already exists") == true ->
                                         "Cet email est déjà utilisé"
                                     e.message?.contains("timeout") == true || e.message?.contains("Connection") == true ->
                                         "Impossible de se connecter au serveur"
-                                    else -> "Erreur: ${e.message}"
+                                    else -> "La connexion n'a pas abouti. Réessayez dans un instant."
                                 }
                             } finally {
                                 isLoading = false

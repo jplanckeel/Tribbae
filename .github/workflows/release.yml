@@ -35,7 +35,7 @@ jobs:
           ref: ${{ env.TAG }}
       
       - name: Set up JDK 17
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: 'temurin'
           java-version: '17'
@@ -63,18 +63,23 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease
+        # APK pour la page de la release, AAB pour le Play Store (qui refuse l'APK d'une nouvelle app)
+        run: ./gradlew assembleRelease bundleRelease
 
       - name: Verify APK signature
         run: |
           APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
-          "$APKSIGNER" verify --verbose --min-sdk-version 24 composeApp/build/outputs/apk/release/composeApp-release.apk
+          "$APKSIGNER" verify --verbose --min-sdk-version 26 composeApp/build/outputs/apk/release/composeApp-release.apk
+          # L'AAB est signé avec la clé d'envoi (jarsigner) ; Google Play re-signe ensuite
+          jarsigner -verify -strict composeApp/build/outputs/bundle/release/composeApp-release.aab
           rm -f "$ANDROID_KEYSTORE_PATH"
 
       - name: Rename APK
         run: |
           mv composeApp/build/outputs/apk/release/composeApp-release.apk \
              "tribbae-${TAG#v}.apk"
+          mv composeApp/build/outputs/bundle/release/composeApp-release.aab \
+             "tribbae-${TAG#v}.aab"
           # Table de correspondance R8 : nécessaire pour relire les traces de
           # plantage de cette version (noms de classes et de méthodes raccourcis)
           gzip -c composeApp/build/outputs/mapping/release/mapping.txt > "tribbae-${TAG#v}-mapping.txt.gz"
@@ -82,11 +87,12 @@ jobs:
       # Release déjà créée par release-please : on y ajoute l'APK sans toucher à son
       # changelog. Tag poussé à la main : on crée la release avec des notes auto.
       - name: Publish APK to release
-        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           tag_name: ${{ env.TAG }}
           files: |
             tribbae-*.apk
+            tribbae-*.aab
             tribbae-*-mapping.txt.gz
           draft: false
           prerelease: false
@@ -112,7 +118,7 @@ jobs:
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       
       - name: Login to Docker Hub
-        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}

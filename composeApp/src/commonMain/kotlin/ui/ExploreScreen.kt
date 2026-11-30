@@ -82,16 +82,19 @@ fun ExploreScreen(
     viewModel: viewmodel.LinkViewModel,
     initialQuery: String = "",
     initialCategory: LinkCategory? = null,
+    onOpenMine: (String) -> Unit = {},
+    ensureSignedIn: () -> Boolean = { true },
+    searchRequest: Int = 0,
     onNavigateToAI: () -> Unit = {},
     onOpenFolder: (data.Folder) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var query by remember(initialQuery) { mutableStateOf(initialQuery) }
+    var query by remember(initialQuery, searchRequest) { mutableStateOf(initialQuery) }
     // 0 = idées, 1 = dossiers publics (comme l'onglet « Dossiers » du web)
     var view by rememberSaveable { mutableStateOf(0) }
     val communityFolders by viewModel.communityFolders.collectAsState()
     LaunchedEffect(view) { if (view == 1) viewModel.loadCommunityFolders() }
-    var category by remember(initialCategory) { mutableStateOf(initialCategory) }
+    var category by remember(initialCategory, searchRequest) { mutableStateOf(initialCategory) }
     var ages by remember { mutableStateOf(setOf<String>()) }
     var tags by remember { mutableStateOf(setOf<String>()) }
     var minRating by remember { mutableStateOf(0) }
@@ -104,18 +107,30 @@ fun ExploreScreen(
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val children by viewModel.children.collectAsState()
 
-    val allTags = remember(links) {
-        links.flatMap { it.tags }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(20).map { it.key }
+    // Une catégorie choisie : ses tags de départ (les mêmes pour toutes les familles),
+    // avec leur nombre dans la communauté ; le filtre est fait par le serveur
+    LaunchedEffect(category) { tags = emptySet() }
+    val communityTags by produceState(emptyList<data.ApiClient.CommunityTag>(), category) {
+        value = category?.let { c -> runCatching { viewModel.apiClient.communityTags(c) }.getOrNull() }.orEmpty()
+    }
+    val tagged by produceState<List<Link>?>(null, category, tags) {
+        value = null
+        value = category?.takeIf { tags.isNotEmpty() }?.let { viewModel.communityLinksWithTags(it, tags.toList()) }
     }
 
-    val list = remember(links, query, category, ages, tags, minRating, budget, sort) {
+    val myLinks by viewModel.repository.links.collectAsState()
+    val mine = remember(myLinks, query) { data.IdeaSearch.mine(myLinks, query) }
+
+    val list = remember(links, tagged, query, category, ages, tags, minRating, budget, sort, mine) {
         val bands = AGES.filter { it.key in ages }
-        links.filter { l ->
-            (query.isBlank() || listOf(l.title, l.description, l.location, l.ownerDisplayName).any { it.contains(query, true) } ||
+        // Ses propres idées publiques ne figurent qu'une fois, dans « Dans vos idées »
+        val mineIds = mine.map { it.id }.toSet()
+        (tagged ?: links).filter { l ->
+            l.id !in mineIds && (query.isBlank() || listOf(l.title, l.description, l.location, l.ownerDisplayName).any { it.contains(query, true) } ||
                 l.tags.any { it.contains(query, true) }) &&
                 (category == null || l.category == category) &&
                 (bands.isEmpty() || bands.any { matchesAge(l.ageRange, it.min, it.max) }) &&
-                (tags.isEmpty() || tags.all { it in l.tags }) &&
+                (tags.isEmpty() || tagged != null || tags.all { it in l.tags }) &&
                 l.rating >= minRating &&
                 budget.let { max -> max == null || priceValue(l.price)?.let { if (max == 0) it == 0.0 else it < max } == true }
         }.let { f ->
@@ -149,11 +164,11 @@ fun ExploreScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             PageHeader(
-                category?.let { categoryUi(it).plural } ?: "Explorer",
+                category?.takeIf { view == 0 }?.let { categoryUi(it).plural } ?: "Explorer",
                 Modifier.padding(horizontal = 20.dp),
                 subtitle = if (view == 1) "Les dossiers publiés par les tribus" else "Les idées partagées par les tribus",
                 action = {
-                    Row(
+                    if (view == 0) Row(
                         Modifier
                             .height(44.dp)
                             .clip(RoundedCornerShape(14.dp))
@@ -181,7 +196,7 @@ fun ExploreScreen(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp)
             )
 
-            SegmentedTabs(listOf("Idées", "Dossiers"), view, { view = it }, Modifier.padding(horizontal = 20.dp))
+            SegmentedTabs(listOf("Idées", "Dossiers publics"), view, { view = it }, Modifier.padding(horizontal = 20.dp))
 
             if (view == 1) {
                 CommunityFolderGrid(communityFolders, query, isRefreshing, onOpenFolder)
@@ -197,6 +212,19 @@ fun ExploreScreen(
                 }
             }
 
+            if (category != null && communityTags.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Pill("Toutes", tags.isEmpty(), { tags = emptySet() })
+                    communityTags.forEach { t ->
+                        val on = t.key in tags
+                        Pill(if (on) t.label else "${t.label}  ${t.count}", on, { tags = if (on) tags - t.key else tags + t.key })
+                    }
+                }
+            }
+
             Row(
                 Modifier.padding(horizontal = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -208,18 +236,22 @@ fun ExploreScreen(
                 }
             }
 
+            MyResults(mine, query, onOpenMine)
+
             Text(
                 buildAnnotatedString {
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = Ecorce)) {
                         append("${list.size} idée${if (list.size > 1) "s" else ""}")
                     }
-                    append(" partagée${if (list.size > 1) "s" else ""} par la communauté")
+                    append(if (query.isBlank()) " partagée${if (list.size > 1) "s" else ""} par la communauté" else " dans la communauté")
                 },
                 fontSize = 13.sp, color = TextSec, modifier = Modifier.padding(horizontal = 20.dp)
             )
 
             Box(Modifier.padding(horizontal = 20.dp)) {
-                if (list.isEmpty()) {
+                if (list.isEmpty() && mine.isNotEmpty()) {
+                    // Déjà trouvé dans ses idées : pas d'impasse « Rien trouvé »
+                } else if (list.isEmpty()) {
                     EmptyBlock(
                         Icons.Outlined.Explore,
                         if (isRefreshing) "Chargement…" else "Rien trouvé par ici",
@@ -239,10 +271,11 @@ fun ExploreScreen(
                                 index = i,
                                 onClick = { onNavigateToDetail(l.id) },
                                 liked = liked,
-                                onLike = {
+                                onLike = like@{
+                                    if (!ensureSignedIn()) return@like
                                     val count = likes[l.id]?.second ?: l.likeCount
                                     likes[l.id] = !liked to (count + if (liked) -1 else 1)
-                                    viewModel.toggleLike(l.id, liked) { ok, c -> likes[l.id] = ok to c }
+                                    viewModel.toggleLike(l.id, liked, onFailed = { likes[l.id] = liked to count }) { ok, c -> likes[l.id] = ok to c }
                                 }
                             )
                         }
@@ -289,11 +322,6 @@ fun ExploreScreen(
                 FilterGroup("Note minimale") {
                     listOf(0, 3, 4, 5).forEach { r -> Pill(if (r == 0) "Toutes" else "$r ★ et +", minRating == r, { minRating = r }) }
                 }
-                if (allTags.isNotEmpty()) {
-                    FilterGroup("Tags populaires") {
-                        allTags.forEach { t -> Pill("#$t", t in tags, { tags = if (t in tags) tags - t else tags + t }, idleBg = Sable2, idleFg = TextSec) }
-                    }
-                }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CampButton("Réinitialiser", {
                         ages = emptySet(); tags = emptySet(); minRating = 0; budget = null; sort = Sort.FEATURED
@@ -301,6 +329,23 @@ fun ExploreScreen(
                     CampButton("Voir ${list.size} idées", { showFilters = false }, Modifier.weight(1f), kind = ButtonKind.Dark)
                 }
             }
+        }
+    }
+}
+
+/** « Dans vos idées » : trois lignes, puis « Voir tout ». Se replie à chaque recherche. */
+@Composable
+private fun MyResults(found: List<Link>, query: String, onOpen: (String) -> Unit) {
+    if (found.isEmpty()) return
+    var all by remember(query) { mutableStateOf(false) }
+    Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Dans vos idées (${found.size})", style = display(18.sp, FontWeight.Bold))
+        (if (all) found else found.take(3)).forEach { l -> RowCard(l, { onOpen(l.id) }) }
+        if (!all && found.size > 3) {
+            Text(
+                "Voir tout (${found.size})", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = TerracottaDark,
+                modifier = Modifier.clickable(role = Role.Button) { all = true }.padding(vertical = 4.dp),
+            )
         }
     }
 }

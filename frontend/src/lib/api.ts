@@ -1,8 +1,10 @@
+import type { DoneInput, DoneSummary, LinkDone } from "./done";
 import { clearSession, getSession, setSession, shouldRenew } from "./session";
 import { withinLimits } from "./preview";
-import type {
-  AdminStats, AdminUser, AiIdea, Child, CircleInvitation, CircleInvitationInfo, Comment, ConnectedApp, Folder, FolderInput, Link, LinkInput, LinkPreview, OAuthConsent, Tribe, TribeInvitationInfo, UserProfile, CollaboratorRole, StatsPeriod,
-} from "./types";
+import type { SharedList, ShoppingOp } from "./shopping";
+import { normalizeCategory } from "./categories";
+import type { TagEntry, TagSet } from "./tagSets";
+import type { AdminReport, AdminStats, AdminUser, AiIdea, BlockedUser, Child, CircleInvitation, CircleInvitationInfo, CollaboratorRole, Comment, ConnectedApp, Folder, FolderInput, GiftReservation, Link, LinkInput, LinkPreview, OAuthConsent, StatsPeriod, Tribe, TribeInvitationInfo, UserProfile } from "./types";
 
 const BASE = "/v1";
 
@@ -15,11 +17,22 @@ export class ApiError extends Error {
 }
 
 /** Traduit les messages d'erreur serveur les plus courants. */
-function frenchMessage(status: number, message: string): string {
+export function frenchMessage(status: number, message: string): string {
+  if (/too many reports/i.test(message)) return "Vous avez envoyé beaucoup de signalements aujourd'hui : réessayez demain.";
+  if (/gift already reserved/i.test(message)) return "Quelqu'un vient de le réserver.";
+  if (/gift reservations are off/i.test(message)) return "Cette liste n'accepte plus de réservations.";
+  if (/too many ideas marked done/i.test(message)) return "Vous avez marqué beaucoup d'idées aujourd'hui : réessayez demain.";
+  if (/gift list ideas are marked/i.test(message)) return "Dans une liste de cadeaux, c'est la réservation qui dit qu'un cadeau est acheté.";
+  if (/doneOn cannot be in the future/i.test(message)) return "La date ne peut pas être dans le futur.";
+  if (/too many gift reservations/i.test(message)) return "Vous avez déjà réservé 5 cadeaux sur cette liste aujourd'hui : réessayez demain.";
   if (status === 429 && /ai is busy/i.test(message)) return "L'IA prépare déjà des idées pour une autre tribu. Réessayez dans une trentaine de secondes.";
   if (status === 429) return "Trop de tentatives, réessayez dans une minute.";
   if (/idea generation failed/i.test(message)) return "L'IA n'a pas réussi à préparer d'idées. Réessayez ou reformulez votre demande.";
   if (status === 401 && /credentials/i.test(message)) return "Email ou mot de passe incorrect.";
+  if (/account suspended/i.test(message)) return "Ce compte a été suspendu par la modération. Pour en savoir plus, écrivez à contact@tribbae.fr.";
+  if (/idea removed by moderation/i.test(message)) return "Cette idée a été retirée par la modération : elle ne peut plus être publiée.";
+  if (/cannot report your own content/i.test(message)) return "Vous ne pouvez pas signaler votre contenu ni celui de votre tribu.";
+  if (/admin accounts cannot be suspended/i.test(message)) return "Un compte administrateur ne peut pas être suspendu.";
   if (status === 401) return "Votre session a expiré, reconnectez-vous.";
   if (status === 403) return "Vous n'avez pas les droits pour cette action.";
   if (/invalid or expired invitation/i.test(message)) return "Cette invitation n'est plus valable : elle a expiré, a été annulée ou a déjà servi.";
@@ -192,8 +205,33 @@ export const links = {
     request<{ likeCount?: number }>(`/links/${encodeURIComponent(id)}/like`, { method: "POST", body: "{}" }),
   unlike: (id: string) =>
     request<{ likeCount?: number }>(`/links/${encodeURIComponent(id)}/like`, { method: "DELETE" }),
-  toggleFavorite: (id: string) =>
-    request<{ favorite?: boolean }>(`/links/${encodeURIComponent(id)}/favorite`, { method: "POST", body: "{}" }),
+  liked: () => request<{ links?: Link[] }>("/liked-links").then((r) => r.links ?? []),
+};
+
+/**
+ * Le serveur n'écrit pas les valeurs nulles (0, faux, "") : sans elles, une idée
+ * remise « à faire » garderait son ancien état une fois fusionnée dans le cache.
+ */
+const withDoneState = (l: Link): Link => ({ doneCount: 0, lastDoneAt: "", redo: false, donePromptDismissed: false, ...l });
+
+/** « C'est fait » : marquer une idée comme faite et garder un souvenir (lib/done.ts). */
+export const done = {
+  mark: (linkId: string, data: DoneInput = {}) =>
+    request<{ done: LinkDone; link: Link }>(`/links/${encodeURIComponent(linkId)}/done`, { method: "POST", body: json(data) })
+      .then((r) => ({ done: r.done, link: withDoneState(r.link) })),
+  update: (linkId: string, doneId: string, data: DoneInput) =>
+    request<{ done: LinkDone; link: Link }>(`/links/${encodeURIComponent(linkId)}/done/${encodeURIComponent(doneId)}`, {
+      method: "PATCH", body: json(data),
+    }).then((r) => ({ done: r.done, link: withDoneState(r.link) })),
+  /** « Plus fait », ou « Annuler » du toast */
+  unmark: (linkId: string, doneId: string) =>
+    request<{ link: Link }>(`/links/${encodeURIComponent(linkId)}/done/${encodeURIComponent(doneId)}`, { method: "DELETE" }).then((r) => withDoneState(r.link)),
+  list: (linkId: string) =>
+    request<{ dones?: LinkDone[] }>(`/links/${encodeURIComponent(linkId)}/done`).then((r) => r.dones ?? []),
+  /** « Pas cette fois » : ne plus demander si la sortie passée a été faite */
+  dismissPrompt: (linkId: string) =>
+    request<{ link: Link }>(`/links/${encodeURIComponent(linkId)}/done-prompt/dismiss`, { method: "POST", body: "{}" }).then((r) => withDoneState(r.link)),
+  summary: (year: number) => request<DoneSummary>(`/done/summary${qs({ year })}`),
 };
 
 export const folders = {
@@ -211,6 +249,7 @@ export const folders = {
     request<{ shareToken: string; shareUrl: string }>(`/folders/${encodeURIComponent(id)}/share`, {
       method: "POST", body: "{}",
     }),
+  unshare: (id: string) => request<void>(`/folders/${encodeURIComponent(id)}/share`, { method: "DELETE" }),
   removeCollaborator: (id: string, userId: string) =>
     request<{ folder: Folder }>(
       `/folders/${encodeURIComponent(id)}/collaborators/${encodeURIComponent(userId)}`,
@@ -225,14 +264,67 @@ export const folders = {
 export const shared = {
   get: (token: string) =>
     request<{ folder: Folder; links?: Link[] }>(`/share/${encodeURIComponent(token)}`),
+  /** « Je l'offre » depuis le lien ; sans compte, prénom et e-mail à confirmer. */
+  reserveGift: (token: string, linkId: string, who?: { name: string; email: string }) =>
+    request<{ status?: string }>(`/share/${encodeURIComponent(token)}/links/${encodeURIComponent(linkId)}/reservation`, {
+      method: "POST",
+      body: JSON.stringify(who ?? {}),
+    }),
+};
+
+/** Mes réservations de cadeaux : avec le lien reçu par e-mail, ou avec mon compte. */
+export const gifts = {
+  manage: (token: string, action: "confirm" | "bought" | "unbought" | "release" | "view") =>
+    request<{ gift: GiftReservation }>("/gifts/manage", { method: "POST", body: JSON.stringify({ token, action }) }).then((r) => r.gift),
+  mine: (linkId: string, action: "reserve" | "bought" | "unbought" | "release") =>
+    request<{ gift: GiftReservation }>(`/links/${encodeURIComponent(linkId)}/gift`, { method: "POST", body: JSON.stringify({ action }) }).then((r) => r.gift),
+  reset: (folderId: string) => request<unknown>(`/folders/${encodeURIComponent(folderId)}/reservations`, { method: "DELETE" }),
 };
 
 export const community = {
   folders: (search?: string, pageSize = 30, pageToken?: string) =>
     request<{ folders?: Folder[]; nextPageToken?: string }>(`/community/folders${qs({ search, pageSize, pageToken })}`),
   top: (limit = 12) => request<{ folders?: Folder[] }>(`/community/top${qs({ limit })}`).then((r) => r.folders ?? []),
-  links: (category?: string, limit = 60) =>
-    request<{ links?: Link[] }>(`/community/links${qs({ category, limit })}`).then((r) => r.links ?? []),
+  /** Avec tags : les idées qui les portent tous (tags de départ de la catégorie seulement). */
+  links: (category?: string, limit = 60, tags: string[] = []) => {
+    const p = new URLSearchParams({ limit: String(limit) });
+    if (category) p.set("category", category);
+    for (const t of tags) p.append("tags", t);
+    return request<{ links?: Link[] }>(`/community/links?${p}`).then((r) => r.links ?? []);
+  },
+  /** Tags de départ d'une catégorie présents dans la communauté, du plus au moins utilisé. */
+  tags: (category: string) =>
+    request<{ tags?: { key: string; label: string; count?: number }[] }>(`/community/tags${qs({ category })}`).then((r) =>
+      (r.tags ?? []).map((t) => ({ ...t, count: t.count ?? 0 })),
+    ),
+};
+
+type RawTagSet = { category?: string; tags?: TagEntry[]; customized?: boolean; importedMatched?: number; importedAdded?: number };
+const toTagSet = (r: RawTagSet | undefined): TagSet => ({
+  category: normalizeCategory(r?.category),
+  tags: (r?.tags ?? []).map((t) => ({ key: t.key, label: t.label, hidden: !!t.hidden, addedBy: t.addedBy || undefined })),
+  customized: !!r?.customized,
+  importedMatched: r?.importedMatched ?? 0,
+  importedAdded: r?.importedAdded ?? 0,
+});
+
+/** Tags par catégorie : listes de la tribu (celles de départ tant qu'elle ne les a pas changées). */
+export const tagSets = {
+  get: () => request<{ sets?: RawTagSet[] }>("/tag-sets").then((r) => (r.sets ?? []).map(toTagSet)),
+  /** La liste complète, dans l'ordre ; un tag sans clé est un ajout. */
+  update: (category: string, tags: TagEntry[]) =>
+    request<{ set?: RawTagSet }>(`/tag-sets/${category}`, { method: "PUT", body: json({ tags: tags.map(({ key, label, hidden }) => ({ key, label, hidden })) }) }).then((r) => toTagSet(r.set)),
+  /** Revenir aux tags de départ ; les idées gardent leurs tags. */
+  reset: (category: string) =>
+    request<{ set?: RawTagSet }>(`/tag-sets/${category}`, { method: "PUT", body: json({ reset: true }) }).then((r) => toTagSet(r.set)),
+  /** Change le mot d'un tag (et sur les idées de la tribu) ; vers un tag existant, les réunit. */
+  rename: (category: string, from: string, to: string) =>
+    request<{ set?: RawTagSet; merged?: boolean; updatedLinks?: number }>(`/tag-sets/${category}/rename`, { method: "POST", body: json({ from, to }) }).then((r) => ({
+      set: toTagSet(r.set), merged: !!r.merged, updatedLinks: r.updatedLinks ?? 0,
+    })),
+  /** Deux tags au plus de la liste de la tribu, à cocher d'office. */
+  suggest: (category: string, title: string, description = "", hints: string[] = []) =>
+    request<{ keys?: string[] }>("/tags/suggest", { method: "POST", body: json({ category, title, description, hints }) }).then((r) => r.keys ?? []),
 };
 
 /** Connecter une application (Claude) : page de consentement OAuth. */
@@ -326,11 +418,68 @@ export const ai = {
     }).then((r) => r.ideas ?? []),
 };
 
+/** Modération : signaler un contenu, bloquer un compte. */
+export const moderation = {
+  report: (targetType: string, targetId: string, reason: string, details: string) =>
+    request<void>("/reports", { method: "POST", body: json({ targetType, targetId, reason, details }) }),
+  block: (userId: string) => request<void>("/blocks", { method: "POST", body: json({ userId }) }),
+  unblock: (userId: string) => request<void>(`/blocks/${encodeURIComponent(userId)}`, { method: "DELETE" }),
+  blocked: () => request<{ users?: BlockedUser[] }>("/blocks").then((r) => r.users ?? []),
+};
+
 export const admin = {
   listUsers: () => request<{ users?: AdminUser[] }>("/admin/users").then((r) => r.users ?? []),
   setPremium: (userId: string, isPremium: boolean) =>
     request(`/admin/users/${encodeURIComponent(userId)}/premium`, { method: "PUT", body: json({ isPremium }) }),
   stats: (period: StatsPeriod, count = 12) => request<AdminStats>(`/admin/stats?period=${period}&count=${count}`),
+  reports: (closed = false) =>
+    request<{ reports?: AdminReport[] }>(`/admin/reports${closed ? "?status=closed" : ""}`).then((r) => r.reports ?? []),
+  resolve: (reportId: string, action: "dismiss" | "remove" | "suspend") =>
+    request<void>(`/admin/reports/${encodeURIComponent(reportId)}/resolve`, { method: "POST", body: json({ action }) }),
+};
+
+/** Réponse brute du serveur : les int64 arrivent en chaînes, les listes vides manquent. */
+type RawShared = Partial<Record<keyof SharedList, unknown>>;
+
+const num = (v: unknown) => Number(v ?? 0) || 0;
+const arr = <T,>(v: unknown, map: (x: Record<string, unknown>) => T): T[] => (Array.isArray(v) ? v.map((x) => map(x ?? {})) : []);
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+
+/** Liste partagée lue du serveur, avec toutes ses valeurs (voir lib/shopping.ts). */
+function toShared(raw: RawShared | undefined): SharedList {
+  const r = raw ?? {};
+  const pair = (x: Record<string, unknown>) => ({ key: str(x.key), value: str(x.value) });
+  return {
+    version: num(r.version),
+    menu: arr(r.menu, (e) => ({
+      linkId: str(e.linkId), title: str(e.title), imageUrl: str(e.imageUrl) || undefined,
+      ingredients: Array.isArray(e.ingredients) ? e.ingredients.map(String) : [],
+      baseServings: num(e.baseServings) || 4, servings: num(e.servings) || num(e.baseServings) || 4,
+      addedBy: str(e.addedBy), addedAt: num(e.addedAt), cooked: !!e.cooked,
+    })),
+    items: arr(r.items, (it) => ({
+      id: str(it.id), label: str(it.label), quantity: str(it.quantity), aisle: str(it.aisle), addedBy: str(it.addedBy), addedAt: num(it.addedAt),
+    })),
+    checked: arr(r.checked, (c) => ({ key: str(c.key), by: str(c.by), at: num(c.at) })),
+    quantities: arr(r.quantities, pair),
+    aisles: arr(r.aisles, pair),
+    aisleOrder: Array.isArray(r.aisleOrder) ? r.aisleOrder.map(String) : [],
+    pantry: Array.isArray(r.pantry) ? r.pantry.map(String) : [],
+    removed: Array.isArray(r.removed) ? r.removed.map(String) : [],
+    shopperId: str(r.shopperId),
+    shoppingSince: num(r.shoppingSince),
+  };
+}
+
+/** « Les courses » : une liste par tribu (lib/shopping.ts en déduit l'affichage). */
+export const shopping = {
+  /** null si rien n'a changé depuis [sinceVersion]. */
+  get: (sinceVersion = 0) =>
+    request<{ list?: RawShared; unchanged?: boolean }>(`/shopping${qs({ sinceVersion: sinceVersion || undefined })}`).then((r) =>
+      r.unchanged ? null : toShared(r.list),
+    ),
+  apply: (ops: ShoppingOp[]) =>
+    request<{ list?: RawShared }>("/shopping/ops", { method: "POST", body: json({ ops }) }).then((r) => toShared(r.list)),
 };
 
 /** Photos des idées : envoyées au serveur, qui les garde et renvoie leur adresse. */

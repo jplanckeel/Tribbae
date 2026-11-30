@@ -235,6 +235,20 @@ func EnsureIndexes(ctx context.Context, db *mongo.Database) error {
 			},
 		},
 		{
+			// Explorer filtré par tags de départ (tous présents), récentes d'abord ;
+			// sert aussi au comptage des tags de la communauté
+			Collection: "links",
+			Model: mongo.IndexModel{
+				Keys: bson.D{
+					{Key: "visibility", Value: 1},
+					{Key: "category", Value: 1},
+					{Key: "tags", Value: 1},
+					{Key: "updated_at", Value: -1},
+				},
+				Options: options.Index().SetName("idx_links_visibility_category_tags_updated"),
+			},
+		},
+		{
 			// Explorer toutes catégories et plan du site : idées publiées, récentes d'abord
 			Collection: "links",
 			Model: mongo.IndexModel{
@@ -269,6 +283,16 @@ func EnsureIndexes(ctx context.Context, db *mongo.Database) error {
 					SetPartialFilterExpression(bson.M{"image_url": ""}),
 			},
 		},
+		{
+			// Images qui expirent (Instagram, Facebook, TikTok) à copier : seules
+			// les idées marquées entrent dans l'index (link.mirrorBatch)
+			Collection: "links",
+			Model: mongo.IndexModel{
+				Keys: bson.D{{Key: "image_expiring", Value: 1}},
+				Options: options.Index().SetName("idx_links_expiring_image").
+					SetPartialFilterExpression(bson.M{"image_expiring": true}),
+			},
+		},
 
 		// ── link_likes ────────────────────────────────────────
 		{
@@ -284,10 +308,159 @@ func EnsureIndexes(ctx context.Context, db *mongo.Database) error {
 		{
 			Collection: "link_likes",
 			Model: mongo.IndexModel{
-				// « J'aime » d'un compte (suppression du compte) ; le compte par idée
-				// passe par l'index unique (link_id, user_id)
+				// « J'aime » d'un compte, les plus récents d'abord (onglet J'aime, suppression
+				// du compte) ; le compte par idée passe par l'index unique (link_id, user_id)
+				Keys:    bson.D{{Key: "user_id", Value: 1}, {Key: "created_at", Value: -1}},
+				Options: options.Index().SetName("idx_link_likes_user_created_at"),
+			},
+		},
+
+		// ── shopping_lists (les courses) ──────────────────────
+		{
+			// Une liste par tribu (ou par compte sans tribu)
+			Collection: "shopping_lists",
+			Model: mongo.IndexModel{
+				Keys:    bson.D{{Key: "key", Value: 1}},
+				Options: options.Index().SetUnique(true).SetName("idx_shopping_lists_key"),
+			},
+		},
+
+		// ── tribe_tag_sets (tags par catégorie) ───────────────
+		{
+			// Une liste par tribu (ou compte sans tribu) et par catégorie
+			Collection: "tribe_tag_sets",
+			Model: mongo.IndexModel{
+				Keys:    bson.D{{Key: "tribe_id", Value: 1}, {Key: "category", Value: 1}},
+				Options: options.Index().SetUnique(true).SetName("idx_tribe_tag_sets_tribe_category"),
+			},
+		},
+
+		// ── reports (modération) ──────────────────────────────
+		{
+			// Un seul signalement ouvert par compte et par contenu
+			Collection: "reports",
+			Model: mongo.IndexModel{
+				Keys: bson.D{{Key: "reporter_id", Value: 1}, {Key: "target_type", Value: 1}, {Key: "target_id", Value: 1}},
+				Options: options.Index().SetUnique(true).SetName("idx_reports_reporter_target_open").
+					SetPartialFilterExpression(bson.M{"status": "open"}),
+			},
+		},
+		{
+			// Quota de signalements sur 24 h
+			Collection: "reports",
+			Model: mongo.IndexModel{
+				Keys:    bson.D{{Key: "reporter_id", Value: 1}, {Key: "created_at", Value: -1}},
+				Options: options.Index().SetName("idx_reports_reporter_created_at"),
+			},
+		},
+		{
+			// File de l'administration, et décision sur tous les signalements d'un contenu
+			Collection: "reports",
+			Model: mongo.IndexModel{
+				Keys:    bson.D{{Key: "status", Value: 1}, {Key: "created_at", Value: -1}},
+				Options: options.Index().SetName("idx_reports_status_created_at"),
+			},
+		},
+		{
+			Collection: "reports",
+			Model: mongo.IndexModel{
+				Keys:    bson.D{{Key: "target_type", Value: 1}, {Key: "target_id", Value: 1}, {Key: "status", Value: 1}},
+				Options: options.Index().SetName("idx_reports_target_status"),
+			},
+		},
+		{
+			// Suppression d'un compte visé par des signalements
+			Collection: "reports",
+			Model: mongo.IndexModel{
+				Keys:    bson.D{{Key: "target_owner_id", Value: 1}},
+				Options: options.Index().SetName("idx_reports_target_owner_id"),
+			},
+		},
+
+		// ── link_dones (« C'est fait ») ───────────────────────
+		{
+			// Souvenirs d'une idée, du plus récent au plus ancien ; état du lot (LoadStats)
+			Collection: "link_dones",
+			Model: mongo.IndexModel{
+				Keys:    bson.D{{Key: "link_id", Value: 1}, {Key: "done_on", Value: -1}},
+				Options: options.Index().SetName("idx_link_dones_link_done_on"),
+			},
+		},
+		{
+			// Bilan de l'année de la tribu, quota journalier, export et suppression du compte
+			Collection: "link_dones",
+			Model: mongo.IndexModel{
+				Keys:    bson.D{{Key: "user_id", Value: 1}, {Key: "done_on", Value: -1}},
+				Options: options.Index().SetName("idx_link_dones_user_done_on"),
+			},
+		},
+
+		// ── gift_reservations (liste de cadeaux) ──────────────
+		{
+			Collection: "gift_reservations",
+			Model: mongo.IndexModel{
+				Keys:    bson.D{{Key: "link_id", Value: 1}},
+				Options: options.Index().SetUnique(true).SetName("idx_gift_reservations_link_unique"),
+			},
+		},
+		{
+			Collection: "gift_reservations",
+			Model: mongo.IndexModel{
+				Keys:    bson.D{{Key: "folder_id", Value: 1}},
+				Options: options.Index().SetName("idx_gift_reservations_folder_id"),
+			},
+		},
+		{
+			Collection: "gift_reservations",
+			Model: mongo.IndexModel{
+				Keys:    bson.D{{Key: "owner_id", Value: 1}},
+				Options: options.Index().SetName("idx_gift_reservations_owner_id"),
+			},
+		},
+		{
+			Collection: "gift_reservations",
+			Model: mongo.IndexModel{
+				Keys: bson.D{{Key: "token_hash", Value: 1}},
+				Options: options.Index().SetUnique(true).SetName("idx_gift_reservations_token_hash").
+					SetPartialFilterExpression(bson.M{"token_hash": bson.M{"$type": "string"}}),
+			},
+		},
+		{
+			Collection: "gift_reservations",
+			Model: mongo.IndexModel{
 				Keys:    bson.D{{Key: "user_id", Value: 1}},
-				Options: options.Index().SetName("idx_link_likes_user_id"),
+				Options: options.Index().SetName("idx_gift_reservations_user_id").SetSparse(true),
+			},
+		},
+		{
+			Collection: "gift_reservations",
+			Model: mongo.IndexModel{
+				Keys:    bson.D{{Key: "folder_id", Value: 1}, {Key: "email", Value: 1}, {Key: "created_at", Value: 1}},
+				Options: options.Index().SetName("idx_gift_reservations_folder_email_created"),
+			},
+		},
+		{
+			// Réservation en attente non confirmée : effacée à expiration
+			Collection: "gift_reservations",
+			Model: mongo.IndexModel{
+				Keys:    bson.D{{Key: "expires_at", Value: 1}},
+				Options: options.Index().SetExpireAfterSeconds(0).SetName("idx_gift_reservations_expires_ttl"),
+			},
+		},
+
+		// ── blocks (modération) ───────────────────────────────
+		{
+			Collection: "blocks",
+			Model: mongo.IndexModel{
+				Keys:    bson.D{{Key: "user_id", Value: 1}, {Key: "blocked_id", Value: 1}},
+				Options: options.Index().SetUnique(true).SetName("idx_blocks_user_blocked_unique"),
+			},
+		},
+		{
+			Collection: "blocks",
+			Model: mongo.IndexModel{
+				Keys:    bson.D{{Key: "blocked_id", Value: 1}},
+				Options: options.Index().SetName("idx_blocks_blocked_id"),
 			},
 		},
 
@@ -464,6 +637,7 @@ func EnsureIndexes(ctx context.Context, db *mongo.Database) error {
 		{"links", "idx_links_folder_id"},         // préfixe de idx_links_folder_id_created_at
 		{"links", "idx_links_category"},          // la catégorie est toujours filtrée avec la visibilité
 		{"link_likes", "idx_link_likes_link_id"}, // préfixe de idx_link_likes_link_user_unique
+		{"link_likes", "idx_link_likes_user_id"}, // préfixe de idx_link_likes_user_created_at
 		{"folders", "idx_folders_visibility"},    // remplacé par idx_folders_visibility_id
 	}
 	for _, o := range obsolete {

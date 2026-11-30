@@ -11,14 +11,15 @@ import data.FolderIcon
 import data.Link
 import data.LinkCategory
 import data.LinkRepository
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.awaitAll
@@ -26,7 +27,8 @@ import kotlinx.coroutines.async
 
 class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewModel() {
     val folders: StateFlow<List<Folder>> = repository.folders
-    val tags: StateFlow<List<String>> = repository.tags
+    /** Tags par catégorie de la tribu (data/TagSets.kt), gardés pour le hors-ligne. */
+    val tagSets: StateFlow<List<data.TagSet>> = repository.tagSets
     val children: StateFlow<List<data.Child>> = repository.children
 
     /** Client API public (communauté) */
@@ -59,6 +61,18 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
     
     private val _syncStatus = MutableStateFlow<String?>(null)
     val syncStatus: StateFlow<String?> = _syncStatus.asStateFlow()
+
+    private val _actionErrors = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    /** Messages d'erreur à montrer une fois, en Toast (app) : l'action demandée n'a pas abouti. */
+    val actionErrors: SharedFlow<String> = _actionErrors
+
+    /** Échec de synchronisation : hors réseau, rien à signaler ici, les changements attendent. */
+    private fun reportSyncFailure(e: Exception) {
+        _syncStatus.value = "Erreur: ${e.message}"
+        if (e !is java.io.IOException && e !is kotlinx.coroutines.CancellationException) {
+            _actionErrors.tryEmit("La synchronisation a échoué. Vos changements restent sur cet appareil.")
+        }
+    }
     
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
@@ -97,6 +111,46 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
 
     /** Fonction pour ouvrir une URL dans le navigateur — injectée côté Android */
     var urlOpener: ((String) -> Unit)? = null
+    /** Version de l'app, affichée en bas des Réglages (fournie par l'activité). */
+    var appVersion: String = ""
+
+    /** Signale un contenu ; null si c'est parti, sinon le message à afficher. */
+    suspend fun report(targetType: String, targetId: String, reason: String, details: String): String? {
+        val client = authenticatedClient ?: return "Connectez-vous pour signaler un contenu."
+        return try {
+            client.report(targetType, targetId, reason, details); null
+        } catch (e: Exception) {
+            data.Moderation.reportError(e.message.orEmpty())
+        }
+    }
+
+    /** Bloque un compte : ses idées disparaissent de la communauté chargée ici. */
+    suspend fun blockUser(userId: String): Boolean {
+        val client = authenticatedClient ?: return false
+        return runCatching { client.blockUser(userId) }.onSuccess {
+            _communityLinks.value = _communityLinks.value.filterNot { it.ownerId == userId }
+            _communityFolders.value = _communityFolders.value.filterNot { it.ownerId == userId }
+        }.onFailure { _actionErrors.tryEmit("Le blocage n'a pas pu être enregistré. Vérifiez votre connexion.") }.isSuccess
+    }
+
+    suspend fun unblockUser(userId: String): Boolean {
+        val client = authenticatedClient ?: return false
+        return runCatching { client.unblockUser(userId) }
+            .onFailure { _actionErrors.tryEmit("Le déblocage n'a pas pu être enregistré. Vérifiez votre connexion.") }
+            .isSuccess.also { if (it) loadCommunityLinks() }
+    }
+
+    suspend fun blockedUsers(): List<data.ApiBlockedUser>? = authenticatedClient?.let { runCatching { it.blockedUsers() }.getOrNull() }
+
+    /** Compte connecté (adresse pour les Réglages), ou null hors ligne. */
+    suspend fun account(): data.AuthenticatedApiClient.ApiAccount? =
+        authenticatedClient?.let { runCatching { it.getAccount() }.getOrNull() }
+
+    /** Envoie le lien de choix d'un nouveau mot de passe ; vrai si c'est parti. */
+    suspend fun sendPasswordLink(email: String): Boolean =
+        runCatching { data.AuthRepository().forgotPassword(email) }.isSuccess
+    /** Ouvre une adresse dans l'app de cartes du téléphone (fourni par l'activité). */
+    var addressOpener: ((String) -> Unit)? = null
 
     /** Lance le picker d'image (galerie ou caméra) — injectée côté Android */
     var imagePickerGallery: ((onResult: (String) -> Unit) -> Unit)? = null
@@ -114,8 +168,6 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
     private val _selectedChildId = MutableStateFlow<String?>(null)
     val selectedChildId: StateFlow<String?> = _selectedChildId.asStateFlow()
 
-    private val _favoritesOnly = MutableStateFlow(false)
-    val favoritesOnly: StateFlow<Boolean> = _favoritesOnly.asStateFlow()
 
     private val _filteredLinks = MutableStateFlow<List<Link>>(emptyList())
     val filteredLinks: StateFlow<List<Link>> = _filteredLinks.asStateFlow()
@@ -128,7 +180,7 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
         tags: List<String>, ageRange: String, location: String, price: String,
         eventDate: Long? = null, reminderEnabled: Boolean = false, rating: Int = 0,
         imageUrl: String = "", ingredients: List<String> = emptyList(),
-        visibility: String = "private"
+        visibility: String = "private", servings: Int = 0,
     ): Link {
         val ownerDisplayName = sessionManager?.getDisplayName() ?: ""
         val link = Link(
@@ -137,12 +189,13 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
             category = category, folderId = folderId,
             tags = tags, ageRange = ageRange, location = location, price = price,
             eventDate = eventDate, reminderEnabled = reminderEnabled, rating = rating,
-            imageUrl = imageUrl, ingredients = ingredients,
+            imageUrl = imageUrl, ingredients = ingredients, servings = servings,
             ownerDisplayName = ownerDisplayName,
             visibility = visibility,
             updatedAt = ""
         )
         repository.addLink(link)
+        repository.seeTags(category, tags, currentUserId())
         updateFilteredLinks()
         
         schedulePush()
@@ -333,6 +386,25 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
         sessionManager?.clearSession()
     }
 
+    /**
+     * Dernière tentative d'envoi avant la déconnexion, qui efface ce qui reste sur
+     * l'appareil. Renvoie le nombre de changements qui seraient perdus.
+     */
+    suspend fun sendBeforeSignOut(): Int {
+        authenticatedClient?.let { client ->
+            try {
+                pushPending(client)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Compté ci-dessous : la personne choisit de réessayer ou de partir
+            }
+        }
+        val ids = repository.links.value.map { it.id } + repository.folders.value.map { it.id } +
+            repository.children.value.map { it.id }
+        return data.SyncIds.unsentCount(repository.pending, ids)
+    }
+
     /** Export RGPD de toutes les données du compte (JSON), ou null en cas d'échec. */
     suspend fun exportAccount(): String? = authenticatedClient?.let { runCatching { it.exportAccount() }.getOrNull() }
 
@@ -399,6 +471,7 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
     fun updateLink(link: Link) {
         val updatedLink = link.copy(updatedAt = "")
         repository.updateLink(updatedLink)
+        repository.seeTags(updatedLink.category, updatedLink.tags, currentUserId())
         updateFilteredLinks()
         // Met à jour le rappel si nécessaire
         if (updatedLink.reminderEnabled && updatedLink.eventDate != null) {
@@ -415,11 +488,12 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
         addFolder(Folder(id = "", name = name, icon = icon, color = color, visibility = visibility))
 
     /** Nouveau dossier (id local remplacé par celui du serveur après synchro). */
-    fun addFolder(draft: Folder) {
+    fun addFolder(draft: Folder): Folder {
         val folder = draft.copy(id = kotlin.random.Random.nextLong().toString())
         repository.addFolder(folder)
         
         schedulePush()
+        return folder
     }
 
     fun deleteFolder(id: String, onSuccess: () -> Unit = {}) {
@@ -438,11 +512,11 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
                 client.deleteFolder(id)
                 repository.deleteFolder(id)
                 updateFilteredLinks()
-                println("DEBUG: Folder $id deleted successfully")
                 onSuccess()
             } catch (e: Exception) {
                 println("ERROR: Failed to delete folder $id - ${e.message}")
                 _syncStatus.value = "Erreur suppression dossier: ${e.message}"
+                _actionErrors.tryEmit("Le dossier n'a pas pu être supprimé. Réessayez dans un instant.")
             }
         }
     }
@@ -456,35 +530,79 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
         schedulePush()
     }
 
-    fun addTag(tag: String) { repository.addTag(tag) }
-    fun deleteTag(tag: String) { repository.deleteTag(tag) }
+    // ── Tags par catégorie ──────────────────────────────────────────────────
 
-    /** Toggle le favori d'un lien (étoile personnelle), synchronisé avec le backend */
-    fun toggleFavorite(linkId: String) {
-        val link = repository.links.value.find { it.id == linkId } ?: return
-        val newFavorite = !link.favorite
-        repository.updateLink(link.copy(favorite = newFavorite))
-        updateFilteredLinks()
-        
-        // Favori personnel, synchronisé via /favorite (le like est un geste communautaire distinct)
-        val client = authenticatedClient ?: return
+    /** Idée du compte ou de sa tribu (pas celle d'un dossier partagé par une autre famille). */
+    fun isTribeIdea(l: Link): Boolean {
+        val me = currentUserId()
+        if (l.ownerId.isBlank() || l.ownerId == me) return true
+        return _tribe.value?.members?.any { it.userId == l.ownerId && it.sharing } == true
+    }
+
+    /** Tags d'une idée changés (fiche, appui long, « Les ranger ») : enregistré ici puis envoyé. */
+    fun setLinkTags(link: Link, tags: List<String>) = updateLink(link.copy(tags = tags))
+
+    /** Relit les listes de la tribu (après une synchronisation, ou une modification ailleurs). */
+    private suspend fun refreshTagSets(client: data.AuthenticatedApiClient) {
+        runCatching { client.getTagSets() }.onSuccess { if (it.isNotEmpty()) repository.setTagSets(it) }
+    }
+
+    /** Deux tags au plus d'après le titre et la description ; rien hors ligne. */
+    suspend fun suggestTags(category: LinkCategory, title: String, description: String): List<String> {
+        val client = authenticatedClient ?: return emptyList()
+        if (title.isBlank()) return emptyList()
+        return runCatching { client.suggestTags(category, title, description) }.getOrDefault(emptyList())
+    }
+
+    /** Explorer : idées publiques d'une catégorie portant tous ces tags de départ (filtré par le serveur). */
+    suspend fun communityLinksWithTags(category: LinkCategory, tags: List<String>): List<Link>? = runCatching {
+        apiClient.listCommunityLinks("LINK_CATEGORY_${category.name}", 100, sessionManager?.getToken() ?: authToken, tags)
+            .links.map { it.toLink().copy(visibility = "public") }
+    }.getOrNull()
+
+    /** Modifier la liste d'une catégorie demande le réseau (la liste est commune à la tribu). */
+    fun updateTagSet(category: LinkCategory, tags: List<data.TagEntry>, onDone: (String?) -> Unit) {
+        val client = authenticatedClient ?: return onDone("Connectez-vous pour modifier les tags.")
         viewModelScope.launch {
-            try {
-                val serverFavorite = client.toggleFavorite(linkId)
-                if (serverFavorite != newFavorite) {
-                    repository.links.value.find { it.id == linkId }?.let { repository.updateLink(it.copy(favorite = serverFavorite)) }
-                    updateFilteredLinks()
-                }
-            } catch (e: Exception) {
-                // Rollback en cas d'erreur
-                repository.updateLink(link.copy(favorite = !newFavorite))
-                updateFilteredLinks()
-            }
+            runCatching { client.updateTagSet(category, tags) }
+                .onSuccess { repository.setTagSet(it); onDone(null) }
+                .onFailure { onDone(tagError(it)) }
         }
     }
 
+    fun resetTagSet(category: LinkCategory, onDone: (String?) -> Unit) {
+        val client = authenticatedClient ?: return onDone("Connectez-vous pour modifier les tags.")
+        viewModelScope.launch {
+            runCatching { client.resetTagSet(category) }
+                .onSuccess { repository.setTagSet(it); onDone(null) }
+                .onFailure { onDone(tagError(it)) }
+        }
+    }
+
+    /** Renomme un tag sur toutes les idées de la tribu (les réunit s'il existe déjà), puis resynchronise. */
+    fun renameTag(category: LinkCategory, from: String, to: String, onDone: (String?) -> Unit) {
+        val client = authenticatedClient ?: return onDone("Connectez-vous pour modifier les tags.")
+        viewModelScope.launch {
+            runCatching { client.renameTag(category, from, to) }
+                .onSuccess { r ->
+                    r.set?.let { repository.setTagSet(it) }
+                    onDone(null)
+                    if (r.updatedLinks > 0) runCatching { performSync(client) }
+                }
+                .onFailure { onDone(tagError(it)) }
+        }
+    }
+
+    private fun tagError(e: Throwable): String = when {
+        "(400)" in e.message.orEmpty() -> "Ce tag n'est pas valable."
+        else -> "Impossible de joindre le serveur, réessayez."
+    }
+
     /** Like/unlike direct sur l'API — pour les liens communautaires non présents dans le repository local */
-    fun toggleLike(linkId: String, currentlyLiked: Boolean, onResult: (liked: Boolean, likeCount: Int) -> Unit) {
+    fun toggleLike(
+        linkId: String, currentlyLiked: Boolean, onFailed: () -> Unit = {},
+        onResult: (liked: Boolean, likeCount: Int) -> Unit,
+    ) {
         val client = authenticatedClient ?: return
         viewModelScope.launch {
             try {
@@ -493,11 +611,162 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
                 } else {
                     client.likeLink(linkId)
                 }
+                setLikedLocally(linkId, !currentlyLiked, newCount)
                 onResult(!currentlyLiked, newCount)
+                refreshLiked(client)
             } catch (e: Exception) {
                 println("ERROR: Failed to toggle like for link $linkId - ${e.message}")
+                onFailed()
+                _actionErrors.tryEmit("Le J'aime n'a pas pu être enregistré. Vérifiez votre connexion.")
             }
         }
+    }
+
+    /** J'aime depuis une carte d'idée : la carte réagit tout de suite, puis suit le serveur. */
+    fun toggleMyLike(link: Link) {
+        setLikedLocally(link.id, !link.likedByMe, link.likeCount + if (link.likedByMe) -1 else 1)
+        toggleLike(link.id, link.likedByMe, onFailed = { setLikedLocally(link.id, link.likedByMe, link.likeCount) }) { _, _ -> }
+    }
+
+    private fun setLikedLocally(linkId: String, liked: Boolean, count: Int) {
+        repository.links.value.find { it.id == linkId }?.let { repository.updateLink(it.copy(likedByMe = liked, likeCount = count)) }
+        _communityLinks.value = _communityLinks.value.map { if (it.id == linkId) it.copy(likedByMe = liked, likeCount = count) else it }
+        updateFilteredLinks()
+    }
+
+    /**
+     * Liste de cadeaux : « Je l'offre » (reserve), « C'est acheté » (bought),
+     * « Finalement, pas encore acheté » (unbought), « Libérer » (release).
+     * Renvoie le nouveau statut vu par moi, ou null en cas d'erreur (déjà affichée).
+     */
+    suspend fun giftAction(linkId: String, action: String): String? =
+        giftCall(linkId, action).getOrElse { _actionErrors.tryEmit(data.Gifts.errorMessage(it.message.orEmpty())); null }
+
+    private suspend fun giftCall(linkId: String, action: String): Result<String> {
+        val client = authenticatedClient ?: return Result.failure(Exception("Not authenticated"))
+        return try {
+            val status = data.Gifts.mineFrom(client.giftAction(linkId, action))
+            // Seulement dans nos idées (la liste) : une réservation ne s'affiche jamais dans Explorer
+            repository.links.value.find { it.id == linkId }?.let { repository.updateLink(it.copy(giftStatus = status)) }
+            updateFilteredLinks()
+            Result.success(status)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    // ── « C'est fait » (data/Done.kt) ────────────────────────────────────
+    // En ligne seulement, comme le J'aime : hors ligne, une erreur s'affiche.
+
+    /** L'état « fait » d'une idée, reçu du serveur, remplace celui de l'appareil. */
+    private fun applyDone(api: data.ApiLink): Link? {
+        val current = repository.links.value.find { it.id == api.id } ?: return null
+        val next = current.copy(
+            doneCount = api.doneCount, lastDoneAt = api.lastDoneAt, redo = api.redo,
+            donePromptDismissed = api.donePromptDismissed, doneFamilies = api.doneFamilies,
+        )
+        repository.updateLink(next)
+        updateFilteredLinks()
+        return next
+    }
+
+    private suspend fun <T> doneCall(call: suspend (data.AuthenticatedApiClient) -> T): T? {
+        val client = authenticatedClient
+        if (client == null) {
+            _actionErrors.tryEmit("Connectez-vous pour marquer une idée comme faite.")
+            return null
+        }
+        return try {
+            call(client)
+        } catch (e: Exception) {
+            _actionErrors.tryEmit(data.Done.errorMessage(e.message.orEmpty()))
+            null
+        }
+    }
+
+    /** Marque l'idée comme faite ; renvoie le souvenir créé et l'idée à jour, ou null (erreur déjà affichée). */
+    suspend fun markDone(linkId: String, input: data.DoneInput = data.DoneInput()): Pair<data.LinkDone, Link>? {
+        val r = doneCall { it.markDone(linkId, input) } ?: return null
+        return applyDone(r.link)?.let { r.done to it }
+    }
+
+    suspend fun updateDone(linkId: String, doneId: String, input: data.DoneInput): Link? =
+        doneCall { it.updateDone(linkId, doneId, input) }?.let { applyDone(it.link) }
+
+    /** « Plus fait » ou « Annuler » : retire un souvenir. */
+    suspend fun unmarkDone(linkId: String, doneId: String): Link? =
+        doneCall { it.unmarkDone(linkId, doneId) }?.let(::applyDone)
+
+    /** Retire le dernier souvenir de l'idée. */
+    suspend fun unmarkLastDone(linkId: String): Link? {
+        val last = doneCall { it.listDones(linkId) }?.firstOrNull() ?: return null
+        return unmarkDone(linkId, last.id)
+    }
+
+    /** Souvenirs d'une idée ; null si on n'a pas pu les lire (pas d'erreur affichée). */
+    suspend fun loadDones(linkId: String): List<data.LinkDone>? =
+        authenticatedClient?.let { c -> runCatching { c.listDones(linkId) }.getOrNull() }
+
+    /** « Pas cette fois » : on ne redemande plus si la sortie passée a été faite. */
+    suspend fun dismissDonePrompt(linkId: String): Link? =
+        doneCall { it.dismissDonePrompt(linkId) }?.let(::applyDone)
+
+    /** Même réponse depuis la notification, sans message : la demande reste alors affichée dans le dossier. */
+    fun dismissDonePromptQuietly(linkId: String) {
+        val client = authenticatedClient ?: return
+        viewModelScope.launch { runCatching { client.dismissDonePrompt(linkId) }.getOrNull()?.let(::applyDone) }
+    }
+
+    private val _doneSummary = MutableStateFlow<data.DoneSummary?>(null)
+    /** « Notre année en idées » : compté par le serveur (une idée refaite compte plusieurs fois). */
+    val doneSummary: StateFlow<data.DoneSummary?> = _doneSummary.asStateFlow()
+
+    fun refreshDoneSummary(year: Int) {
+        val client = authenticatedClient ?: return
+        viewModelScope.launch { runCatching { client.doneSummary(year) }.getOrNull()?.let { _doneSummary.value = it } }
+    }
+
+    /** Photo d'un souvenir : envoyée tout de suite, renvoie son adresse (null si l'envoi échoue). */
+    suspend fun uploadDonePhoto(localUri: String): String? {
+        val file = runCatching { java.io.File(java.net.URI(localUri)) }.getOrNull()?.takeIf { it.isFile }
+        if (file == null) {
+            _actionErrors.tryEmit("Cette photo n'a pas pu être lue.")
+            return null
+        }
+        return doneCall { it.uploadPhoto(withContext(Dispatchers.IO) { file.readBytes() }) }
+    }
+
+    /** Cadeaux réservés sans compte depuis cet appareil, en attente du lien reçu par e-mail. */
+    val pendingGifts: StateFlow<Map<String, Long>> get() = repository.pendingGifts
+
+    /**
+     * « Je l'offre » depuis un lien de partage : réservé tout de suite avec un
+     * compte, sinon en attente de l'e-mail envoyé à [email]. Renvoie le message
+     * d'erreur à afficher, ou null si c'est fait.
+     */
+    suspend fun reserveSharedGift(shareToken: String, linkId: String, name: String = "", email: String = ""): String? = try {
+        val status = apiClient.reserveSharedGift(shareToken, linkId, bearer(), name, email)
+        if (status == "pending") repository.rememberPendingGift(linkId)
+        null
+    } catch (e: Exception) {
+        data.Gifts.errorMessage(e.message.orEmpty())
+    }
+
+    /** Action de l'offreur sur un lien de partage ; renvoie le message d'erreur à afficher dans la fiche, ou null. */
+    suspend fun sharedGiftAction(linkId: String, action: String): String? =
+        giftCall(linkId, action).exceptionOrNull()?.let { data.Gifts.errorMessage(it.message.orEmpty()) }
+
+    /** Remet à zéro toutes les réservations d'une liste de cadeaux. */
+    suspend fun resetGifts(folderId: String): Boolean {
+        val client = authenticatedClient ?: return false
+        return runCatching { client.resetGifts(folderId) }
+            .onFailure { _actionErrors.tryEmit("Les réservations n'ont pas pu être effacées. Vérifiez votre connexion.") }
+            .isSuccess.also { ok -> if (ok) sessionManager?.let { syncWithBackend(it) } }
+    }
+
+    /** Sans réseau, la dernière liste reçue reste affichée. */
+    private suspend fun refreshLiked(client: data.AuthenticatedApiClient) {
+        runCatching { client.listLikedLinks().links.map(::apiLinkToLink) }.onSuccess(repository::setLiked)
     }
 
     fun addChild(name: String, birthDate: Long) {
@@ -555,9 +824,7 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
 
     fun saveAiIdeas(ideas: List<AiSuggestedLink>, folderId: String?) {
         ideas.forEach { idea ->
-            val category = try {
-                LinkCategory.valueOf(idea.category.removePrefix("LINK_CATEGORY_"))
-            } catch (_: Exception) { LinkCategory.IDEE }
+            val category = LinkCategory.parse(idea.category)
             addLink(
                 title = idea.title,
                 url = "",
@@ -675,15 +942,12 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
         val childAgeMonths = _selectedChildId.value?.let { id ->
             repository.children.value.find { it.id == id }?.let { ui.calculateAgeInMonths(it.birthDate) }
         }
-        var results = repository.searchLinks(
+        val results = repository.searchLinks(
             query = _searchQuery.value,
             category = _selectedCategory.value,
             folderId = _selectedFolderId.value,
             maxAgeMonths = childAgeMonths
         )
-        if (_favoritesOnly.value) {
-            results = results.filter { it.favorite }
-        }
         _filteredLinks.value = results
     }
     
@@ -754,7 +1018,7 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
 
     /** Dossier ouvert depuis un lien de partage (https://…/share/<jeton>). */
     suspend fun loadSharedFolder(token: String): Pair<Folder, List<Link>>? = runCatching {
-        val r = apiClient.getSharedFolder(token)
+        val r = apiClient.getSharedFolder(token, bearer())
         val folder = r.folder.copy(linkCount = r.links.size).toFolder()
         folder to r.links.map { it.toLink().copy(folderId = folder.id) }
     }.getOrNull()
@@ -797,7 +1061,6 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
                 }
                 _communityLinks.value = lists.flatten().distinctBy { it.id }.map { it.toLink().copy(visibility = "public") }
                 communityLoadedAt = System.currentTimeMillis()
-                println("DEBUG: Loaded ${_communityLinks.value.size} community links")
             } catch (e: Exception) {
                 println("ERROR: Failed to load community links - ${e.message}")
             } finally {
@@ -807,17 +1070,26 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
         }
     }
 
-    fun initAuthenticatedClient(sessionManager: data.SessionManager) {
+    /**
+     * Session seule, sans le reste de l'écran (abonnés, mise à jour des auteurs) :
+     * de quoi signer les idées et envoyer ce qui est créé ici. Sert aussi aux
+     * fonctions appelées par Gemini, hors de l'app (voir GeminiFunctions.kt).
+     */
+    fun attachSession(sessionManager: data.SessionManager) {
         this.sessionManager = sessionManager
+        authenticatedClient = data.AuthenticatedApiClient(sessionManager = sessionManager)
+        authToken = sessionManager.getToken()
+    }
+
+    fun initAuthenticatedClient(sessionManager: data.SessionManager) {
+        attachSession(sessionManager)
         emailVerifiedWatch?.cancel()
         emailVerifiedWatch = viewModelScope.launch {
             // Sans session (déconnexion), rien n'est bloqué
             sessionManager.emailVerified.combine(sessionManager.isLoggedIn) { verified, loggedIn -> verified || !loggedIn }
                 .collect { _emailVerified.value = it }
         }
-        authenticatedClient = data.AuthenticatedApiClient(sessionManager = sessionManager)
         followRepository = data.FollowRepository(sessionManager = sessionManager)
-        authToken = sessionManager.getToken()
         
         // Mettre à jour les liens existants avec le displayName si vide
         updateExistingLinksOwner()
@@ -851,12 +1123,14 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
                 runCatching { client.listCircleInvitations() }.onSuccess { _circleInvitations.value = it }
                 performSync(client)
                 _syncStatus.value = "Synchronisé"
+                // Les courses : après les idées (une recette créée ici a maintenant son identifiant)
+                syncShopping()
                 // Photos prises sur ce téléphone avant leur envoi au serveur
                 uploadPendingPhotos(client)
                 // Les idées arrivées du serveur sans image : on tente de la récupérer
                 fetchMissingImages()
             } catch (e: Exception) {
-                _syncStatus.value = "Erreur: ${e.message}"
+                reportSyncFailure(e)
             }
         }
     }
@@ -890,13 +1164,53 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
                 performSync(client)
                 _syncStatus.value = "Synchronisé"
             } catch (e: Exception) {
-                _syncStatus.value = "Erreur: ${e.message}"
+                reportSyncFailure(e)
             } finally {
                 _isRefreshing.value = false
             }
         }
     }
     
+    private fun apiLinkToLink(apiLink: data.ApiAuthLink): Link {
+        val category = LinkCategory.parse(apiLink.category)
+        return Link(
+            id = apiLink.id,
+            title = apiLink.title,
+            url = apiLink.url,
+            description = apiLink.description,
+            category = category,
+            folderId = apiLink.folderId.ifBlank { null },
+            tags = apiLink.tags,
+            ageRange = apiLink.ageRange,
+            location = apiLink.location,
+            price = apiLink.price,
+            imageUrl = apiLink.imageUrl,
+            eventDate = if (apiLink.eventDate > 0) apiLink.eventDate else null,
+            reminderEnabled = apiLink.reminderEnabled,
+            rating = apiLink.rating,
+            ingredients = apiLink.ingredients,
+            servings = apiLink.servings,
+            favorite = apiLink.favorite,
+            likeCount = apiLink.likeCount,
+            likedByMe = apiLink.likedByMe,
+            updatedAt = apiLink.updatedAt,
+            createdAt = apiLink.createdAt,
+            ownerId = apiLink.ownerId,
+            ownerDisplayName = apiLink.ownerDisplayName,
+            ownerIsAdmin = apiLink.ownerIsAdmin,
+            visibility = apiLink.visibility.ifBlank { "private" },
+            createdVia = apiLink.createdVia,
+            publicViaFolder = apiLink.publicViaFolder,
+            hidden = apiLink.hidden,
+            giftStatus = apiLink.giftStatus,
+            doneCount = apiLink.doneCount,
+            lastDoneAt = apiLink.lastDoneAt,
+            redo = apiLink.redo,
+            donePromptDismissed = apiLink.donePromptDismissed,
+            doneFamilies = apiLink.doneFamilies,
+        )
+    }
+
     private suspend fun performSync(client: data.AuthenticatedApiClient) {
         // D'abord ce qui a été fait ici sans atteindre le serveur : la reprise des
         // données du serveur (qui fait foi) l'effacerait sinon. Sans réseau,
@@ -904,38 +1218,8 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
         pushPending(client)
 
         val backendFolders = client.listFolders().folders.map { apiFolderToFolder(it) }
-        val backendLinks = client.listLinks().links.map { apiLink ->
-            val category = try {
-                LinkCategory.valueOf(apiLink.category.removePrefix("LINK_CATEGORY_"))
-            } catch (_: Exception) { LinkCategory.IDEE }
-            Link(
-                id = apiLink.id,
-                title = apiLink.title,
-                url = apiLink.url,
-                description = apiLink.description,
-                category = category,
-                folderId = apiLink.folderId.ifBlank { null },
-                tags = apiLink.tags,
-                ageRange = apiLink.ageRange,
-                location = apiLink.location,
-                price = apiLink.price,
-                imageUrl = apiLink.imageUrl,
-                eventDate = if (apiLink.eventDate > 0) apiLink.eventDate else null,
-                reminderEnabled = apiLink.reminderEnabled,
-                rating = apiLink.rating,
-                ingredients = apiLink.ingredients,
-                favorite = apiLink.favorite,
-                likeCount = apiLink.likeCount,
-                likedByMe = apiLink.likedByMe,
-                updatedAt = apiLink.updatedAt,
-                createdAt = apiLink.createdAt,
-                ownerId = apiLink.ownerId,
-                ownerDisplayName = apiLink.ownerDisplayName,
-                ownerIsAdmin = apiLink.ownerIsAdmin,
-                visibility = apiLink.visibility.ifBlank { "private" },
-                createdVia = apiLink.createdVia
-            )
-        }
+        val backendLinks = client.listLinks().links.map(::apiLinkToLink)
+        refreshLiked(client)
         val backendChildren = client.listChildren().children.map { apiChild ->
             data.Child(id = apiChild.id, name = apiChild.name, birthDate = apiChild.birthDate, updatedAt = apiChild.updatedAt)
         }
@@ -950,12 +1234,48 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
             )
         }
         updateFilteredLinks()
+        // Les tags « Autre » envoyés avec les idées sont maintenant dans la liste de la tribu
+        refreshTagSets(client)
     }
     
+    // ── Les courses ─────────────────────────────────────────────────────────
+
+    /** « Les courses » de la tribu : liste affichée, état de l'envoi (voir data.ShoppingRepository). */
+    val shopping: StateFlow<data.ShoppingRepository.State> = repository.shopping.state
+
+    /** Change la liste des courses : affiché tout de suite, envoyé dès que possible. */
+    fun changeShopping(op: data.ShoppingList.Op, recipe: data.ShoppingList.RecipeInfo? = null) {
+        currentUserId()?.let { repository.shopping.useAccount(it) }
+        repository.shopping.change(op, recipe)
+        syncShopping()
+    }
+
+    /** Recette mise au menu : ce qu'il faut pour l'afficher avant la réponse du serveur. */
+    fun recipeInfo(l: Link) = data.ShoppingList.RecipeInfo(l.title, l.ingredients, l.imageUrl, l.servings)
+
+    /** Envoie les changements des courses et relit la liste (ouverture, écran affiché, synchronisation). */
+    fun syncShopping() {
+        val client = authenticatedClient ?: return
+        val me = currentUserId() ?: return
+        viewModelScope.launch {
+            repository.shopping.useAccount(me)
+            // Ancienne sélection de recettes gardée sur ce téléphone : elle passe au menu de la tribu
+            val old = repository.takeOldShoppingRecipes()
+            if (old.isNotEmpty()) {
+                val menu = repository.shopping.state.value.list.menu.map { it.linkId }.toSet()
+                data.ShoppingList.pick(repository.links.value).first
+                    .filter { it.id in old && it.id !in menu }
+                    .forEach { repository.shopping.change(data.ShoppingList.Op("menu_add", linkId = it.id), recipeInfo(it)) }
+            }
+            val refused = repository.shopping.sync({ client.applyShoppingOps(it) }, { client.getShopping(it) })
+            if (refused != null) _actionErrors.tryEmit(refused)
+        }
+    }
+
     // ── Envoi des changements faits ici ──────────────────────────────────────
 
     /** Un seul envoi à la fois : une idée créée ici ne doit pas partir deux fois. */
-    private val pushLock = Mutex()
+    private val pushLock get() = repository.pushLock
 
     /** Idée modifiée ici : à envoyer (une idée encore locale part entière à sa création). */
     private fun markLinkChanged(id: String) {
@@ -968,6 +1288,8 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
         viewModelScope.launch {
             try {
                 pushPending(client)
+                // Une recette mise au menu avant son envoi peut maintenant partir aux courses
+                if (repository.shopping.state.value.pending > 0) syncShopping()
             } catch (e: Exception) {
                 _syncStatus.value = "Hors ligne : les changements partiront à la prochaine synchronisation"
             }
@@ -1064,6 +1386,13 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
         } catch (e: Exception) {
             val m = e.message.orEmpty()
             if (m.contains("API error (404)") || m.contains("not found", ignoreCase = true)) return
+            // Idée retirée par la modération : le serveur ne l'acceptera jamais.
+            // On abandonne ce changement (la version du serveur revient à la
+            // prochaine synchro) au lieu de bloquer toute la file.
+            if (m.contains("idea removed by moderation")) {
+                _actionErrors.tryEmit("Cette idée a été retirée par la modération : elle ne peut plus être publiée.")
+                return
+            }
             requeue?.let { repository.updatePending(it) }
             // Publication refusée tant que l'adresse n'est pas confirmée : elle
             // attend dans la file, sans bloquer le reste de la synchronisation
@@ -1104,21 +1433,21 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
         folderId = f.id, name = f.name, icon = f.icon.name, color = f.color.name, visibility = visibilityParam(f.visibility),
         bannerUrl = f.bannerUrl, tags = f.tags, description = f.description, cover = f.cover,
         illustration = f.illustration, keyDate = f.keyDate, keyDateType = f.keyDateType, childIds = f.childIds,
-        setChildIds = true, viewMode = f.viewMode, sort = f.sort, pinned = f.pinned,
+        setChildIds = true, viewMode = f.viewMode, sort = f.sort, pinned = f.pinned, giftReservations = f.giftReservations,
     )
 
     private fun createLinkRequest(l: Link) = data.CreateLinkRequest(
         folderId = l.folderId ?: "", title = l.title, url = l.url, description = l.description,
         category = "LINK_CATEGORY_${l.category.name}", tags = l.tags, ageRange = l.ageRange, location = l.location,
         price = l.price, imageUrl = l.imageUrl, eventDate = l.eventDate ?: 0, reminderEnabled = l.reminderEnabled,
-        rating = l.rating, ingredients = l.ingredients, visibility = l.visibility.ifBlank { "private" }.lowercase(),
+        rating = l.rating, ingredients = l.ingredients, servings = l.servings, visibility = l.visibility.ifBlank { "private" }.lowercase(),
     )
 
     private fun updateLinkRequest(l: Link) = data.UpdateLinkRequest(
         linkId = l.id, folderId = l.folderId ?: "", title = l.title, url = l.url, description = l.description,
         category = "LINK_CATEGORY_${l.category.name}", tags = l.tags, ageRange = l.ageRange, location = l.location,
         price = l.price, imageUrl = l.imageUrl, eventDate = l.eventDate ?: 0, reminderEnabled = l.reminderEnabled,
-        rating = l.rating, ingredients = l.ingredients, visibility = l.visibility.ifBlank { "private" }.lowercase(),
+        rating = l.rating, ingredients = l.ingredients, servings = l.servings, visibility = l.visibility.ifBlank { "private" }.lowercase(),
     )
 
     /**
@@ -1163,11 +1492,28 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
     suspend fun shareFolder(folderId: String): data.ShareFolderResponse? {
         val client = authenticatedClient ?: return null
         return try {
-            client.shareFolder(folderId)
+            client.shareFolder(folderId).also { r -> setShareToken(folderId, r.shareToken) }
         } catch (e: Exception) {
             _syncStatus.value = "Erreur partage: ${e.message}"
             null
         }
+    }
+
+    /** Coupe le lien de partage. Renvoie false si le serveur n'a pas pu le faire. */
+    suspend fun revokeShare(folderId: String): Boolean {
+        val client = authenticatedClient ?: return false
+        return try {
+            client.revokeShare(folderId)
+            setShareToken(folderId, "")
+            true
+        } catch (e: Exception) {
+            _syncStatus.value = "Erreur partage: ${e.message}"
+            false
+        }
+    }
+
+    private fun setShareToken(folderId: String, token: String) {
+        repository.folders.value.find { it.id == folderId }?.let { repository.updateFolder(it.copy(shareToken = token)) }
     }
 
     suspend fun removeCollaborator(folderId: String, userId: String): Folder? {
@@ -1189,6 +1535,7 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
             id = apiFolder.id,
             name = apiFolder.name,
             ownerId = apiFolder.ownerId,
+            shareToken = apiFolder.shareToken,
             icon = try { FolderIcon.valueOf(apiFolder.icon) } catch (_: Exception) { FolderIcon.FOLDER },
             color = try { FolderColor.valueOf(apiFolder.color) } catch (_: Exception) { FolderColor.ORANGE },
             bannerUrl = apiFolder.bannerUrl,
@@ -1219,6 +1566,7 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
             viewMode = apiFolder.viewMode,
             sort = apiFolder.sort,
             pinned = apiFolder.pinned,
+            giftReservations = apiFolder.giftReservations,
         )
     }
     

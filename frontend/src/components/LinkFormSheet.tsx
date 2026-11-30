@@ -1,18 +1,25 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent, type SyntheticEvent } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type SyntheticEvent } from "react";
+import { useFeedback } from "./feedback";
 import * as api from "../lib/api";
-import { CATEGORIES, categoryMeta } from "../lib/categories";
+import { CATEGORIES, DEFAULT_CATEGORY, categoryMeta } from "../lib/categories";
 import { useMyData } from "../lib/data";
-import { hostname, safeImage } from "../lib/format";
-import { canEditFolder, extractUrl, tagCounts } from "../lib/links";
+import { formatShortDate, formatTime, hostname, safeImage } from "../lib/format";
+import { canEditFolder, extractUrl } from "../lib/links";
 import { usePhotoUpload, type PhotoUpload } from "../lib/photo";
+import { PUBLISH_IDEA, PUBLISH_IDEA_IN_FOLDER } from "../lib/publish";
 import { useCanPublish, useSession } from "../lib/session";
+import { useTagSuggestions } from "../lib/tagHooks";
+import { carryTags, setFor, tagKey, withSuggested } from "../lib/tagSets";
 import { PublicFolderNote, PublishLockedNote } from "./VerifyEmailBanner";
 import type { CategoryKey, LinkInput, LinkPreview } from "../lib/types";
 import AgePicker from "./AgePicker";
+import ServingsField from "./ServingsField";
 import Icon from "./Icon";
 import { PhotoInput, PhotoPreview } from "./PhotoUpload";
 import Sheet from "./Sheet";
+import { TagPicker } from "./Tags";
 import { Button, ErrorNote, Field, Spinner, TextArea, Toggle } from "./ui";
+import { DateField, DateSheet } from "./WheelPicker";
 
 /** À monter uniquement quand la feuille est ouverte : l'état part de `initial`. */
 export interface LinkFormProps {
@@ -20,6 +27,8 @@ export interface LinkFormProps {
   /** Valeurs initiales (édition ou création pré-remplie). */
   initial: LinkInput;
   editing: boolean;
+  /** Retirée par la modération : plus de publication possible */
+  removed?: boolean;
   /**
    * Nom de l'auteur quand l'idée appartient à un autre membre de la tribu :
    * on peut la modifier, mais seul son auteur décide de la publier.
@@ -28,14 +37,8 @@ export interface LinkFormProps {
   onSubmit: (data: LinkInput) => Promise<void>;
 }
 
-// datetime-local ↔ timestamp ms (heure locale)
-const toLocalInput = (ms?: number) => {
-  if (!ms) return "";
-  const d = new Date(ms);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
-const fromLocalInput = (v: string) => (v ? new Date(v).getTime() : 0);
+// « Sam. 31 oct. · 15h30 » (heure absente à minuit : date sans heure)
+const dateText = (ms?: number) => (ms ? [formatShortDate(ms), formatTime(ms)].filter(Boolean).join(" · ") : undefined);
 
 const DATED: CategoryKey[] = ["LINK_CATEGORY_EVENEMENT", "LINK_CATEGORY_ACTIVITE"];
 
@@ -63,16 +66,18 @@ const replace = <T,>(current: T | undefined, _previousAuto: T | undefined, next:
 
 const NEW_FOLDER = "__new__";
 
-export default function LinkFormSheet({ onClose, initial, editing, authorName, onSubmit }: LinkFormProps) {
-  const { folders, links, peers, upsertFolder, children } = useMyData();
+export default function LinkFormSheet({ onClose, initial, editing, removed, authorName, onSubmit }: LinkFormProps) {
+  const { folders, peers, upsertFolder, children, tagSets, reloadTagSets } = useMyData();
   const session = useSession();
   const [form, setForm] = useState<LinkInput>(initial);
-  const [tagDraft, setTagDraft] = useState("");
+  // Nouvelle idée : les tags suggérés d'après le titre sont cochés tant qu'on n'y touche pas
+  const [tagsTouched, setTagsTouched] = useState(editing || !!initial.tags?.length);
   // Nom du dossier en cours de création depuis le choix du dossier (null : fermé)
   const [newFolder, setNewFolder] = useState<string | null>(null);
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [ingredients, setIngredients] = useState((initial.ingredients ?? []).join("\n"));
   // Les champs secondaires sont dépliés s'ils sont déjà renseignés
+  const [dateOpen, setDateOpen] = useState(false);
   const [more, setMore] = useState(!!(initial.price || initial.location || initial.eventDate || initial.rating));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -87,13 +92,14 @@ export default function LinkFormSheet({ onClose, initial, editing, authorName, o
     initialUrl ? { status: "loading", url: initialUrl, images: [] } : { status: "idle", images: [] },
   );
   // La catégorie suggérée par la page ne remplace pas un choix explicite
-  const [categoryChosen, setCategoryChosen] = useState(editing || initial.category !== "LINK_CATEGORY_IDEE");
+  const [categoryChosen, setCategoryChosen] = useState(editing || initial.category !== DEFAULT_CATEGORY);
   const autoFilled = useRef<AutoFilled>({});
   const requestId = useRef(0);
 
   const set = <K extends keyof LinkInput>(k: K, v: LinkInput[K]) => setForm((f) => ({ ...f, [k]: v }));
   const cat = categoryMeta(form.category);
-  const knownTags = useMemo(() => tagCounts(links).map(([t]) => t), [links]);
+  const suggestedTags = useTagSuggestions(form.category, form.title, form.description ?? "", !editing);
+  const tags = withSuggested(form.tags ?? [], suggestedTags, tagsTouched);
   const isRecipe = form.category === "LINK_CATEGORY_RECETTE";
   const isDated = DATED.includes(form.category) || !!form.eventDate;
 
@@ -177,27 +183,31 @@ export default function LinkFormSheet({ onClose, initial, editing, authorName, o
     }
   };
 
-  const addTag = (raw: string) => {
-    const t = raw.trim().replace(/^#/, "").toLowerCase();
-    if (!t) return;
-    setForm((f) => ((f.tags ?? []).includes(t) ? f : { ...f, tags: [...(f.tags ?? []), t].slice(0, 30) }));
-    setTagDraft("");
-  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!form.title.trim()) return setError("Donnez un titre à votre idée.");
+    // Ranger une idée dans son dossier public la publie : même confirmation que l'interrupteur
+    const myPublicFolder = folders.find((f) => f.id === form.folderId && f.visibility === "VISIBILITY_PUBLIC" && f.ownerId === session?.userId);
+    const movedIn = !editing || initial.folderId !== form.folderId;
+    if (myPublicFolder && movedIn) {
+      // Le serveur refuse de déplacer l'idée d'un autre vers un dossier public
+      if (authorName !== undefined) return setError("Seul son auteur peut ranger cette idée dans un dossier public.");
+      if (removed) return setError("Cette idée a été retirée par la modération : elle ne peut plus être publiée.");
+      if (form.visibility !== "public" && !(await confirm(PUBLISH_IDEA_IN_FOLDER))) return;
+    }
     setSaving(true);
     setError("");
     try {
-      const pending = tagDraft.trim() ? [...(form.tags ?? []), tagDraft.trim().replace(/^#/, "").toLowerCase()] : form.tags;
       await onSubmit({
         ...form,
         title: form.title.trim(),
-        tags: [...new Set(pending)],
+        tags,
         ingredients: isRecipe ? ingredients.split("\n").map((s) => s.trim()).filter(Boolean) : form.ingredients,
         reminderEnabled: form.eventDate ? form.reminderEnabled : false,
       });
+      // Un tag « Autre » rejoint la liste de la catégorie pour la tribu
+      if (tags.some((t) => !setFor(tagSets, form.category).tags.some((x) => x.key === t))) void reloadTagSets();
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -209,6 +219,7 @@ export default function LinkFormSheet({ onClose, initial, editing, authorName, o
   // Dans son propre dossier public, une idée est visible de tous même sans être partagée à la communauté
   const chosenFolder = folders.find((f) => f.id === form.folderId);
   const canPublish = useCanPublish();
+  const { confirm } = useFeedback();
   const inMyPublicFolder = chosenFolder?.visibility === "VISIBILITY_PUBLIC" && chosenFolder.ownerId === session?.userId;
 
   return (
@@ -237,7 +248,11 @@ export default function LinkFormSheet({ onClose, initial, editing, authorName, o
                   key={c.key}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => { set("category", c.key); setCategoryChosen(true); }}
+                  onClick={() => {
+                    // Un tag qui existe aussi dans la nouvelle catégorie reste coché
+                    setForm((f) => ({ ...f, category: c.key, tags: carryTags(tags.map(tagKey), setFor(tagSets, c.key)) }));
+                    setCategoryChosen(true);
+                  }}
                   className={`flex h-[38px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors ${active ? "bg-ecorce text-sable" : `${c.bg} ${c.ink}`}`}
                 >
                   <Icon name={c.icon} size={16} />
@@ -310,12 +325,15 @@ export default function LinkFormSheet({ onClose, initial, editing, authorName, o
         />
 
         {isRecipe && (
-          <TextArea
-            label="Ingrédients (un par ligne)"
-            placeholder={"250 g de farine\n2 œufs\n50 cl de lait"}
-            value={ingredients}
-            onChange={(e) => setIngredients(e.target.value)}
-          />
+          <>
+            <TextArea
+              label="Ingrédients (un par ligne)"
+              placeholder={"250 g de farine\n2 œufs\n50 cl de lait"}
+              value={ingredients}
+              onChange={(e) => setIngredients(e.target.value)}
+            />
+            <ServingsField value={form.servings ?? 0} onChange={(n) => set("servings", n)} />
+          </>
         )}
 
         <div className="flex flex-col gap-1.5">
@@ -373,44 +391,13 @@ export default function LinkFormSheet({ onClose, initial, editing, authorName, o
           )}
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="f-tags" className="text-[13px] font-bold text-sec">Tags</label>
-          <div className="flex min-h-[52px] flex-wrap items-center gap-1.5 rounded-medium border-[1.5px] border-line-2 bg-card px-3 py-2 focus-within:border-terracotta">
-            {(form.tags ?? []).map((t) => (
-              <span key={t} className="flex items-center gap-1 rounded-[10px] bg-sable-2 py-1 pr-1 pl-2.5 text-[13px] text-sec">
-                #{t}
-                <button
-                  type="button"
-                  aria-label={`Retirer le tag ${t}`}
-                  onClick={() => set("tags", (form.tags ?? []).filter((x) => x !== t))}
-                  className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-line"
-                >
-                  <Icon name="close" size={12} />
-                </button>
-              </span>
-            ))}
-            <input
-              id="f-tags"
-              list="known-tags"
-              value={tagDraft}
-              onChange={(e) => setTagDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === ",") {
-                  e.preventDefault();
-                  addTag(tagDraft);
-                } else if (e.key === "Backspace" && !tagDraft && form.tags?.length) {
-                  set("tags", form.tags.slice(0, -1));
-                }
-              }}
-              onBlur={() => addTag(tagDraft)}
-              placeholder={form.tags?.length ? "" : "automne, plein-air…"}
-              className="min-w-[120px] flex-1 bg-transparent px-1 text-[15px] outline-none placeholder:text-muted"
-            />
-            <datalist id="known-tags">
-              {knownTags.map((t) => <option key={t} value={t} />)}
-            </datalist>
-          </div>
-        </div>
+        <TagPicker
+          category={form.category}
+          value={tags}
+          suggested={suggestedTags}
+          framed={false}
+          onChange={(t) => { setTagsTouched(true); set("tags", t); }}
+        />
 
         <AgePicker value={form.ageRange ?? ""} onChange={(v) => set("ageRange", v)} kids={children} />
 
@@ -433,17 +420,11 @@ export default function LinkFormSheet({ onClose, initial, editing, authorName, o
                 <Field label="Image (adresse web)" icon="landscape" type="url" placeholder="https://…" value={form.imageUrl ?? ""} onChange={(e) => set("imageUrl", e.target.value)} />
               </>
             )}
-            <Field
-              label="Date"
-              icon="calendar"
-              type="datetime-local"
-              value={toLocalInput(form.eventDate)}
-              onChange={(e) => set("eventDate", fromLocalInput(e.target.value))}
-            />
+            <DateField label="Date" text={dateText(form.eventDate)} placeholder="Choisir une date" onOpen={() => setDateOpen(true)} />
             {!!form.eventDate && (
               <label className="flex items-center gap-3 self-end rounded-medium bg-soleil px-3.5 py-3">
                 <Icon name="bell" size={20} />
-                <span className="flex-1 text-sm font-semibold">Me le rappeler la veille</span>
+                <span className="flex flex-1 flex-col"><span className="text-sm font-semibold">Me le rappeler la veille</span><span className="text-xs">Notification sur l'app Android de votre compte</span></span>
                 <Toggle label="Rappel la veille" checked={!!form.reminderEnabled} onChange={(v) => set("reminderEnabled", v)} />
               </label>
             )}
@@ -470,29 +451,37 @@ export default function LinkFormSheet({ onClose, initial, editing, authorName, o
           </div>
         )}
 
-        {authorName === undefined ? (
+        {removed ? (
+          <p role="note" className="flex items-start gap-2 rounded-medium bg-card px-4 py-3 text-xs text-sec">
+            <Icon name="flag" size={15} className="mt-px shrink-0" />
+            Idée retirée par la modération : elle ne peut plus être publiée.
+          </p>
+        ) : authorName === undefined ? (
           <label className="flex items-center gap-3 rounded-medium bg-card px-4 py-3.5 shadow-card">
             <Icon name="globe" size={20} className="text-activite-ic" />
             <span className="flex flex-1 flex-col">
-              <span className="text-sm font-bold">Partager avec la communauté</span>
-              <span className="text-xs text-sec">Visible dans l'Explorer par toutes les tribus</span>
+              <span className="text-sm font-bold">Publier dans la communauté</span>
+              <span className="text-xs text-sec">{inMyPublicFolder ? "Visible par toutes les familles dans ce dossier" : "Visible dans l'Explorer par toutes les tribus"}</span>
               {!canPublish && <PublishLockedNote />}
             </span>
             {/* Publier attend la confirmation de l'adresse ; dépublier reste possible */}
             <Toggle
-              label="Partager avec la communauté"
-              checked={form.visibility === "public"}
-              disabled={!canPublish && form.visibility !== "public"}
-              onChange={(v) => set("visibility", v ? "public" : "private")}
+              label="Publier dans la communauté"
+              checked={inMyPublicFolder || form.visibility === "public"}
+              disabled={inMyPublicFolder || (!canPublish && form.visibility !== "public")}
+              onChange={async (v) => {
+                if (v && !(await confirm(PUBLISH_IDEA))) return;
+                set("visibility", v ? "public" : "private");
+              }}
             />
           </label>
         ) : (
           <p role="note" className="flex items-start gap-2 rounded-medium bg-card px-4 py-3 text-xs text-sec">
             <Icon name="lock" size={15} className="mt-px shrink-0" />
-            Idée de {authorName || "un membre de la tribu"} : seul son auteur peut la partager avec la communauté.
+            Idée de {authorName || "un membre de la tribu"} : seul son auteur peut la publier dans la communauté.
           </p>
         )}
-        {inMyPublicFolder && form.visibility !== "public" && (
+        {inMyPublicFolder && !removed && authorName === undefined && form.visibility !== "public" && (
           <p role="note" className="-mt-2 flex items-start gap-2 px-1 text-xs text-sec">
             <Icon name="eye" size={15} className="mt-px shrink-0" />
             Le dossier « {chosenFolder.name} » est public : cette idée y sera visible par tous ses visiteurs.
@@ -503,6 +492,17 @@ export default function LinkFormSheet({ onClose, initial, editing, authorName, o
 
         {error && <ErrorNote>{error}</ErrorNote>}
       </form>
+      {dateOpen && (
+        <DateSheet
+          title="Date et heure"
+          kind="event"
+          withTime
+          value={form.eventDate ?? 0}
+          onConfirm={(ms) => set("eventDate", ms)}
+          onClear={form.eventDate ? () => set("eventDate", 0) : undefined}
+          onClose={() => setDateOpen(false)}
+        />
+      )}
     </Sheet>
   );
 }

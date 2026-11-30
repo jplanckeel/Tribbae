@@ -50,6 +50,10 @@ const (
 	tmplTribeRemoved   = "tribe_member_removed"
 	tmplTribeNewOwner  = "tribe_new_owner"
 	tmplCollabAdded    = "collaborator_added"
+	tmplReport         = "report_received"
+	tmplGiftConfirm    = "gift_confirm"
+	tmplGiftTaken      = "gift_taken"
+	tmplGiftReleased   = "gift_released"
 )
 
 var (
@@ -58,7 +62,7 @@ var (
 )
 
 func init() {
-	for _, name := range []string{tmplWelcome, tmplPasswordReset, tmplPasswordChange, tmplTribeInvite, tmplAccountDeleted, tmplEmailVerify, tmplCircleInvite, tmplTribeRemoved, tmplTribeNewOwner, tmplCollabAdded} {
+	for _, name := range []string{tmplWelcome, tmplPasswordReset, tmplPasswordChange, tmplTribeInvite, tmplAccountDeleted, tmplEmailVerify, tmplCircleInvite, tmplTribeRemoved, tmplTribeNewOwner, tmplCollabAdded, tmplReport, tmplGiftConfirm, tmplGiftTaken, tmplGiftReleased} {
 		htmlTemplates[name] = htmltemplate.Must(htmltemplate.New("").Funcs(funcs).
 			ParseFS(templateFS, "templates/layout.html", "templates/"+name+".html"))
 	}
@@ -455,6 +459,28 @@ func collaboratorAddedEmail(siteURL string, c CollaboratorAdded) (content, error
 	return render(tmplCollabAdded, d.base, d)
 }
 
+// --- Signalement (à l'administration) ---
+
+type reportData struct {
+	base
+	Kind, Reason, AdminURL string
+}
+
+var reportKinds = map[string]string{"idea": "une idée", "comment": "un commentaire", "account": "un compte"}
+var reportReasons = map[string]string{"spam": "spam ou publicité", "inappropriate": "contenu inapproprié", "harassment": "harcèlement", "other": "autre"}
+
+func reportEmail(siteURL, kind, reason string) (content, error) {
+	k, r := reportKinds[kind], reportReasons[reason]
+	if k == "" {
+		k = "un contenu"
+	}
+	if r == "" {
+		r = "autre"
+	}
+	d := reportData{base: newBase(siteURL, "Nouveau signalement : "+k), Kind: k, Reason: r, AdminURL: siteURL + "/admin"}
+	return render(tmplReport, d.base, d)
+}
+
 // --- Suppression du compte ---
 
 var erased = []string{
@@ -483,4 +509,26 @@ func accountDeletedEmail(siteURL, supportEmail, name string, deletedAt time.Time
 		SupportURL:   "mailto:" + supportEmail + "?subject=" + url.PathEscape("Suppression de mon compte Tribbae"),
 	}
 	return render(tmplAccountDeleted, d.base, d)
+}
+
+// --- Liste de cadeaux ---
+
+type giftData struct {
+	base
+	Name, Gift, List, URL, Validity string
+}
+
+func giftConfirmEmail(siteURL string, g GiftConfirm) (content, error) {
+	d := giftData{base: newBase(siteURL, "Vous offrez « "+oneLine(g.Gift)+" »"), Name: oneLine(g.Name), Gift: oneLine(g.Gift), List: oneLine(g.List), URL: g.URL, Validity: frenchDuration(g.Validity)}
+	return render(tmplGiftConfirm, d.base, d)
+}
+
+func giftTakenEmail(siteURL string, g GiftTaken) (content, error) {
+	d := giftData{base: newBase(siteURL, "Une surprise se prépare pour « "+oneLine(g.List)+" »"), Name: oneLine(g.Name), List: oneLine(g.List), URL: g.URL}
+	return render(tmplGiftTaken, d.base, d)
+}
+
+func giftReleasedEmail(siteURL string, g GiftReleased) (content, error) {
+	d := giftData{base: newBase(siteURL, "Un cadeau s'est libéré : « "+oneLine(g.Gift)+" »"), Name: oneLine(g.Name), Gift: oneLine(g.Gift), List: oneLine(g.List), URL: g.URL}
+	return render(tmplGiftReleased, d.base, d)
 }

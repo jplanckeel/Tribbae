@@ -68,7 +68,9 @@ import data.AddFlow
 import data.Folder
 import data.Link
 import data.LinkCategory
+import data.TagSets
 import data.LinkPreview
+import data.PublishConfirm
 import data.AgeRanges
 import data.extractUrl
 import kotlinx.coroutines.delay
@@ -88,13 +90,19 @@ private enum class LinkRead { Idle, Loading, Done, Failed }
 /** Brouillon de l'idée en cours d'ajout. */
 private data class Draft(
     val title: String = "", val url: String = "", val description: String = "",
-    val category: LinkCategory = LinkCategory.IDEE, val imageUrl: String = "",
+    val category: LinkCategory = LinkCategory.DEFAULT, val imageUrl: String = "",
     val price: String = "", val location: String = "", val eventDate: Long? = null,
     val ingredients: List<String> = emptyList(), val ageRange: String = "", val isPublic: Boolean = false,
+    val servings: Int = 0, val tags: List<String> = emptyList(),
 )
 
 /** Brouillon passé au formulaire complet (« Plus de détails »). */
-data class AddDraft(val url: String?, val title: String?, val category: LinkCategory, val folderId: String?)
+data class AddDraft(
+    val url: String?, val title: String?, val category: LinkCategory, val folderId: String?,
+    val ingredients: List<String>, val description: String, val imageUrl: String, val price: String,
+    val location: String, val eventDate: Long?, val ageRange: String, val isPublic: Boolean,
+    val servings: Int = 0, val tags: List<String> = emptyList(),
+)
 
 private val SPRING = spring<Float>(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow)
 
@@ -119,6 +127,11 @@ fun AddFlowSheet(
     var mode by remember { mutableStateOf(Mode.Link) }
     var draft by remember { mutableStateOf(Draft()) }
     var catChosen by remember { mutableStateOf(false) }
+    // Tags : les suggestions d'après le titre sont cochées tant qu'on n'y touche pas
+    var tagsTouched by remember { mutableStateOf(false) }
+    val tagSets by viewModel.tagSets.collectAsState()
+    val suggestedTags = rememberTagSuggestions(viewModel, draft.category, draft.title, draft.description, enabled = step == AddStep.Sort)
+    val tags = TagSets.withSuggested(draft.tags, suggestedTags, tagsTouched)
     var folderId by remember { mutableStateOf(presetFolderId) }
     var folderPicked by remember { mutableStateOf(presetFolderId != null) }
     var status by remember { mutableStateOf(LinkRead.Idle) }
@@ -169,7 +182,7 @@ fun AddFlowSheet(
 
     fun toSort() {
         // Premier passage : le dossier le mieux placé est présélectionné
-        if (!folderPicked) { folderId = suggestions.firstOrNull()?.folder?.id; folderPicked = true }
+        if (!folderPicked) { folderId = AddFlow.defaultFolder(suggestions)?.id; folderPicked = true }
         step = AddStep.Sort
     }
 
@@ -178,20 +191,24 @@ fun AddFlowSheet(
         if (m == Mode.Link) { step = AddStep.Link; url?.let(::readLink) } else toSort()
     }
 
-    fun submit() {
+    var confirmFolder by remember { mutableStateOf(false) }
+
+    fun submit(confirmed: Boolean = false) {
         val title = draft.title.ifBlank { runCatching { java.net.URI(draft.url).host?.removePrefix("www.") }.getOrNull().orEmpty() }.trim()
         if (title.isEmpty()) { error = "Donnez un titre à votre idée."; return }
+        // Ranger une idée dans son dossier public la publie : même confirmation que le formulaire
+        if (!confirmed && !draft.isPublic && AddFlow.exposesIdeas(folder, viewModel.currentUserId())) { confirmFolder = true; return }
         created = viewModel.addLink(
             title = title, url = draft.url, description = draft.description, category = draft.category,
-            folderId = folderId, tags = emptyList(), ageRange = draft.ageRange, location = draft.location, price = draft.price,
+            folderId = folderId, tags = tags, ageRange = draft.ageRange, location = draft.location, price = draft.price,
             eventDate = draft.eventDate, imageUrl = draft.imageUrl, ingredients = draft.ingredients,
-            visibility = if (draft.isPublic) "public" else "private",
+            visibility = if (draft.isPublic) "public" else "private", servings = draft.servings,
         )
         step = AddStep.Done
     }
 
     fun again() {
-        draft = Draft(); catChosen = false; folderId = presetFolderId; folderPicked = presetFolderId != null
+        draft = Draft(); catChosen = false; tagsTouched = false; folderId = presetFolderId; folderPicked = presetFolderId != null
         status = LinkRead.Idle; created = null; error = null; step = AddStep.Choose
     }
 
@@ -229,10 +246,24 @@ fun AddFlowSheet(
                         AddStep.Sort -> SortStep(
                             viewModel, draft, mode, suggestions, folder, folderId, folders.size, error,
                             onDraft = { draft = it; error = null },
-                            onCategory = { draft = draft.copy(category = it); catChosen = true },
+                            onCategory = {
+                                // Un tag qui existe aussi dans la nouvelle catégorie reste coché
+                                draft = draft.copy(category = it, tags = TagSets.carry(tags.map(TagSets::key), TagSets.setFor(tagSets, it)))
+                                catChosen = true
+                            },
+                            tags = tags, suggestedTags = suggestedTags, tagSets = tagSets, links = links,
+                            onTags = { tagsTouched = true; draft = draft.copy(tags = it) },
                             onFolder = { folderId = it },
                             onPicker = { picker = true },
-                            onMore = { onMore(AddDraft(draft.url.ifBlank { null }, draft.title.ifBlank { null }, draft.category, folderId)) },
+                            onMore = {
+                                onMore(AddDraft(
+                                    url = draft.url.ifBlank { null }, title = draft.title.ifBlank { null },
+                                    category = draft.category, folderId = folderId, ingredients = draft.ingredients,
+                                    description = draft.description, imageUrl = draft.imageUrl, price = draft.price,
+                                    location = draft.location, eventDate = draft.eventDate, ageRange = draft.ageRange,
+                                    isPublic = draft.isPublic, servings = draft.servings, tags = tags,
+                                ))
+                            },
                         )
                         AddStep.Done -> current?.let { l ->
                             DoneStep(l, folders.find { it.id == l.folderId }) { viewModel.updateLink(l.copy(reminderEnabled = !l.reminderEnabled)) }
@@ -247,7 +278,7 @@ fun AddFlowSheet(
                 Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     when (step) {
                         AddStep.Link -> CampButton("Ranger cette idée", ::toSort, Modifier.fillMaxWidth(), trailingIcon = Icons.Outlined.ArrowForward, enabled = draft.url.isNotBlank(), height = 56.dp)
-                        AddStep.Sort -> CampButton("Ajouter à la tribu", ::submit, Modifier.fillMaxWidth(), trailingIcon = Icons.Outlined.Check, height = 56.dp)
+                        AddStep.Sort -> CampButton("Ajouter à la tribu", { submit() }, Modifier.fillMaxWidth(), trailingIcon = Icons.Outlined.Check, height = 56.dp)
                         else -> {
                             CampButton("Une autre", ::again, kind = ButtonKind.Secondary, height = 56.dp)
                             CampButton("Voir l'idée", { current?.let { onOpenLink(it.id) } }, Modifier.weight(1f), kind = ButtonKind.Dark, trailingIcon = Icons.Outlined.ArrowForward, height = 56.dp)
@@ -256,6 +287,14 @@ fun AddFlowSheet(
                 }
             }
         }
+    }
+
+    if (confirmFolder) {
+        ConfirmSheet(
+            PublishConfirm.IDEA_TITLE, PublishConfirm.IDEA_IN_FOLDER_TEXT, "Publier",
+            onConfirm = { confirmFolder = false; submit(confirmed = true) },
+            onDismiss = { confirmFolder = false },
+        )
     }
 
     if (picker) {
@@ -506,6 +545,7 @@ private fun SortStep(
     viewModel: LinkViewModel, draft: Draft, mode: Mode, suggestions: List<AddFlow.Suggestion>, folder: Folder?, folderId: String?,
     folderTotal: Int, error: String?,
     onDraft: (Draft) -> Unit, onCategory: (LinkCategory) -> Unit, onFolder: (String?) -> Unit, onPicker: () -> Unit, onMore: () -> Unit,
+    tags: List<String>, suggestedTags: List<String>, tagSets: List<data.TagSet>, links: List<Link>, onTags: (List<String>) -> Unit,
 ) {
     Text("Où on la range ?", style = display(26.sp))
 
@@ -541,7 +581,7 @@ private fun SortStep(
                 AvatarStack(names)
                 Spacer(Modifier.width(4.dp))
             }
-            Text(AddFlow.whoSees(folder, draft.isPublic), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ecorce)
+            Text(AddFlow.whoSees(folder, draft.isPublic, viewModel.currentUserId()), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ecorce)
         }
         PublicFolderWaitingNote(viewModel, folder, Modifier.padding(horizontal = 4.dp))
     }
@@ -562,6 +602,19 @@ private fun SortStep(
                 }
             }
         }
+    }
+
+    TagPicker(draft.category, tags, onTags, tagSets, links, suggestedTags)
+
+    // Sans eux, la recette n'arrive pas dans la liste de courses
+    if (draft.category == LinkCategory.RECETTE) {
+        var ingredientsText by remember { mutableStateOf(draft.ingredients.joinToString("\n")) }
+        CampField(
+            "Ingrédients (un par ligne)", ingredientsText,
+            { ingredientsText = it; onDraft(draft.copy(ingredients = it.lines().map(String::trim).filter(String::isNotEmpty))) },
+            placeholder = "250 g de farine\n2 œufs\n50 cl de lait", singleLine = false, minLines = 4, maxLength = 5000,
+        )
+        ServingsField(draft.servings) { onDraft(draft.copy(servings = it)) }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -586,17 +639,31 @@ private fun SortStep(
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         val canPublish by viewModel.emailVerified.collectAsState()
+        val inPublicFolder = AddFlow.exposesIdeas(folder, viewModel.currentUserId())
         Icon(Icons.Outlined.Public, null, tint = BlueInk, modifier = Modifier.size(20.dp))
         Column(Modifier.weight(1f)) {
-            Text("Inspirer d'autres familles", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ecorce)
-            Text("Visible aussi dans Explorer", fontSize = 12.sp, color = TextSec)
+            Text("Publier dans la communauté", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ecorce)
+            Text(if (inPublicFolder) "Ce dossier est public : l'idée y sera visible par toutes les familles" else "Visible aussi dans Explorer", fontSize = 12.sp, color = TextSec)
             if (!canPublish) PublishLockedNote(Modifier.padding(top = 4.dp))
         }
-        // Publier attend la confirmation de l'adresse ; dépublier reste toujours possible
-        CampSwitch(draft.isPublic, { if (!it || canPublish) onDraft(draft.copy(isPublic = it)) }, "Inspirer d'autres familles")
+        // Publier attend la confirmation de l'adresse ; dépublier reste toujours possible.
+        // Dans un dossier public, l'idée est publiée quoi qu'il arrive : l'interrupteur le montre
+        var confirmPublish by remember { mutableStateOf(false) }
+        CampSwitch(
+            draft.isPublic || inPublicFolder,
+            { if (!inPublicFolder) { if (!it) onDraft(draft.copy(isPublic = false)) else if (canPublish) confirmPublish = true } },
+            "Publier dans la communauté",
+        )
+        if (confirmPublish) {
+            ConfirmSheet(
+                PublishConfirm.IDEA_TITLE, PublishConfirm.IDEA_TEXT, "Publier",
+                onConfirm = { onDraft(draft.copy(isPublic = true)); confirmPublish = false },
+                onDismiss = { confirmPublish = false },
+            )
+        }
     }
 
-    Text("Plus de détails (date, prix, lieu, tags…)", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Terracotta, modifier = Modifier.clickable(role = Role.Button, onClick = onMore).padding(vertical = 4.dp))
+    Text("Plus de détails (date, prix, lieu…)", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Terracotta, modifier = Modifier.clickable(role = Role.Button, onClick = onMore).padding(vertical = 4.dp))
     error?.let { Text(it, color = CoralInk, fontSize = 14.sp) }
 }
 
@@ -635,10 +702,11 @@ internal fun FolderPickerSheet(
     fun norm(t: String) = java.text.Normalizer.normalize(t.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
     val query = q.trim()
     val match = folders.filter { query.isEmpty() || norm(it.name).contains(norm(query)) }
-    fun group(f: Folder) = when {
-        f.visibility.uppercase().contains("PUBLIC") -> 2
-        f.collaborators.isNotEmpty() -> 0
-        else -> 1
+    val audiences = LocalAudiences.current
+    fun group(f: Folder) = when (audiences.of(f)) {
+        data.Audience.SHARED -> 0
+        data.Audience.PRIVATE -> 1
+        data.Audience.PUBLIC -> 2
     }
     val canCreate = query.length > 1 && folders.none { norm(it.name) == norm(query) }
 

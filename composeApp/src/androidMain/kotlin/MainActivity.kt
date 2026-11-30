@@ -19,14 +19,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import androidx.core.content.ContextCompat
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import data.AndroidStorage
+import data.AppGraph
 import data.ImagePickerHelper
-import data.LinkRepository
 import data.NotificationHelper
 import data.OgImageFetcher
 import data.extractUrl
@@ -65,21 +65,28 @@ class MainActivity : ComponentActivity() {
         // ImagePickerHelper doit être créé avant setContent (enregistre les launchers)
         val imagePicker = ImagePickerHelper(this)
 
-        val storage = AndroidStorage(applicationContext)
+        // Partagés avec les fonctions appelées par Gemini (voir data.AppGraph)
+        val storage = AppGraph.storage(applicationContext)
         ui.Appearance.pref = storage.loadAppearance()
         ui.Appearance.save = storage::saveAppearance
-        val repository = LinkRepository(storage)
+        data.ReminderPrefs.enabled = storage.loadRemindersEnabled()
+        data.ReminderPrefs.save = storage::saveRemindersEnabled
+        data.ReminderPrefs.askDone = storage.loadAskDoneEnabled()
+        data.ReminderPrefs.saveAskDone = storage::saveAskDoneEnabled
+        val repository = AppGraph.repository(applicationContext)
         // Une seule fois : à la recréation (rotation…), le partage est déjà ouvert
         if (savedInstanceState == null) incoming.value = parseIncoming(intent)
         val appContext = applicationContext
 
         // Rappels « la veille » : recalculés à chaque changement de la liste des idées
         // (création, modification, synchronisation, nouvel identifiant après envoi)
+        // et à chaque bascule de l'interrupteur des Réglages (éteint : aucune alarme)
         lifecycleScope.launch {
-            repository.links.collectLatest { links ->
-                delay(300) // une rafale de changements (synchronisation) ne recalcule qu'une fois
-                NotificationHelper.reconcile(appContext, links)
-            }
+            repository.links.combine(androidx.compose.runtime.snapshotFlow { data.ReminderPrefs.enabled to data.ReminderPrefs.askDone }) { links, on -> links to on }
+                .collectLatest { (links, on) ->
+                    delay(300) // une rafale de changements (synchronisation) ne recalcule qu'une fois
+                    NotificationHelper.reconcile(appContext, links, reminders = on.first, donePrompts = on.second)
+                }
         }
 
         setContent {
@@ -96,10 +103,25 @@ class MainActivity : ComponentActivity() {
                     // la demande d'autorisation au moment où un rappel est activé
                     it.reminderScheduler = { ensureNotificationPermission() }
                     it.reminderCanceller = { }
+                    it.appVersion = BuildConfig.VERSION_NAME
                     it.urlOpener = { url ->
                         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
                         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         appContext.startActivity(intent)
+                    }
+                    // App de cartes par défaut (ou choix) ; sans app de cartes, Google Maps dans le navigateur
+                    it.addressOpener = { address ->
+                        val geo = Intent(Intent.ACTION_VIEW, Uri.parse(data.Maps.geoUri(address))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        try {
+                            appContext.startActivity(geo)
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            // Ni app de cartes ni navigateur (profil professionnel verrouillé) : rien à ouvrir
+                            runCatching {
+                                appContext.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse(data.Maps.searchUrl(address))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            }
+                        }
                     }
                     it.imagePickerGallery = { onResult -> imagePicker.pickFromGallery(onResult) }
                     it.imagePickerCamera = { onResult -> imagePicker.pickFromCamera(onResult) }
@@ -141,10 +163,14 @@ class MainActivity : ComponentActivity() {
         val resetToken = extractResetToken(intent)
         val verifyToken = extractVerifyToken(intent)
         val circleToken = extractCircleToken(intent)
-        if (url == null && title == null && token == null && inviteToken == null && resetToken == null && verifyToken == null && circleToken == null) return null
+        // Notification « Vous y êtes allés ? » : ouvre la fiche sur la feuille souvenir
+        val doneLinkId = intent?.getStringExtra(NotificationHelper.EXTRA_DONE_LINK)?.takeIf { it.isNotBlank() }
+        // « Oui, on y était » : un bouton d'action ne ferme pas la notification de lui-même
+        doneLinkId?.let { androidx.core.app.NotificationManagerCompat.from(this).cancel(data.DonePrompts.notificationId(it)) }
+        if (url == null && title == null && token == null && inviteToken == null && resetToken == null && verifyToken == null && circleToken == null && doneLinkId == null) return null
         return SharedContent(
             url = url, title = title, folderToken = token, inviteToken = inviteToken, resetToken = resetToken,
-            verifyToken = verifyToken, circleToken = circleToken,
+            verifyToken = verifyToken, circleToken = circleToken, doneLinkId = doneLinkId,
         )
     }
 

@@ -13,8 +13,10 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -27,6 +29,7 @@ import data.Folder
 import data.FolderStyle
 import data.Link
 import data.LinkCategory
+import data.TagSets
 import ui.campfire.*
 
 /** Dossier : bandeau à sa couleur, membres, actions, idées en mosaïque. */
@@ -44,19 +47,35 @@ fun FolderDetailScreen(
     onAddIdea: () -> Unit = {},
     onAi: () -> Unit = {},
     highlightLinkId: String? = null,
+    /** Ouvre une idée avec l'ordre affiché du dossier : la fiche passe aux voisines d'un glissement. */
+    onOpenIdea: ((id: String, sequence: List<String>) -> Unit)? = null,
 ) {
-    val items = remember(links, folder.id, folder.sort) {
-        FolderStyle.sortLinks(links.filter { it.folderId == folder.id }, folder.sort, CategoryOrder.map { it.category })
-    }
+    // Tri de la visite ; celui du dossier se règle dans « Personnaliser »
+    var sort by remember(folder.id, folder.sort) { mutableStateOf(folder.sort.ifBlank { "recent" }) }
+    val inFolder = remember(links, folder.id) { links.filter { it.folderId == folder.id } }
+    val items = remember(inFolder, sort) { FolderStyle.sortLinks(inFolder, sort, CategoryOrder.map { it.category }) }
+    // « C'est fait » : avancement, filtres et question sur la première sortie passée
+    val done = LocalDone.current
+    val now = remember { System.currentTimeMillis() }
+    var filter by remember(folder.id) { mutableStateOf(data.Done.Filter.ALL) }
+    var showSort by remember { mutableStateOf(false) }
+    val progress = remember(inFolder, folder.giftReservations) { data.Done.folderProgress(inFolder, folder.giftReservations) }
+    val counts = remember(inFolder) { data.Done.counts(inFolder) }
+    // Ligne de tags (« catégorie|clé », plusieurs = toutes présentes), puis filtre « C'est fait »
+    val tagSets = viewModel?.tagSets?.collectAsState()?.value.orEmpty()
+    var tagIds by remember(folder.id) { mutableStateOf(emptyList<String>()) }
+    val tagged = remember(items, tagIds, tagSets) { TagSets.filter(items, tagIds, tagSets) }
+    val onlyCategory = if (!tagged.mixed) items.firstOrNull()?.category else null
+    val tagNav = LocalTagNav.current
+    val shown = remember(tagged, filter) { tagged.links.filter { data.Done.matches(it, filter) } }
+    val asking = done?.let { d -> items.firstOrNull { data.Done.awaitingConfirmation(it, now) && d.canMark(it) } }
     val children = viewModel?.children?.collectAsState()?.value.orEmpty()
     var showMenu by remember { mutableStateOf(false) }
     var showShare by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
-    val visibility = when {
-        folder.visibility.uppercase().contains("PUBLIC") -> "Public"
-        folder.collaborators.isNotEmpty() -> "Partagé"
-        else -> "Privé"
-    }
+    val visibility = LocalAudiences.current.of(folder).label
+    // Lecteur du cercle : le dossier se consulte, sans ajouter ni personnaliser (comme sur le web)
+    val canEdit = viewModel == null || data.Rights.canEditFolder(folder, viewModel.currentUserId(), viewModel::isTribePeer)
 
     CollectionScaffold(
         title = folder.name,
@@ -69,8 +88,10 @@ fun FolderDetailScreen(
         children = children,
         highlight = highlightLinkId,
         actions = {
-            if (viewModel != null) CircleIconButton(Icons.Outlined.PersonAdd, "Inviter et partager", { showShare = true }, background = PhotoVeil)
-            CircleIconButton(Icons.Outlined.MoreHoriz, "Plus d'actions", { showMenu = true }, background = PhotoVeil)
+            if (canEdit) {
+                if (viewModel != null) CircleIconButton(Icons.Outlined.PersonAdd, "Partager le dossier", { showShare = true }, background = PhotoVeil)
+                CircleIconButton(Icons.Outlined.MoreHoriz, "Plus d'actions", { showMenu = true }, background = PhotoVeil)
+            }
         },
         extra = {
             if (folder.collaborators.isNotEmpty()) {
@@ -82,16 +103,75 @@ fun FolderDetailScreen(
             if (folder.aiGenerated) Tag("IA", Prune, Sable, Icons.Outlined.AutoAwesome)
         },
         buttons = {
-            CampButton("Ajouter une idée", onAddIdea, icon = Icons.Outlined.Add, height = 40.dp)
-            CampButton("Compléter avec l'IA", onAi, kind = ButtonKind.Ai, icon = Icons.Outlined.AutoAwesome, height = 40.dp)
-            CampButton("Personnaliser", onEdit, kind = ButtonKind.Ghost, icon = Icons.Outlined.Edit, height = 40.dp)
+            if (canEdit) {
+                CampButton("Ajouter une idée", onAddIdea, icon = Icons.Outlined.Add, height = 40.dp)
+                CampButton("Compléter avec l'IA", onAi, kind = ButtonKind.Ai, icon = Icons.Outlined.AutoAwesome, height = 40.dp)
+                CampButton("Personnaliser", onEdit, kind = ButtonKind.Ghost, icon = Icons.Outlined.Edit, height = 40.dp)
+            }
         },
-        links = items,
+        beforeIdeas = if (items.isNotEmpty() && (done != null || tagged.chips.isNotEmpty())) {
+            {
+                TagFilterRow(
+                    tagged,
+                    onToggle = { c -> tagIds = if (c.active) tagIds - c.id else tagged.active + c.id },
+                    onClear = { tagIds = emptyList() },
+                    noun = onlyCategory?.let { categoryUi(it).let { c -> c.label.lowercase() to c.plural.lowercase() } } ?: ("idée" to "idées"),
+                    allLabel = if (tagged.mixed) "Tout" else "Toutes",
+                    onEdit = if (canEdit && onlyCategory != null) { { tagNav.editor(onlyCategory) } } else null,
+                )
+                if (done != null) {
+                asking?.let { DonePromptBanner(it) }
+                progress?.let { DoneProgressRing(it) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    data.Done.Filter.entries.forEach { f ->
+                        val on = filter == f
+                        Row(
+                            Modifier.height(36.dp).clip(CircleShape).background(if (on) Ecorce else CardColor)
+                                .then(if (on) Modifier else Modifier.border(1.5.dp, Line, CircleShape))
+                                .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) { filter = f }.padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(f.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (on) Sable else Ecorce)
+                            Text("${counts[f] ?: 0}", fontSize = 12.sp, color = (if (on) Sable else Ecorce).copy(alpha = 0.7f))
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Icon(
+                        Icons.Outlined.SwapVert, "Trier les idées : ${FolderStyle.SORTS.firstOrNull { it.first == sort }?.second.orEmpty()}", tint = TextSec,
+                        modifier = Modifier.size(44.dp).clip(CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button) { showSort = true }.padding(11.dp),
+                    )
+                }
+                if (shown.isEmpty()) {
+                    EmptyBlock(
+                        Icons.Outlined.Check,
+                        if (filter == data.Done.Filter.TODO) "Tout est fait !" else "Rien de fait pour l'instant",
+                        if (filter == data.Done.Filter.TODO) "Il est temps de trouver de nouvelles idées." else "Touchez la coche d'une idée quand c'est fait.",
+                    )
+                }
+                }
+            }
+        } else null,
+        doneUi = done != null,
+        links = if (done != null) shown else tagged.links,
         emptyTitle = "Ce dossier attend ses premières idées",
-        emptyText = "Ajoutez un lien, une recette, une sortie… ou laissez l'IA le remplir.",
-        onLinkClick = onLinkClick,
+        emptyText = if (canEdit) "Ajoutez un lien, une recette, une sortie… ou laissez l'IA le remplir." else null,
+        onLinkClick = { id ->
+            val displayed = (if (done != null) shown else items).map { it.id }
+            onOpenIdea?.invoke(id, displayed) ?: onLinkClick(id)
+        },
         onFavorite = onSaveLink
     )
+
+    if (showSort) {
+        ModalBottomSheet(onDismissRequest = { showSort = false }, containerColor = SheetColor, dragHandle = { SheetHandle() }) {
+            Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Trier les idées", style = display(24.sp), modifier = Modifier.padding(bottom = 8.dp))
+                FolderStyle.SORTS.forEach { (k, label) ->
+                    MenuRow(if (k == sort) Icons.Outlined.Check else Icons.Outlined.SwapVert, label, tint = if (k == sort) DoneInk else null) { sort = k; showSort = false }
+                }
+            }
+        }
+    }
 
     if (showMenu) {
         ModalBottomSheet(onDismissRequest = { showMenu = false }, containerColor = SheetColor, dragHandle = { SheetHandle() }) {
@@ -104,7 +184,7 @@ fun FolderDetailScreen(
                         viewModel.updateFolder(folder.copy(pinned = !folder.pinned))
                     }
                 }
-                if (viewModel != null) MenuRow(Icons.Outlined.PersonAdd, "Inviter et partager") { showMenu = false; showShare = true }
+                if (viewModel != null) MenuRow(Icons.Outlined.PersonAdd, "Partager le dossier") { showMenu = false; showShare = true }
                 MenuRow(Icons.Outlined.Delete, "Supprimer le dossier", danger = true) { showMenu = false; showDelete = true }
             }
         }
@@ -141,11 +221,14 @@ fun PublicFolderScreen(
     var liked by remember { mutableStateOf(folder?.likedByMe ?: false) }
     var likeCount by remember { mutableStateOf(folder?.likeCount ?: 0) }
     val loggedIn = viewModel.currentUserId() != null
+    // Liste de cadeaux : rechargée après chaque réservation
+    var version by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(folder?.id, shareToken) {
+    LaunchedEffect(folder?.id, shareToken, version) {
         if (shareToken != null) {
             val r = viewModel.loadSharedFolder(shareToken)
-            if (r == null) failed = true else { current = r.first; items = r.second }
+            // Un rechargement raté garde la liste affichée
+            if (r != null) { current = r.first; items = r.second } else if (items == null) failed = true
         } else if (folder != null) {
             val r = viewModel.loadPublicFolderLinks(folder.id)
             if (r == null) failed = true else items = r
@@ -167,6 +250,9 @@ fun PublicFolderScreen(
 
     val list = items.orEmpty()
     val owner = f.ownerDisplayName.takeIf { it.isNotBlank() }
+    // Liste de cadeaux ouverte par son lien : ses idées Cadeau se réservent, les autres restent des idées
+    val gifts = if (shareToken != null && f.giftReservations) list.filter { it.category == LinkCategory.CADEAU } else emptyList()
+    val others = if (gifts.isEmpty()) list else list.filter { it.category != LinkCategory.CADEAU }
     CollectionScaffold(
         title = f.name,
         subtitle = if (items == null && !failed) "Chargement…"
@@ -178,8 +264,9 @@ fun PublicFolderScreen(
         folder = f,
         extra = {
             if (f.aiGenerated) Tag("IA", Prune, Sable, Icons.Outlined.AutoAwesome)
+            if (gifts.isNotEmpty()) Tag("Liste de cadeaux", Prune, Soleil, Icons.Outlined.CardGiftcard)
             if (shareToken != null) Tag("Partagé avec vous", CardColor, Ecorce, Icons.Outlined.Link)
-            else Tag("Public", BlueBg, BlueInk, Icons.Outlined.Public)
+            else VisibilityBadge(data.Audience.PUBLIC)
         },
         buttons = {
             // Like réservé aux dossiers publics (un lien de partage n'est pas une publication)
@@ -194,7 +281,13 @@ fun PublicFolderScreen(
                 )
             }
         },
-        links = remember(list, f.sort) { FolderStyle.sortLinks(list, f.sort, CategoryOrder.map { it.category }) },
+        beforeIdeas = if (shareToken != null && gifts.isNotEmpty()) {
+            {
+                SharedGiftList(shareToken, f, gifts, viewModel) { version++ }
+                if (others.isNotEmpty()) Text("Les autres idées", style = display(20.sp, FontWeight.Bold), modifier = Modifier.padding(top = 8.dp))
+            }
+        } else null,
+        links = remember(others, f.sort) { FolderStyle.sortLinks(others, f.sort, CategoryOrder.map { it.category }) },
         emptyTitle = when {
             failed -> "Impossible de charger ce dossier"
             items == null -> "Chargement…"
@@ -211,6 +304,9 @@ fun PublicFolderScreen(
 fun CategoryDetailScreen(
     category: LinkCategory?,
     links: List<Link>,
+    /** Clé d'un tag à filtrer d'emblée (toucher un tag sur une fiche). */
+    initialTag: String? = null,
+    viewModel: viewmodel.LinkViewModel? = null,
     onBack: () -> Unit,
     onLinkClick: (Link) -> Unit,
     onSaveLink: (Link) -> Unit,
@@ -218,8 +314,18 @@ fun CategoryDetailScreen(
     onExplore: () -> Unit = {},
 ) {
     val cat = category?.let { categoryUi(it) }
+    val tagSets = viewModel?.tagSets?.collectAsState()?.value.orEmpty()
+    val tagNav = LocalTagNav.current
+    // Tags choisis (« catégorie|clé »), gardés à la rotation
+    var selected by rememberSaveable(category) {
+        mutableStateOf(if (category != null && initialTag != null) TagSets.chipId(category, initialTag) else "")
+    }
+    val ids = selected.split("\n").filter { it.isNotEmpty() }
+    val sorted = remember(links) { links.sortedByDescending { it.createdAt.ifEmpty { it.updatedAt } } }
+    val tagged = remember(sorted, selected, tagSets) { TagSets.filter(sorted, ids, tagSets) }
     CollectionScaffold(
-        title = cat?.plural ?: "Non rangées",
+        // « Nos recettes » : Explorer garde « Recettes » pour les idées de la communauté
+        title = cat?.let { if (it.plural == "Déco") "Notre déco" else "Nos ${it.plural.lowercase()}" } ?: "Non rangées",
         subtitle = "${links.size} idée${if (links.size > 1) "s" else ""} dans la tribu",
         bg = cat?.bg ?: Sable2,
         solid = cat?.tint ?: TextSec,
@@ -229,7 +335,31 @@ fun CategoryDetailScreen(
             CampButton("Ajouter", onAdd, icon = Icons.Outlined.Add, height = 40.dp)
             if (cat != null) CampButton("Voir la communauté", onExplore, kind = ButtonKind.Ghost, icon = Icons.Outlined.Explore, height = 40.dp)
         },
-        links = links.sortedByDescending { it.createdAt.ifEmpty { it.updatedAt } },
+        beforeIdeas = when {
+            tagged.chips.isNotEmpty() -> {
+                {
+                    TagFilterRow(
+                        tagged,
+                        onToggle = { c -> selected = (if (c.active) ids - c.id else tagged.active + c.id).joinToString("\n") },
+                        onClear = { selected = "" },
+                        noun = cat?.let { it.label.lowercase() to it.plural.lowercase() } ?: ("idée" to "idées"),
+                        allLabel = if (tagged.mixed) "Tout" else "Toutes",
+                        onEdit = category?.let { c -> { tagNav.editor(c) } },
+                    )
+                }
+            }
+            cat != null && links.isNotEmpty() -> {
+                {
+                    Text(
+                        "Cochez des tags sur vos ${cat.plural.lowercase()} pour les retrouver ici d'un geste. Voir les tags",
+                        fontSize = 14.sp, color = TextSec,
+                        modifier = Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) { tagNav.editor(category) },
+                    )
+                }
+            }
+            else -> null
+        },
+        links = tagged.links,
         emptyTitle = if (cat != null) "Aucune ${cat.label.lowercase()} pour l'instant" else "Tout est rangé !",
         emptyText = null,
         onLinkClick = { id -> links.find { it.id == id }?.let(onLinkClick) },
@@ -252,6 +382,10 @@ private fun CollectionScaffold(
     actions: @Composable RowScope.() -> Unit = {},
     extra: @Composable () -> Unit = {},
     buttons: @Composable () -> Unit,
+    /** Contenu placé avant les idées (« C'est fait » : question, anneau, filtres) */
+    beforeIdeas: (@Composable () -> Unit)? = null,
+    /** Dossier de la tribu : coche « C'est fait » sur les vignettes */
+    doneUi: Boolean = false,
     links: List<Link>,
     emptyTitle: String,
     emptyText: String?,
@@ -305,7 +439,9 @@ private fun CollectionScaffold(
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { extra() }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
-                Ideas(links, folder.viewMode, emptyTitle, emptyText, onLinkClick, onFavorite, highlight, solid)
+                beforeIdeas?.invoke()
+                // Ce qui précède dit déjà qu'un filtre ne donne rien : pas de « dossier vide » en dessous
+                if (beforeIdeas == null || links.isNotEmpty()) Ideas(links, folder.viewMode, emptyTitle, emptyText, onLinkClick, onFavorite, highlight, solid, doneUi)
             }
             return@Column
         }
@@ -333,6 +469,7 @@ private fun CollectionScaffold(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
+            beforeIdeas?.invoke()
             Ideas(links, "grid", emptyTitle, emptyText, onLinkClick, onFavorite)
         }
     }
@@ -349,6 +486,7 @@ private fun Ideas(
     onFavorite: ((Link) -> Unit)?,
     highlight: String? = null,
     highlightColor: Color = Terracotta,
+    done: Boolean = false,
 ) {
     // Idée d'où l'on vient (dossier ouvert depuis sa fiche) : surlignée pour garder le fil
     fun Modifier.mark(l: Link, radius: Int = 22): Modifier =
@@ -359,16 +497,16 @@ private fun Ideas(
     }
     when (viewMode) {
         "list" -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            links.forEach { l -> Box(Modifier.mark(l, 18)) { RowCard(l, onClick = { onLinkClick(l.id) }) } }
+            links.forEach { l -> Box(Modifier.mark(l, 18)) { RowCard(l, onClick = { onLinkClick(l.id) }, done = done) } }
         }
         "mosaic" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // Par trois : une grande tuile et deux petites empilées, en alternant les côtés
             links.chunked(3).forEachIndexed { row, group ->
                 Row(Modifier.fillMaxWidth().height(276.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    val big: @Composable RowScope.() -> Unit = { MosaicTile(group[0], true, { onLinkClick(group[0].id) }, Modifier.weight(1f).fillMaxHeight().mark(group[0], 20)) }
+                    val big: @Composable RowScope.() -> Unit = { MosaicTile(group[0], true, { onLinkClick(group[0].id) }, Modifier.weight(1f).fillMaxHeight().mark(group[0], 20), done) }
                     val small: @Composable RowScope.() -> Unit = {
                         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            group.drop(1).forEach { l -> MosaicTile(l, false, { onLinkClick(l.id) }, Modifier.fillMaxWidth().weight(1f).mark(l, 20)) }
+                            group.drop(1).forEach { l -> MosaicTile(l, false, { onLinkClick(l.id) }, Modifier.fillMaxWidth().weight(1f).mark(l, 20), done) }
                             if (group.size < 3) Spacer(Modifier.weight((3 - group.size).toFloat()))
                         }
                     }
@@ -378,7 +516,7 @@ private fun Ideas(
         }
         else -> TwoColumnMosaic(links) { l, i ->
             Box(Modifier.mark(l, 20)) {
-                MosaicCard(l, i, { onLinkClick(l.id) }, liked = l.favorite, onLike = onFavorite?.let { fav -> { fav(l) } })
+                MosaicCard(l, i, { onLinkClick(l.id) }, liked = l.likedByMe, onLike = onFavorite?.let { fav -> { fav(l) } }, done = done)
             }
         }
     }
@@ -386,9 +524,9 @@ private fun Ideas(
 
 /** Tuile de la vue « Mosaïque » : visuel plein, catégorie, titre en surimpression. */
 @Composable
-private fun MosaicTile(link: Link, large: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun MosaicTile(link: Link, large: Boolean, onClick: () -> Unit, modifier: Modifier, done: Boolean = false) {
     val cat = categoryUi(link.category)
-    Box(modifier.card(RoundedCornerShape(20.dp)).clickable(onClick = onClick)) {
+    Box(modifier.alpha(if (doneDimmed(link, done)) 0.6f else 1f).card(RoundedCornerShape(20.dp)).doneClickable(link, done, onClick)) {
         IdeaVisual(link, 400.dp, Modifier.fillMaxSize(), iconSize = if (large) 56.dp else 36.dp)
         Text(
             cat.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = cat.tint,
@@ -399,7 +537,11 @@ private fun MosaicTile(link: Link, large: Boolean, onClick: () -> Unit, modifier
                 .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0xC72A1612))))
                 .padding(start = 12.dp, end = 12.dp, top = 28.dp, bottom = 10.dp)
         ) {
-            Text(link.title, style = display(if (large) 17.sp else 14.sp, FontWeight.Bold, Color.White), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                link.title, style = display(if (large) 17.sp else 14.sp, FontWeight.Bold, Color.White), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = if (done) Modifier.padding(end = 40.dp) else Modifier,
+            )
         }
+        if (done) DoneTick(link, Modifier.align(Alignment.BottomEnd))
     }
 }

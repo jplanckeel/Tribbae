@@ -1,6 +1,7 @@
 package ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -25,13 +26,14 @@ import data.Link
 import data.LinkCategory
 import ui.campfire.*
 
-/** « Mes idées » : dossiers, favoris et tags de la tribu. */
+/** « Mes idées » : dossiers, idées aimées et tags de la tribu. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MyIdeasScreen(
     links: List<Link>,
     folders: List<Folder>,
     onNavigateToDetail: (String) -> Unit,
+    onOpenLiked: (Link) -> Unit,
     onSaveLink: (Link) -> Unit,
     onAddFolderClick: () -> Unit,
     onFolderClick: (Folder) -> Unit,
@@ -43,20 +45,29 @@ fun MyIdeasScreen(
     modifier: Modifier = Modifier
 ) {
     var tab by rememberSaveable { mutableStateOf(0) }
-    var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
     val isRefreshing by viewModel.isRefreshing.collectAsState()
 
     val counts = remember(links) { links.filter { it.folderId != null }.groupingBy { it.folderId!! }.eachCount() }
+    // « C'est fait » : avancement de chaque dossier (null s'il n'en a pas)
+    val progress = remember(links, folders) {
+        val byFolder = links.groupBy { it.folderId }
+        folders.associate { f -> f.id to data.Done.folderProgress(byFolder[f.id].orEmpty(), f.giftReservations) }
+    }
     val folderIds = remember(folders) { folders.map { it.id }.toSet() }
     val loose = remember(links, folderIds) { links.filter { it.folderId == null || it.folderId !in folderIds } }
-    val recipes = remember(links) { links.filter { it.category == LinkCategory.RECETTE && it.ingredients.isNotEmpty() } }
-    val ingredientCount = remember(recipes) { recipes.flatMap { r -> r.ingredients.map { it.trim().lowercase() } }.toSet().size }
+    // « Les courses » de la tribu : la carte passe en sombre quand le menu n'est pas vide
+    val shopping by viewModel.shopping.collectAsState()
+    val toBuy = remember(shopping.list) { data.ShoppingList.viewOf(shopping.list).arranged.remaining }
+    val menuCount = shopping.list.menu.size
+    LaunchedEffect(Unit) { viewModel.syncShopping() }
     val children by viewModel.children.collectAsState()
     var folderSort by rememberSaveable { mutableStateOf("recent") }
     val pinned = remember(folders) { folders.filter { it.pinned } }
     val others = remember(folders, folderSort) { sortFolders(folders.filter { !it.pinned }, folderSort) }
-    val tagTotal = remember(links) { links.flatMap { it.tags }.toSet().size }
-    val favTotal = remember(links) { links.count { it.favorite } }
+    val tagSets by viewModel.tagSets.collectAsState()
+    val tagNav = ui.LocalTagNav.current
+    val tagTotal = remember(links, tagSets) { data.TagSets.filter(links, emptyList(), tagSets).chips.size }
+    val liked by viewModel.repository.liked.collectAsState()
 
     PullToRefreshBox(
         isRefreshing = isRefreshing,
@@ -76,31 +87,38 @@ fun MyIdeasScreen(
                 subtitle = "${links.size} idée${if (links.size > 1) "s" else ""} · ${folders.size} dossier${if (folders.size > 1) "s" else ""} · $tagTotal tag${if (tagTotal > 1) "s" else ""}",
             )
 
+            ui.TagsImportBanner(viewModel, onQueue = tagNav.queue)
+
             SegmentedTabs(
-                listOf(Triple("Dossiers", folders.size, 0), Triple("Favoris", favTotal, 1), Triple("Tags", tagTotal, 2)).map { (l, n, _) -> if (n > 0) "$l $n" else l },
+                listOf(Triple("Dossiers", folders.size, 0), Triple("J'aime", liked.size, 1), Triple("Tags", tagTotal, 2)).map { (l, n, _) -> if (n > 0) "$l $n" else l },
                 tab, { tab = it }, Modifier.fillMaxWidth()
             )
 
             when (tab) {
                 0 -> {
+                    val dark = menuCount > 0
                     Row(
-                        Modifier.fillMaxWidth().card(RoundedCornerShape(18.dp), 4.dp).clickable(role = Role.Button, onClick = onOpenShopping).padding(horizontal = 14.dp, vertical = 12.dp),
+                        Modifier.fillMaxWidth().card(RoundedCornerShape(18.dp), 4.dp).then(if (dark) Modifier.background(Color(0xFF3A211B)) else Modifier)
+                            .clickable(role = Role.Button, onClick = onOpenShopping).padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         val c = categoryUi(LinkCategory.RECETTE)
-                        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(c.bg), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.ShoppingCart, null, tint = c.tint, modifier = Modifier.size(20.dp))
+                        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (dark) Terracotta else c.bg), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Outlined.ShoppingCart, null, tint = if (dark) Color.White else c.tint, modifier = Modifier.size(20.dp))
                         }
                         Column(Modifier.weight(1f)) {
-                            Text("Liste de courses", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ecorce)
+                            Text("Les courses", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (dark) OnDark else Ecorce)
                             Text(
-                                if (recipes.isEmpty()) "À partir de vos recettes"
-                                else "$ingredientCount ingrédient${if (ingredientCount > 1) "s" else ""} · ${recipes.size} recette${if (recipes.size > 1) "s" else ""}",
-                                fontSize = 13.sp, color = TextSec
+                                when {
+                                    dark -> "$menuCount recette${if (menuCount > 1) "s" else ""} au menu · $toBuy à prendre"
+                                    toBuy > 0 -> "$toBuy à prendre"
+                                    else -> "Le menu de la semaine et la liste, avec la tribu"
+                                },
+                                fontSize = 13.sp, color = if (dark) OnDark.copy(alpha = 0.8f) else TextSec
                             )
                         }
-                        Icon(Icons.Outlined.ChevronRight, null, tint = TextMuted, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Outlined.ChevronRight, null, tint = if (dark) OnDark.copy(alpha = 0.7f) else TextMuted, modifier = Modifier.size(20.dp))
                     }
 
                     if (pinned.isNotEmpty()) {
@@ -133,7 +151,7 @@ fun MyIdeasScreen(
                     // Grille 2 colonnes : dossiers, « Non rangées », puis « Nouveau dossier »
                     val tiles: List<@Composable (Modifier) -> Unit> = buildList {
                         others.forEach { f ->
-                            add { m -> FolderCard(f, counts[f.id] ?: f.linkCount, { onFolderClick(f) }, m, children = children) }
+                            add { m -> FolderCard(f, counts[f.id] ?: f.linkCount, { onFolderClick(f) }, m, children = children, progress = progress[f.id]) }
                         }
                         if (loose.isNotEmpty()) add { m -> LooseCard(loose.size, onOpenLoose, m) }
                         add { m -> DashedAddTile("Nouveau dossier", onAddFolderClick, m) }
@@ -147,45 +165,53 @@ fun MyIdeasScreen(
                 }
 
                 1 -> {
-                    val favs = links.filter { it.favorite }.sortedByDescending { it.updatedAt }
-                    if (favs.isEmpty()) {
+                    if (liked.isEmpty()) {
                         EmptyBlock(
-                            Icons.Outlined.StarBorder,
-                            "Pas encore de favoris",
-                            "Ouvrez une idée et touchez l'étoile pour la retrouver ici en un clin d'œil."
+                            Icons.Outlined.FavoriteBorder,
+                            "Pas encore de J'aime",
+                            "Touchez le cœur d'une idée pour la retrouver ici en un clin d'œil."
                         )
                     } else {
-                        TwoColumnMosaic(favs) { l, i ->
-                            MosaicCard(l, i, { onNavigateToDetail(l.id) }, liked = true, onLike = { onSaveLink(l) })
+                        TwoColumnMosaic(liked) { l, i ->
+                            MosaicCard(l, i, { onOpenLiked(l) }, liked = true, onLike = { onSaveLink(l) })
                         }
                     }
                 }
 
                 else -> {
-                    val tagCounts = remember(links) {
-                        links.flatMap { it.tags }.groupingBy { it }.eachCount().entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+                    // Les tags utilisés, rangés par catégorie ; un toucher ouvre la catégorie filtrée
+                    val groups = remember(links, tagSets) {
+                        ui.campfire.CategoryOrder.map { c -> c to data.TagSets.filter(links.filter { it.category == c.category }, emptyList(), tagSets).chips }
+                            .filter { it.second.isNotEmpty() }
                     }
-                    if (tagCounts.isEmpty()) {
-                        EmptyBlock(Icons.Outlined.Sell, "Aucun tag", "Ajoutez des tags à vos idées (#automne, #pluie…) pour les retrouver par thème.")
+                    if (groups.isEmpty()) {
+                        EmptyBlock(Icons.Outlined.Sell, "Aucun tag", "Cochez des tags quand vous rangez une idée (dessert, dehors, jour de pluie…) pour la retrouver d'un geste.")
                     } else {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            tagCounts.forEach { (t, n) ->
-                                val on = t == selectedTag
-                                Text(
-                                    "#$t  $n",
-                                    fontSize = 14.sp,
-                                    color = if (on) Sable else TextSec,
-                                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (on) Ecorce else Sable2)
-                                        .clickable { selectedTag = if (on) null else t }
-                                        .padding(horizontal = 12.dp, vertical = 7.dp)
-                                )
+                        groups.forEach { (c, chips) ->
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(c.bg), contentAlignment = Alignment.Center) {
+                                        Icon(c.icon, null, tint = c.tint, modifier = Modifier.size(17.dp))
+                                    }
+                                    Text(c.plural, style = ui.campfire.display(18.sp, FontWeight.Bold), modifier = Modifier.weight(1f).clickable(role = Role.Button) { onNavigateToCategory(c.category) })
+                                    Box(
+                                        Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Sable2).clickable(role = Role.Button, onClickLabel = "Modifier les tags des ${c.plural.lowercase()}") { tagNav.editor(c.category) },
+                                        contentAlignment = Alignment.Center,
+                                    ) { Icon(Icons.Outlined.Edit, "Modifier les tags des ${c.plural.lowercase()}", tint = TextSec, modifier = Modifier.size(16.dp)) }
+                                }
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    chips.forEach { chip ->
+                                        Row(
+                                            Modifier.height(36.dp).clip(RoundedCornerShape(12.dp)).background(CardColor).border(1.5.dp, Line, RoundedCornerShape(12.dp))
+                                                .clickable(role = Role.Button) { tagNav.category(c.category, chip.key) }.padding(horizontal = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        ) {
+                                            Text(chip.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ecorce)
+                                            Text("${chip.count}", fontSize = 13.sp, color = Ecorce.copy(alpha = 0.65f))
+                                        }
+                                    }
+                                }
                             }
-                        }
-                        selectedTag?.let { t ->
-                            links.filter { t in it.tags }.forEach { l -> RowCard(l, onClick = { onNavigateToDetail(l.id) }) }
                         }
                     }
                 }

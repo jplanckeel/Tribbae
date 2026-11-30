@@ -48,6 +48,17 @@
             "required": false,
             "type": "integer",
             "format": "int32"
+          },
+          {
+            "name": "tags",
+            "description": "Idées qui portent tous ces tags ; seuls les tags de départ de la catégorie\ncomptent (les autres sont propres à chaque tribu)",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
           }
         ],
         "tags": [
@@ -87,6 +98,60 @@
         ]
       }
     },
+    "/v1/done/summary": {
+      "get": {
+        "operationId": "LinkService_GetDoneSummary",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetDoneSummaryResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "LinkService"
+        ]
+      }
+    },
+    "/v1/liked-links": {
+      "get": {
+        "summary": "Idées aimées par le compte, la plus récemment aimée d'abord",
+        "operationId": "LinkService_ListLikedLinks",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListLikedLinksResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "tags": [
+          "LinkService"
+        ]
+      }
+    },
     "/v1/links": {
       "get": {
         "operationId": "LinkService_ListLinks",
@@ -110,6 +175,24 @@
             "in": "query",
             "required": false,
             "type": "string"
+          },
+          {
+            "name": "status",
+            "description": "all (défaut) | todo | done",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "tags",
+            "description": "Idées qui portent tous ces tags (clés ou libellés, normalisés)",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
           }
         ],
         "tags": [
@@ -241,8 +324,193 @@
         ]
       }
     },
+    "/v1/links/{linkId}/done": {
+      "get": {
+        "operationId": "LinkService_ListLinkDones",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListLinkDonesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "linkId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "LinkService"
+        ]
+      },
+      "post": {
+        "summary": "« C'est fait » : l'idée a été faite, avec un souvenir facultatif",
+        "operationId": "LinkService_MarkLinkDone",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1LinkDoneResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "linkId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/LinkServiceMarkLinkDoneBody"
+            }
+          }
+        ],
+        "tags": [
+          "LinkService"
+        ]
+      }
+    },
+    "/v1/links/{linkId}/done-prompt/dismiss": {
+      "post": {
+        "summary": "« Pas cette fois » : ne plus demander si la sortie passée a été faite",
+        "operationId": "LinkService_DismissDonePrompt",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DismissDonePromptResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "linkId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/LinkServiceDismissDonePromptBody"
+            }
+          }
+        ],
+        "tags": [
+          "LinkService"
+        ]
+      }
+    },
+    "/v1/links/{linkId}/done/{doneId}": {
+      "delete": {
+        "operationId": "LinkService_UnmarkLinkDone",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UnmarkLinkDoneResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "linkId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "doneId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "LinkService"
+        ]
+      },
+      "patch": {
+        "operationId": "LinkService_UpdateLinkDone",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1LinkDoneResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "linkId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "doneId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/LinkServiceUpdateLinkDoneBody"
+            }
+          }
+        ],
+        "tags": [
+          "LinkService"
+        ]
+      }
+    },
     "/v1/links/{linkId}/favorite": {
       "post": {
+        "summary": "Remplacé par le J'aime, gardé pour les anciennes versions des clients",
         "operationId": "LinkService_ToggleFavoriteLink",
         "responses": {
           "200": {
@@ -347,8 +615,47 @@
     }
   },
   "definitions": {
+    "LinkServiceDismissDonePromptBody": {
+      "type": "object"
+    },
     "LinkServiceLikeLinkBody": {
       "type": "object"
+    },
+    "LinkServiceMarkLinkDoneBody": {
+      "type": "object",
+      "properties": {
+        "doneOn": {
+          "type": "string",
+          "title": "AAAA-MM-JJ ; aujourd'hui si vide, jamais dans le futur"
+        },
+        "withUserIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "withChildIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rating": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "note": {
+          "type": "string"
+        },
+        "photoUrl": {
+          "type": "string",
+          "title": "Photo déjà envoyée par POST /v1/photos"
+        },
+        "redo": {
+          "type": "boolean",
+          "title": "« À refaire », porté par l'idée ; absent = inchangé"
+        }
+      }
     },
     "LinkServiceToggleFavoriteLinkBody": {
       "type": "object"
@@ -412,6 +719,44 @@
         "visibility": {
           "type": "string",
           "title": "\"private\" | \"public\""
+        },
+        "servings": {
+          "type": "integer",
+          "format": "int32",
+          "title": "Recette : nombre de personnes ; 0 garde la valeur enregistrée (anciens clients)"
+        }
+      }
+    },
+    "LinkServiceUpdateLinkDoneBody": {
+      "type": "object",
+      "properties": {
+        "doneOn": {
+          "type": "string"
+        },
+        "withUserIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "withChildIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rating": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "note": {
+          "type": "string"
+        },
+        "photoUrl": {
+          "type": "string"
+        },
+        "redo": {
+          "type": "boolean"
         }
       }
     },
@@ -502,6 +847,11 @@
         "visibility": {
           "type": "string",
           "title": "\"private\" | \"public\""
+        },
+        "servings": {
+          "type": "integer",
+          "format": "int32",
+          "title": "recette : nombre de personnes (0 = non précisé)"
         }
       }
     },
@@ -515,6 +865,50 @@
     },
     "v1DeleteLinkResponse": {
       "type": "object"
+    },
+    "v1DismissDonePromptResponse": {
+      "type": "object",
+      "properties": {
+        "link": {
+          "$ref": "#/definitions/v1Link"
+        }
+      }
+    },
+    "v1GetDoneSummaryResponse": {
+      "type": "object",
+      "properties": {
+        "year": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "outings": {
+          "type": "integer",
+          "format": "int32",
+          "title": "Sorties et activités"
+        },
+        "recipes": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "books": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "bestMonth": {
+          "type": "integer",
+          "format": "int32",
+          "title": "1 à 12 ; 0 si rien n'a été fait"
+        },
+        "bestMonthCount": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "title": "« Notre année en idées » : chaque fois compte (une recette refaite trois\nfois compte trois)"
     },
     "v1GetLinkResponse": {
       "type": "object",
@@ -623,6 +1017,46 @@
         "createdVia": {
           "type": "string",
           "title": "Provenance : \"mcp\" pour une idée ajoutée par une application connectée\n(Claude), vide sinon"
+        },
+        "publicViaFolder": {
+          "type": "boolean",
+          "title": "Visible de tous parce que son auteur l'a rangée dans son dossier public"
+        },
+        "hidden": {
+          "type": "boolean",
+          "title": "Retirée par la modération : seul son auteur la voit, sans pouvoir la republier"
+        },
+        "giftStatus": {
+          "type": "string",
+          "description": "Liste de cadeaux : \"\" (libre), reserved, bought, ou mine / mine_bought\npour le lecteur qui l'offre. Personne ne voit qui offre quoi."
+        },
+        "doneCount": {
+          "type": "integer",
+          "format": "int32",
+          "title": "« C'est fait » : visible de la tribu et des membres du dossier seulement\n(vide pour un lecteur extérieur, Explorer et le lien de partage).\nNombre de fois où l'idée a été faite"
+        },
+        "lastDoneAt": {
+          "type": "string",
+          "format": "date-time",
+          "title": "Dernier jour où elle a été faite (midi UTC de ce jour : la date seule compte)"
+        },
+        "redo": {
+          "type": "boolean",
+          "title": "« À refaire »"
+        },
+        "donePromptDismissed": {
+          "type": "boolean",
+          "title": "« Pas cette fois » a été répondu au rappel d'une sortie passée"
+        },
+        "doneFamilies": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Idée publique : nombre de tribus qui l'ont faite, renvoyé à partir de 5\n(0 en dessous). Anonyme : ni nom ni photo."
+        },
+        "servings": {
+          "type": "integer",
+          "format": "int32",
+          "title": "Recette : nombre de personnes prévu par les ingrédients (0 = non précisé,\ncompté comme 4 par la liste de courses)"
         }
       }
     },
@@ -638,7 +1072,67 @@
         "LINK_CATEGORY_LIVRE",
         "LINK_CATEGORY_DECORATION"
       ],
-      "default": "LINK_CATEGORY_UNSPECIFIED"
+      "default": "LINK_CATEGORY_UNSPECIFIED",
+      "description": " - LINK_CATEGORY_IDEE: Fusionnée dans Activité : lue et convertie en LINK_CATEGORY_ACTIVITE par le\nserveur (anciennes versions de l'app), jamais renvoyée."
+    },
+    "v1LinkDone": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "linkId": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string",
+          "title": "Qui l'a marquée"
+        },
+        "doneOn": {
+          "type": "string",
+          "title": "Jour, sans heure : AAAA-MM-JJ"
+        },
+        "withUserIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "title": "Qui était là : comptes et enfants de la tribu"
+        },
+        "withChildIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rating": {
+          "type": "integer",
+          "format": "int32",
+          "title": "0 = pas de note"
+        },
+        "note": {
+          "type": "string"
+        },
+        "photoUrl": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "title": "Un souvenir : une fois où l'idée a été faite"
+    },
+    "v1LinkDoneResponse": {
+      "type": "object",
+      "properties": {
+        "done": {
+          "$ref": "#/definitions/v1LinkDone"
+        },
+        "link": {
+          "$ref": "#/definitions/v1Link"
+        }
+      }
     },
     "v1ListCommunityLinksResponse": {
       "type": "object",
@@ -649,6 +1143,31 @@
             "type": "object",
             "$ref": "#/definitions/v1Link"
           }
+        }
+      }
+    },
+    "v1ListLikedLinksResponse": {
+      "type": "object",
+      "properties": {
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1Link"
+          }
+        }
+      }
+    },
+    "v1ListLinkDonesResponse": {
+      "type": "object",
+      "properties": {
+        "dones": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1LinkDone"
+          },
+          "title": "Du plus récent au plus ancien"
         }
       }
     },
@@ -690,6 +1209,14 @@
         "likeCount": {
           "type": "integer",
           "format": "int32"
+        }
+      }
+    },
+    "v1UnmarkLinkDoneResponse": {
+      "type": "object",
+      "properties": {
+        "link": {
+          "$ref": "#/definitions/v1Link"
         }
       }
     },

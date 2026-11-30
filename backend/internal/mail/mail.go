@@ -59,6 +59,10 @@ const (
 	TagTribeRemoved   = "tribe-member-removed"
 	TagTribeNewOwner  = "tribe-new-owner"
 	TagCollabAdded    = "collaborator-added"
+	TagReport         = "report-received"
+	TagGiftConfirm    = "gift-confirm"
+	TagGiftTaken      = "gift-taken"
+	TagGiftReleased   = "gift-released"
 
 	sendTimeout = 30 * time.Second
 )
@@ -124,6 +128,21 @@ func (m *Mailer) PasswordChanged(email, name string, changedAt time.Time, device
 func (m *Mailer) AccountDeleted(email, name string) {
 	c, err := accountDeletedEmail(m.siteURL, m.supportEmail, name, m.now())
 	m.send(email, name, TagAccountDeleted, c, err)
+}
+
+// Reports : destinataire des signalements (adresse de l'administration).
+func (m *Mailer) Reports(to string) *ReportMailer { return &ReportMailer{m: m, to: to} }
+
+// ReportMailer prévient l'administration d'un signalement ; ni le contenu ni
+// les comptes ne sont dans l'email, qui renvoie vers l'administration.
+type ReportMailer struct {
+	m  *Mailer
+	to string
+}
+
+func (r *ReportMailer) ReportReceived(kind, reason string) {
+	c, err := reportEmail(r.m.siteURL, kind, reason)
+	r.m.send(r.to, "", TagReport, c, err)
 }
 
 // TribeInvitation : invitation à rejoindre une tribu. La fréquence des envois
@@ -251,4 +270,38 @@ func (m *Mailer) send(email, name, tag string, c content, err error) {
 			log.Printf("mail: %q email failed: %v", tag, err)
 		}
 	}()
+}
+
+// --- Liste de cadeaux : jamais de nom d'offreur dans ces emails ---
+
+// GiftConfirm : confirmer une réservation faite sans compte (le lien sert
+// ensuite à marquer le cadeau acheté ou à le libérer).
+type GiftConfirm struct {
+	Email, Name, Gift, List, URL string
+	Validity                     time.Duration
+}
+
+func (m *Mailer) GiftConfirm(g GiftConfirm) {
+	c, err := giftConfirmEmail(m.siteURL, g)
+	m.send(g.Email, g.Name, TagGiftConfirm, c, err)
+}
+
+// GiftTaken : à la créatrice de la liste, sans dire quel cadeau ni par qui.
+type GiftTaken struct {
+	Email, Name, List, URL string
+}
+
+func (m *Mailer) GiftTaken(g GiftTaken) {
+	c, err := giftTakenEmail(m.siteURL, g)
+	m.send(g.Email, g.Name, TagGiftTaken, c, err)
+}
+
+// GiftReleased : aux autres offreurs, un cadeau de la liste est de nouveau libre.
+type GiftReleased struct {
+	Email, Name, Gift, List, URL string
+}
+
+func (m *Mailer) GiftReleased(g GiftReleased) {
+	c, err := giftReleasedEmail(m.siteURL, g)
+	m.send(g.Email, g.Name, TagGiftReleased, c, err)
 }

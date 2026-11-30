@@ -64,7 +64,10 @@ fun LinkDetailScreen(
     sessionManager: SessionManager? = null,
     commentRepository: CommentRepository? = null,
     viewModel: viewmodel.LinkViewModel? = null,
+    ensureSignedIn: () -> Boolean = { sessionManager?.hasToken() == true },
     onOpenFolder: ((data.Folder) -> Unit)? = null,
+    /** Liste de courses avec cette recette (absent pour l'idée d'un autre) */
+    onOpenShopping: (() -> Unit)? = null,
 ) {
     // Ouverture depuis une carte : les infos et la barre arrivent après l'en-tête
     val openProgress = LocalOpenProgress.current
@@ -76,14 +79,21 @@ fun LinkDetailScreen(
     val context = LocalContext.current
     val myId = sessionManager?.getUserId()
     val isLoggedIn = sessionManager?.hasToken() == true
+    var confirmPublish by remember { mutableStateOf(false) }
 
-    var liked by remember(link.id) { mutableStateOf(link.likedByMe) }
-    var likeCount by remember(link.id) { mutableStateOf(link.likeCount) }
+    var liked by remember(link.id, link.likedByMe, link.likeCount) { mutableStateOf(link.likedByMe) }
+    var likeCount by remember(link.id, link.likedByMe, link.likeCount) { mutableStateOf(link.likeCount) }
     var isFollowing by remember { mutableStateOf<Boolean?>(null) }
     var comments by remember { mutableStateOf<List<Comment>>(emptyList()) }
     var commentsLoading by remember { mutableStateOf(commentRepository != null) }
     var commentsY by remember { mutableStateOf(0) }
     var showMenu by remember { mutableStateOf(false) }
+    var showTags by remember { mutableStateOf(false) }
+    // Signalement en cours ("idea", "account" ou "comment") et blocage de l'auteur
+    var reporting by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var confirmBlock by remember { mutableStateOf(false) }
+    // L'idée d'un autre compte, hors tribu : on peut la signaler ou bloquer son auteur
+    val othersIdea = link.ownerId.isNotBlank() && link.ownerId != myId && viewModel?.isTribePeer(link.ownerId) != true
     var showSave by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
     var savedCopy by remember { mutableStateOf(false) }
@@ -99,6 +109,10 @@ fun LinkDetailScreen(
     }
 
     val folder = folders.find { it.id == link.folderId }
+    // « C'est fait » : la tribu de l'idée et les membres de son dossier
+    val done = LocalDone.current
+    val canMark = !readOnly && done?.canMark(link) == true
+    val made = done?.canSee(link) == true && data.Done.isDone(link)
     val at = eventMs(link)
     val infos = buildList<Triple<ImageVector, String, String>> {
         if (at != null) add(Triple(Icons.Outlined.CalendarMonth, "Quand", listOf(formatShortDate(at), formatTime(at)).filter { it.isNotEmpty() }.joinToString(" · ")))
@@ -111,17 +125,24 @@ fun LinkDetailScreen(
         val body = listOf(link.title, link.url.ifBlank { if (link.visibility == "public") "${data.Backend.PRODUCTION}/links/${link.id}" else "" })
             .filter { it.isNotBlank() }.joinToString("\n")
         context.startActivity(
-            Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, body), "Partager l'idée")
+            Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, body), "Envoyer l'idée")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
     }
+
+    var showImage by remember { mutableStateOf(false) }
+    if (showImage && link.imageUrl.isNotBlank()) ImageViewer(link.imageUrl, link.title) { showImage = false }
 
     Box(Modifier.fillMaxSize().background(Sable)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 110.dp)) {
             // ── Visuel ──
             Box(Modifier.fillMaxWidth().height(300.dp).background(cat.bg)) {
                 if (link.imageUrl.isNotBlank()) {
-                    AsyncImage(link.imageUrl, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    // Toucher l'image l'ouvre en plein écran, pour l'agrandir
+                    AsyncImage(
+                        link.imageUrl, null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = "Agrandir l'image") { showImage = true },
+                    )
                 } else {
                     Box(Modifier.align(Alignment.BottomCenter).offset(y = 120.dp).size(320.dp).clip(CircleShape).background(SunDisc))
                     TipiMark(150.dp, stroke = 1.6f, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp))
@@ -132,10 +153,11 @@ fun LinkDetailScreen(
                 ) {
                     CircleIconButton(Icons.Outlined.ChevronLeft, "Retour", onBack, background = PhotoVeil)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CircleIconButton(Icons.Outlined.IosShare, "Partager", share, background = PhotoVeil)
+                        CircleIconButton(Icons.Outlined.IosShare, "Envoyer l'idée", share, background = PhotoVeil)
                         CircleIconButton(Icons.Outlined.MoreHoriz, "Plus d'actions", { showMenu = true }, background = PhotoVeil)
                     }
                 }
+                if (made) DoneStamp(data.Done.stamp(link), Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 44.dp))
             }
 
             // ── Contenu ──
@@ -168,8 +190,7 @@ fun LinkDetailScreen(
                         listOf(by, folder?.let { "dossier ${it.name}" }.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · "),
                         fontSize = 13.sp, color = TextSec, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
                     )
-                    if (link.favorite) Icon(Icons.Filled.Star, "Favori", tint = Braise, modifier = Modifier.size(16.dp))
-                    if (link.visibility == "public") Icon(Icons.Outlined.Public, "Public", tint = TextSec, modifier = Modifier.size(16.dp))
+                    VisibilityBadge(LocalAudiences.current.of(link))
                     data.ConnectedApps.createdViaLabel(link.createdVia)?.let { label ->
                         Icon(Icons.Outlined.AutoAwesome, null, tint = TextSec, modifier = Modifier.size(14.dp))
                         Text(label, fontSize = 12.sp, color = TextSec, maxLines = 1)
@@ -177,6 +198,29 @@ fun LinkDetailScreen(
                 }
 
                 Text(link.title, style = display(28.sp))
+
+                if (made) DonePill(link)
+                DoneFamiliesChip(link.doneFamilies)
+                if (made && viewModel != null) MemoryCard(link, viewModel)
+
+                // Liste de cadeaux : la famille de la liste voit l'état, les autres proches peuvent l'offrir
+                if (viewModel != null && link.category == data.LinkCategory.CADEAU && (folder?.giftReservations == true || link.giftStatus.isNotEmpty())) {
+                    val family = folder == null || folder.ownerId.isBlank() || folder.ownerId == myId || viewModel.isTribePeer(folder.ownerId)
+                    GiftPanel(viewModel, link.id, link.title, link.giftStatus, canOffer = isLoggedIn && folder?.giftReservations == true && !family)
+                }
+
+                if (link.hidden) {
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardColor).padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Outlined.Flag, null, tint = TextSec, modifier = Modifier.size(16.dp).padding(top = 1.dp))
+                        Text(
+                            "Idée retirée par la modération : elle reste dans vos idées et celles de votre tribu, mais ne peut plus être publiée.",
+                            fontSize = 13.sp, color = TextSec
+                        )
+                    }
+                }
 
                 if (readOnly && isFollowing != null && link.ownerId.isNotEmpty()) {
                     Row(
@@ -205,7 +249,11 @@ fun LinkDetailScreen(
                 if (infos.isNotEmpty()) {
                     infos.chunked(2).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            row.forEach { (icon, label, value) -> InfoTile(icon, label, value, cat.tint, Modifier.weight(1f)) }
+                            row.forEach { (icon, label, value) ->
+                                // L'adresse s'ouvre dans l'app de cartes du téléphone
+                                val open = if (icon == Icons.Outlined.Place) viewModel?.addressOpener?.let { o -> { o(value) } } else null
+                                InfoTile(icon, label, value, cat.tint, Modifier.weight(1f), open)
+                            }
                             if (row.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
@@ -269,26 +317,39 @@ fun LinkDetailScreen(
                                 Text(ing, fontSize = 15.sp, color = Ecorce2)
                             }
                         }
-                    }
-                }
-
-                if (link.tags.isNotEmpty()) {
-                    @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        link.tags.forEach { t ->
-                            Text("#$t", fontSize = 13.sp, color = TextSec, modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Sable2).padding(horizontal = 10.dp, vertical = 5.dp))
+                        // « Au menu » des courses de la tribu (nos recettes seulement)
+                        if (onOpenShopping != null && viewModel != null) {
+                            val shopping by viewModel.shopping.collectAsState()
+                            val entry = shopping.list.menu.firstOrNull { it.linkId == link.id }
+                            if (entry != null) {
+                                Row(
+                                    Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(16.dp)).background(DoneBg)
+                                        .clickable(role = Role.Button, onClickLabel = "Voir les courses", onClick = onOpenShopping),
+                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+                                ) {
+                                    Icon(Icons.Outlined.Check, null, tint = DoneInk, modifier = Modifier.size(18.dp))
+                                    Text(" Au menu · ${entry.servings} pers.", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = DoneInk)
+                                    Icon(Icons.Outlined.ChevronRight, null, tint = DoneInk, modifier = Modifier.size(18.dp))
+                                }
+                            } else {
+                                CampButton(
+                                    "Au menu",
+                                    { viewModel.changeShopping(data.ShoppingList.Op("menu_add", linkId = link.id), viewModel.recipeInfo(link)) },
+                                    Modifier.fillMaxWidth(), icon = Icons.Outlined.Add, height = 48.dp,
+                                )
+                            }
                         }
                     }
                 }
 
-                if (readOnly && onSaveToMyList != null) {
-                    CampButton(
-                        if (savedCopy) "Enregistrée dans mes idées" else "Enregistrer dans mes idées",
-                        { if (!savedCopy) showSave = true },
-                        kind = ButtonKind.Secondary,
-                        icon = if (savedCopy) Icons.Outlined.Check else Icons.Outlined.BookmarkBorder
-                    )
-                }
+                // Tags : un toucher ouvre la catégorie filtrée ; « Modifier » ouvre la feuille de puces
+                val tagSets = viewModel?.tagSets?.collectAsState()?.value.orEmpty()
+                val tagNav = LocalTagNav.current
+                IdeaTagsCard(
+                    link, tagSets,
+                    onTag = if (readOnly) null else { k -> tagNav.category(link.category, k) },
+                    onEdit = if (readOnly || viewModel == null) null else { { showTags = true } },
+                )
 
                 // ── Commentaires ──
                 Column(
@@ -300,9 +361,18 @@ fun LinkDetailScreen(
                         commentsLoading -> CircularProgressIndicator(color = Terracotta, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                         comments.isEmpty() -> Text("Pas encore de commentaire. Une astuce, un retour d'expérience ?", fontSize = 14.sp, color = TextSec)
                         else -> comments.forEachIndexed { i, c ->
-                            CommentBubble(c, i, canDelete = c.userId == myId || (!readOnly)) {
+                            // Même règle que le serveur et le web : l'auteur du commentaire, ou celui de l'idée et sa tribu
+                            val managesIdea = link.ownerId.isBlank() || link.ownerId == myId || viewModel?.isTribePeer(link.ownerId) == true
+                            CommentBubble(
+                                c, i, canDelete = c.userId == myId || managesIdea,
+                                onReport = if (isLoggedIn && c.userId != myId) { { reporting = "comment" to c.id } } else null,
+                            ) {
                                 scope.launch {
-                                    commentRepository?.deleteComment(c.id)?.onSuccess { comments = comments.filterNot { it.id == c.id } }
+                                    commentRepository?.deleteComment(c.id)
+                                        ?.onSuccess { comments = comments.filterNot { it.id == c.id } }
+                                        ?.onFailure {
+                                            android.widget.Toast.makeText(context, "Le commentaire n'a pas pu être supprimé.", android.widget.Toast.LENGTH_SHORT).show()
+                                        }
                                 }
                             }
                         }
@@ -341,21 +411,36 @@ fun LinkDetailScreen(
                 if (liked) "Je n'aime plus, $likeCount" else "J'aime, $likeCount",
                 iconModifier = Modifier.likePop(liked),
             ) {
-                if (viewModel == null || !isLoggedIn) return@ActionChip
+                if (viewModel == null || !ensureSignedIn()) return@ActionChip
                 val was = liked
                 liked = !was
+                val before = likeCount
                 likeCount += if (was) -1 else 1
-                viewModel.toggleLike(link.id, was) { l, c -> liked = l; likeCount = c }
+                viewModel.toggleLike(link.id, was, onFailed = { liked = was; likeCount = before }) { l, c -> liked = l; likeCount = c }
             }
             ActionChip(Icons.Outlined.ChatBubbleOutline, "${comments.size}", Ecorce, "Commentaires, ${comments.size}") {
                 scope.launch { scroll.animateScrollTo(commentsY) }
             }
             when {
+                // L'idée d'un autre : la garder passe avant de visiter le site
+                readOnly && onSaveToMyList != null -> {
+                    CampButton(
+                        if (savedCopy) "Enregistrée" else "Enregistrer", { if (!savedCopy) showSave = true }, Modifier.weight(1f),
+                        icon = if (savedCopy) Icons.Outlined.Check else Icons.Outlined.BookmarkBorder, height = 54.dp,
+                    )
+                    if (link.url.isNotBlank()) CircleIconButton(Icons.Outlined.ArrowOutward, "Voir le site", { onOpenUrl?.invoke(link.url) })
+                }
+                // À faire : le bouton principal dit que c'est fait ; faite : « On l'a refait »
+                canMark -> {
+                    val words = data.Done.words(link.category)
+                    if (made) CampButton(words.again, { done.remember(link) }, Modifier.weight(1f), kind = ButtonKind.Ghost, icon = Icons.Outlined.Refresh, height = 54.dp)
+                    else CampButton(words.verb, { done.remember(link) }, Modifier.weight(1f), icon = Icons.Outlined.Check, height = 54.dp)
+                    if (link.url.isNotBlank()) CircleIconButton(Icons.Outlined.ArrowOutward, "Voir le site", { onOpenUrl?.invoke(link.url) })
+                }
                 link.url.isNotBlank() -> CampButton(
                     "Voir le site", { onOpenUrl?.invoke(link.url) }, Modifier.weight(1f), trailingIcon = Icons.Outlined.ArrowOutward, height = 54.dp
                 )
                 !readOnly -> CampButton("Modifier", onEdit, Modifier.weight(1f), icon = Icons.Outlined.Edit, height = 54.dp)
-                onSaveToMyList != null -> CampButton("Enregistrer", { showSave = true }, Modifier.weight(1f), icon = Icons.Outlined.BookmarkBorder, height = 54.dp)
             }
         }
     }
@@ -365,35 +450,76 @@ fun LinkDetailScreen(
         ModalBottomSheet(onDismissRequest = { showMenu = false }, containerColor = SheetColor, dragHandle = { SheetHandle() }) {
             Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Idée", style = display(24.sp), modifier = Modifier.padding(bottom = 8.dp))
+                if (canMark && !made) MenuRow(Icons.Outlined.Check, "Marquer comme fait") { showMenu = false; done.quick(link) }
+                if (canMark && made) MenuRow(Icons.Outlined.Refresh, data.Done.words(link.category).again) { showMenu = false; done.remember(link) }
                 if (!readOnly) {
                     MenuRow(Icons.Outlined.Edit, "Modifier") { showMenu = false; onEdit() }
-                    MenuRow(if (link.favorite) Icons.Filled.Star else Icons.Outlined.StarBorder, if (link.favorite) "Retirer des favoris" else "Ajouter aux favoris") {
-                        showMenu = false; viewModel?.toggleFavorite(link.id)
-                    }
                     // Seul l'auteur décide de publier son idée (pas un autre membre de la tribu)
                     val canPublish = viewModel?.emailVerified?.collectAsState()?.value ?: true
-                    if ((link.ownerId.isBlank() || link.ownerId == myId) && !canPublish && link.visibility != "public") {
+                    if (link.hidden) {
+                        // Retirée par la modération : plus de publication
+                    } else if ((link.ownerId.isBlank() || link.ownerId == myId) && !canPublish && link.visibility != "public") {
                         // Publier attend la confirmation de l'adresse
                         PublishLockedNote(Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
                     } else if (link.ownerId.isBlank() || link.ownerId == myId) {
                         MenuRow(
                             if (link.visibility == "public") Icons.Outlined.Lock else Icons.Outlined.Public,
-                            if (link.visibility == "public") "Ne plus partager avec la communauté" else "Partager avec la communauté"
+                            if (link.visibility == "public") "Retirer de la communauté" else "Publier dans la communauté"
                         ) {
                             showMenu = false
-                            viewModel?.updateLinkVisibility(link.id, if (link.visibility == "public") "private" else "public")
+                            if (link.visibility == "public") viewModel?.updateLinkVisibility(link.id, "private") else confirmPublish = true
                         }
                     }
                 } else if (onSaveToMyList != null) {
                     MenuRow(Icons.Outlined.BookmarkBorder, "Enregistrer dans mes idées") { showMenu = false; showSave = true }
                 }
-                MenuRow(Icons.Outlined.IosShare, "Partager") { showMenu = false; share() }
+                MenuRow(Icons.Outlined.IosShare, "Envoyer l'idée") { showMenu = false; share() }
+                if (canMark && made) MenuRow(Icons.Outlined.RemoveDone, "Plus fait (retirer)", danger = true) { showMenu = false; done.unmark(link) }
                 if (!readOnly) MenuRow(Icons.Outlined.Delete, "Supprimer", danger = true) { showMenu = false; showDelete = true }
+                if (othersIdea && isLoggedIn) {
+                    val author = link.ownerDisplayName.ifBlank { "l'auteur" }
+                    MenuRow(Icons.Outlined.Flag, "Signaler l'idée") { showMenu = false; reporting = "idea" to link.id }
+                    MenuRow(Icons.Outlined.Flag, "Signaler $author") { showMenu = false; reporting = "account" to link.ownerId }
+                    MenuRow(Icons.Outlined.Block, "Bloquer $author", danger = true) { showMenu = false; confirmBlock = true }
+                }
             }
         }
     }
 
     // ── Enregistrer une idée de la communauté ──
+    if (confirmPublish) {
+        ConfirmSheet(
+            data.PublishConfirm.IDEA_TITLE, data.PublishConfirm.IDEA_TEXT, "Publier",
+            onConfirm = { viewModel?.updateLinkVisibility(link.id, "public"); confirmPublish = false },
+            onDismiss = { confirmPublish = false },
+        )
+    }
+
+    reporting?.let { (type, id) ->
+        ReportSheet(
+            type,
+            onSend = { reason, details ->
+                viewModel?.report(type, id, reason, details).also { err ->
+                    if (err == null) android.widget.Toast.makeText(context, "Merci, nous allons regarder ce signalement.", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            },
+            onDismiss = { reporting = null },
+        )
+    }
+    if (confirmBlock) {
+        val author = link.ownerDisplayName.ifBlank { "ce compte" }
+        ConfirmSheet(
+            "Bloquer $author\u00a0?",
+            "Ses idées, ses dossiers publics et ses commentaires ne s'afficheront plus pour vous. Vous pourrez le débloquer dans les Réglages.",
+            "Bloquer",
+            onConfirm = {
+                confirmBlock = false
+                scope.launch { if (viewModel?.blockUser(link.ownerId) == true) onBack() }
+            },
+            onDismiss = { confirmBlock = false },
+        )
+    }
+
     if (showSave && onSaveToMyList != null) {
         ModalBottomSheet(onDismissRequest = { showSave = false }, containerColor = SheetColor, dragHandle = { SheetHandle() }) {
             Column(
@@ -401,12 +527,11 @@ fun LinkDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text("Ranger dans…", style = display(24.sp), modifier = Modifier.padding(bottom = 8.dp))
-                // Une idée rangée dans un dossier public attend la confirmation de l'adresse
-                viewModel?.let { vm -> PublicFolderWaitingNote(vm, folders.firstOrNull { it.visibility.uppercase().contains("PUBLIC") }, Modifier.padding(bottom = 4.dp)) }
                 MenuRow(Icons.Outlined.BookmarkBorder, "Mes idées (sans dossier)") {
                     onSaveToMyList(link, null); savedCopy = true; showSave = false
                 }
-                folders.forEach { f ->
+                // La copie reste privée : un dossier public la publierait
+                folders.filterNot(data.AddFlow::isPublic).forEach { f ->
                     MenuRow(folderIconVector(f), f.name, tint = folderSolid(f.color)) {
                         onSaveToMyList(link, f.id); savedCopy = true; showSave = false
                     }
@@ -415,6 +540,7 @@ fun LinkDetailScreen(
         }
     }
 
+    if (showTags && viewModel != null) IdeaTagsSheet(link, viewModel) { showTags = false }
     if (showDelete) {
         AlertDialog(
             onDismissRequest = { showDelete = false },
@@ -430,16 +556,18 @@ fun LinkDetailScreen(
 }
 
 @Composable
-private fun InfoTile(icon: ImageVector, label: String, value: String, tint: Color, modifier: Modifier) {
+private fun InfoTile(icon: ImageVector, label: String, value: String, tint: Color, modifier: Modifier, onClick: (() -> Unit)? = null) {
     Row(
-        modifier.clip(RoundedCornerShape(16.dp)).background(CardColor).padding(12.dp),
+        modifier.clip(RoundedCornerShape(16.dp)).background(CardColor)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = "Ouvrir dans une app de cartes", onClick = onClick) else Modifier)
+            .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
         Column {
             Text(label, fontSize = 12.sp, color = TextSec)
-            Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ecorce, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (onClick != null) TerracottaDark else Ecorce, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -477,7 +605,7 @@ fun MenuRow(icon: ImageVector, label: String, danger: Boolean = false, tint: Col
 }
 
 @Composable
-private fun CommentBubble(c: Comment, index: Int, canDelete: Boolean, onDelete: () -> Unit) {
+private fun CommentBubble(c: Comment, index: Int, canDelete: Boolean, onReport: (() -> Unit)? = null, onDelete: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         InitialAvatar(c.userDisplayName, index, 34.dp, 12.dp, 14.sp)
         Column(
@@ -492,6 +620,13 @@ private fun CommentBubble(c: Comment, index: Int, canDelete: Boolean, onDelete: 
                         Icons.Outlined.Delete, "Supprimer le commentaire", tint = TextMuted,
                         modifier = Modifier.size(18.dp).clip(CircleShape).clickable(onClick = onDelete)
                     )
+                }
+                if (onReport != null) {
+                    // Cible tactile de 48 dp autour d'une petite icône
+                    Box(
+                        Modifier.minimumInteractiveComponentSize().clip(CircleShape).clickable(onClick = onReport),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Outlined.Flag, "Signaler le commentaire", tint = TextMuted, modifier = Modifier.size(18.dp)) }
                 }
             }
             Text(c.text, fontSize = 14.sp, lineHeight = 20.sp, color = Ecorce2)

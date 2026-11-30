@@ -27,14 +27,18 @@ import (
 	"github.com/tribbae/backend/internal/folder"
 	"github.com/tribbae/backend/internal/follow"
 	"github.com/tribbae/backend/internal/httpx"
+	"github.com/tribbae/backend/internal/indexnow"
 	"github.com/tribbae/backend/internal/interceptor"
 	"github.com/tribbae/backend/internal/link"
 	"github.com/tribbae/backend/internal/mail"
 	"github.com/tribbae/backend/internal/mcpserver"
+	"github.com/tribbae/backend/internal/moderation"
 	"github.com/tribbae/backend/internal/oauth"
 	"github.com/tribbae/backend/internal/photo"
 	"github.com/tribbae/backend/internal/preview"
 	"github.com/tribbae/backend/internal/seo"
+	"github.com/tribbae/backend/internal/shopping"
+	"github.com/tribbae/backend/internal/tags"
 	"github.com/tribbae/backend/internal/tribe"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -74,10 +78,15 @@ func main() {
 	// Tribu : ses membres partagent idées, dossiers et enfants
 	tribeSvc := tribe.NewService(database.Col("tribes"), database.Col("users"), database.Col("tribe_invitations"))
 	linkSvc.SetTribePeers(tribeSvc.Peers)
+	// Tags par catégorie : listes de la tribu, complétées par les tags posés sur les idées
+	tagSvc := tags.NewService(database.DB(), tribeSvc.Household, tribeSvc.Peers)
+	linkSvc.SetTagsSeen(tagSvc.Ensure)
 	folderSvc.SetTribePeers(tribeSvc.Peers)
 	childSvc.SetTribePeers(tribeSvc.Peers)
 	// Emails transactionnels (Brevo) : bienvenue, ajout à une tribu, suppression du compte
 	mailer := mail.New(mail.NewSender(cfg.BrevoAPIKey, cfg.MailFrom, cfg.MailFromName), cfg.SiteURL, cfg.SupportEmail)
+	// Liste de cadeaux : emails, et droit de voir l'idée pour réserver depuis l'app
+	folderSvc.SetGifts(mailer, linkSvc.CanView)
 	authSvc.SetNotifier(mailer)
 	// Mot de passe oublié : lien vers l'écran « Nouveau mot de passe » du site
 	// (ouvert dans l'application Android quand elle est installée)
@@ -94,6 +103,8 @@ func main() {
 	tribeSvc.SetNotifier(mailer, strings.TrimRight(cfg.SiteURL, "/")+"/invitation")
 	followSvc := follow.NewService(database.Col("follows"), database.Col("users"))
 	commentSvc := comment.NewService(database.Col("comments"), database.Col("links"), database.Col("users"))
+	// Supprimer un commentaire : son auteur, ou l'auteur de l'idée et sa tribu
+	commentSvc.SetTribePeers(tribeSvc.Peers)
 	aiSvc := ai.NewService(ai.Config{
 		OllamaURL:       cfg.OllamaURL,
 		OllamaModel:     cfg.OllamaModel,
@@ -102,8 +113,44 @@ func main() {
 	})
 	// Télécharge (si besoin) et charge le modèle local sans retarder le démarrage
 	go aiSvc.Warmup(context.Background())
-	// Rattrape en continu l'image des idées qui n'en ont pas (lots de 20 toutes les 10 min)
+	// Images d'Instagram, Facebook, TikTok : leurs adresses expirent, on en garde
+	// une copie comme une photo de l'auteur de l'idée (voir link/mirror.go)
+	photoSvc := photo.NewService(database.DB())
+	photoBase := strings.TrimRight(cfg.SiteURL, "/") + photo.Path
+	linkSvc.SetImageMirror(func(ctx context.Context, ownerID, imageURL string) (string, error) {
+		token, err := photoSvc.SaveFrom(ctx, ownerID, imageURL)
+		if errors.Is(err, photo.ErrSourceGone) || errors.Is(err, photo.ErrUnsupported) {
+			return "", errors.Join(link.ErrImageGone, err)
+		}
+		if err != nil {
+			return "", err
+		}
+		return photoBase + token, nil
+	})
+	// Rattrape en continu l'image des idées qui n'en ont pas et copie celles qui
+	// expirent (lots de 20 toutes les 10 min)
 	go linkSvc.RunImageBackfill(context.Background(), 10*time.Minute, 20)
+	go func() {
+		if st, err := tagSvc.Migrate(context.Background()); err != nil {
+			log.Printf("tags migration: %v", err)
+		} else if st.Links > 0 {
+			log.Printf("tags migration: %d ideas, %d tags matched, %d added", st.Links, st.Matched, st.Added)
+		}
+	}()
+	go func() {
+		if n, err := linkSvc.MigrateIdeaCategory(context.Background()); err != nil {
+			log.Printf("idea category migration: %v", err)
+		} else if n > 0 {
+			log.Printf("idea category migration: %d ideas moved to activite", n)
+		}
+	}()
+	go func() {
+		if n, err := linkSvc.MigrateFavorites(context.Background()); err != nil {
+			log.Printf("favorites migration: %v", err)
+		} else if n > 0 {
+			log.Printf("favorites migration: %d ideas", n)
+		}
+	}()
 
 	// Handlers (gRPC servers)
 	authH := auth.NewHandler(authSvc)
@@ -112,8 +159,18 @@ func main() {
 	childH := child.NewHandler(childSvc)
 	followH := follow.NewHandler(followSvc)
 	commentH := comment.NewHandler(commentSvc, linkSvc.CanView)
-	adminH := admin.NewHandler(authSvc, admin.NewStatsService(database.Col("links"), database.Col("users")))
+	// Modération : signalements (email à l'administration), blocage entre comptes
+	modSvc := moderation.NewService(database.DB())
+	modSvc.SetNotifier(mailer.Reports(auth.AdminEmail))
+	modSvc.SetAccess(linkSvc.CanView, tribeSvc.Peers)
+	linkH.SetBlocked(modSvc.BlockedSet)
+	commentH.SetBlocked(modSvc.BlockedSet)
+	folderH.SetBlocked(modSvc.BlockedSet)
+	moderationH := moderation.NewHandler(modSvc)
+	adminH := admin.NewHandler(authSvc, admin.NewStatsService(database.Col("links"), database.Col("users")), modSvc)
 	tribeH := tribe.NewHandler(tribeSvc)
+	// Les courses : une liste par tribu
+	shoppingH := shopping.NewHandler(shopping.NewService(database.DB(), tribeSvc.Household, tribeSvc.Peers, linkSvc.CanView))
 
 	// Extrait le userID du header Authorization pour les routes HTTP hors gateway
 	bearerUser := func(r *http.Request) (string, error) {
@@ -130,7 +187,6 @@ func main() {
 	accountSvc.SetNotifier(mailer)
 	accountH := account.NewHandler(accountSvc, authSvc, bearerUser)
 	// Photos des idées (GridFS) ; celles qu'aucune idée n'utilise sont effacées après un jour
-	photoSvc := photo.NewService(database.DB())
 	photoH := photo.NewHandler(photoSvc, bearerUser)
 	go photoSvc.RunCleanup(context.Background(), 6*time.Hour, 24*time.Hour)
 	// Applications connectées (connecteur Claude) : serveur d'autorisation
@@ -176,6 +232,9 @@ func main() {
 	pb.RegisterAdminServiceServer(grpcServer, adminH)
 	pb.RegisterTribeServiceServer(grpcServer, tribeH)
 	pb.RegisterConnectedAppServiceServer(grpcServer, appsH)
+	pb.RegisterModerationServiceServer(grpcServer, moderationH)
+	pb.RegisterShoppingServiceServer(grpcServer, shoppingH)
+	pb.RegisterTagServiceServer(grpcServer, tags.NewHandler(tagSvc))
 	reflection.Register(grpcServer)
 
 	grpcAddr := ":" + cfg.GRPCPort
@@ -233,6 +292,15 @@ func main() {
 	if err := pb.RegisterConnectedAppServiceHandlerFromEndpoint(ctx, mux, grpcAddr, opts); err != nil {
 		log.Fatalf("register connected apps gateway: %v", err)
 	}
+	if err := pb.RegisterModerationServiceHandlerFromEndpoint(ctx, mux, grpcAddr, opts); err != nil {
+		log.Fatalf("register moderation gateway: %v", err)
+	}
+	if err := pb.RegisterShoppingServiceHandlerFromEndpoint(ctx, mux, grpcAddr, opts); err != nil {
+		log.Fatalf("register shopping gateway: %v", err)
+	}
+	if err := pb.RegisterTagServiceHandlerFromEndpoint(ctx, mux, grpcAddr, opts); err != nil {
+		log.Fatalf("register tag gateway: %v", err)
+	}
 
 	// Limites de débit par IP sur les routes sensibles (force brute, coût IA, requêtes sortantes)
 	authLimiter := httpx.NewRateLimiter(10, time.Minute)
@@ -245,7 +313,15 @@ func main() {
 		log.Fatalf("applinks: %v", err)
 	}
 
-	var handler http.Handler = withSPA(mux, cfg.SiteURL, seo.NewSource(linkSvc, folderSvc))
+	// IndexNow : Bing, Yandex… prévenus quand une idée ou un dossier public change
+	pinger := indexnow.New(cfg.SiteURL, cfg.IndexNowKey)
+	if pinger != nil {
+		linkSvc.SetPublicChange(pinger.Notify)
+		folderSvc.SetPublicChange(pinger.Notify)
+		go pinger.Run(context.Background())
+	}
+	seoOpts := seo.Options{GoogleVerification: cfg.GoogleSiteVerification, BingVerification: cfg.BingSiteVerification, SameAs: cfg.SiteSameAs}
+	var handler http.Handler = withSPA(mux, cfg.SiteURL, seo.NewSource(linkSvc, folderSvc), seoOpts, pinger)
 	// Avant le fallback de l'application : servi tel quel, en JSON, même sans frontend
 	handler = withAppLinks(appLinksH, handler)
 	handler = withPreview(preview.Handler(bearerUser), handler)
@@ -254,6 +330,11 @@ func main() {
 	handler = withOAuth(oauthH, handler)
 	handler = withMCP(mcpH, handler)
 	handler = httpx.Limit(oauthLimiter, map[string]bool{oauth.PathAuthorize: true, oauth.PathToken: true, oauth.PathRevoke: true, oauth.PathConsentInfo: true}, handler)
+	// Liste de cadeaux : réserver / annuler sans compte, 30 par minute et par IP
+	giftLimiter := httpx.NewRateLimiter(30, time.Minute)
+	handler = httpx.LimitMatch(giftLimiter, "gifts", func(p string) bool {
+		return p == "/v1/gifts/manage" || (strings.HasPrefix(p, "/v1/share/") && strings.HasSuffix(p, "/reservation"))
+	}, handler)
 	handler = httpx.Limit(costlyLimiter, map[string]bool{"/v1/ai/generate": true, "/v1/links/preview": true, "/v1/tribe/members": true, "/v1/circle/invitations": true}, handler)
 	handler = httpx.Limit(authLimiter, map[string]bool{"/v1/auth/login": true, "/v1/auth/register": true, "/v1/auth/refresh": true, "/v1/auth/password/forgot": true, "/v1/auth/password/reset": true, "/v1/auth/email/verify": true, "/v1/auth/email/resend": true, account.DeletePath: true, oauth.PathRegister: true, oauth.PathConsent: true}, handler)
 	handler = httpx.MaxBody(1<<20, handler)
@@ -370,7 +451,7 @@ func withPreview(preview http.HandlerFunc, next http.Handler) http.Handler {
 
 // withSPA sert les fichiers statiques du frontend depuis /public.
 // Si le fichier n'existe pas, renvoie index.html (SPA fallback).
-func withSPA(apiHandler http.Handler, siteURL string, content seo.Source) http.Handler {
+func withSPA(apiHandler http.Handler, siteURL string, content seo.Source, seoOpts seo.Options, pinger *indexnow.Client) http.Handler {
 	// STATIC_DIR : pour lancer le serveur hors Docker sur un build local du frontend
 	staticDir := os.Getenv("STATIC_DIR")
 	if staticDir == "" {
@@ -387,11 +468,11 @@ func withSPA(apiHandler http.Handler, siteURL string, content seo.Source) http.H
 	fs := http.FileServer(http.Dir(staticDir))
 	// Pages rendues pour les moteurs et assistants IA (en-tête et contenu propres
 	// à chaque adresse), plan du site et llms.txt
-	pages, err := seo.New(siteURL, staticDir, content)
+	pages, err := seo.New(siteURL, staticDir, content, seoOpts)
 	if err != nil {
 		log.Fatalf("seo: %v", err)
 	}
-	sitemap, llms := pages.Sitemap(), pages.LLMs()
+	sitemap, llms, llmsFull := pages.Sitemap(), pages.LLMs(), pages.LLMsFull()
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Les routes API passent directement au handler gRPC-gateway
@@ -406,6 +487,15 @@ func withSPA(apiHandler http.Handler, siteURL string, content seo.Source) http.H
 			return
 		case "/llms.txt":
 			llms(w, r)
+			return
+		case "/llms-full.txt":
+			llmsFull(w, r)
+			return
+		}
+		// Fichier de clé IndexNow : prouve que les notifications viennent du site
+		if pinger != nil && r.URL.Path == pinger.KeyPath() {
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			_, _ = w.Write([]byte(pinger.Key()))
 			return
 		}
 

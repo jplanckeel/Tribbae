@@ -43,6 +43,8 @@ data class ApiFolder(
     val illustration: String = "",
     val viewMode: String = "",
     val sort: String = "",
+    /** Liste de cadeaux : ses idées Cadeau se réservent depuis le lien de partage */
+    val giftReservations: Boolean = false,
 ) {
     /** Dossier affichable (dossier d'un autre membre : communauté ou lien de partage). */
     fun toFolder(): Folder = Folder(
@@ -64,6 +66,7 @@ data class ApiFolder(
         illustration = illustration,
         viewMode = viewMode,
         sort = sort,
+        giftReservations = giftReservations,
     )
 }
 
@@ -85,6 +88,7 @@ data class ApiLink(
     val reminderEnabled: Boolean = false,
     val rating: Int = 0,
     val ingredients: List<String> = emptyList(),
+    val servings: Int = 0,
     val likeCount: Int = 0,
     val likedByMe: Boolean = false,
     val ownerDisplayName: String = "",
@@ -92,7 +96,16 @@ data class ApiLink(
     val visibility: String = "",
     val createdAt: String = "",
     val updatedAt: String = "",
-    val createdVia: String = ""
+    val createdVia: String = "",
+    val publicViaFolder: Boolean = false,
+    val hidden: Boolean = false,
+    val giftStatus: String = "",
+    // « C'est fait » (data/Done.kt)
+    val doneCount: Int = 0,
+    val lastDoneAt: String = "",
+    val redo: Boolean = false,
+    val donePromptDismissed: Boolean = false,
+    val doneFamilies: Int = 0,
 ) {
     /** Idée en lecture (communauté, dossier public, lien de partage). */
     fun toLink(): Link = Link(
@@ -100,7 +113,7 @@ data class ApiLink(
         title = title,
         url = url,
         description = description,
-        category = runCatching { LinkCategory.valueOf(category.removePrefix("LINK_CATEGORY_")) }.getOrDefault(LinkCategory.IDEE),
+        category = LinkCategory.parse(category),
         folderId = folderId.ifBlank { null },
         tags = tags,
         ageRange = ageRange,
@@ -118,7 +131,15 @@ data class ApiLink(
         visibility = visibility.ifBlank { "private" },
         createdAt = createdAt,
         updatedAt = updatedAt,
-        createdVia = createdVia
+        createdVia = createdVia,
+        publicViaFolder = publicViaFolder,
+        hidden = hidden,
+        giftStatus = giftStatus,
+        doneCount = doneCount,
+        lastDoneAt = lastDoneAt,
+        redo = redo,
+        donePromptDismissed = donePromptDismissed,
+        doneFamilies = doneFamilies,
     )
 }
 
@@ -207,20 +228,67 @@ class ApiClient(private val baseUrl: String = Backend.url) {
         return json.decodeFromString(body)
     }
 
-    suspend fun getSharedFolder(token: String): SharedFolderResponse {
-        val body = get("/v1/share/$token")
+    private suspend fun post(path: String, body: String, token: String? = null): String = withContext(Dispatchers.IO) {
+        val conn = URL("$baseUrl$path").openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.setRequestProperty("Content-Type", "application/json")
+        if (!token.isNullOrBlank()) conn.setRequestProperty("Authorization", "Bearer $token")
+        conn.connectTimeout = 10_000
+        conn.readTimeout = 10_000
+        conn.doOutput = true
+        try {
+            conn.outputStream.use { it.write(body.toByteArray()) }
+            BufferedReader(InputStreamReader(conn.inputStream)).use { it.readText() }
+        } catch (e: Exception) {
+            val error = conn.errorStream?.let { s -> BufferedReader(InputStreamReader(s)).use { it.readText() } }
+            if (error != null) throw Exception("API error (${conn.responseCode}): $error")
+            throw e
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /** Jeton de session facultatif : il dit quels cadeaux de la liste sont les miens. */
+    suspend fun getSharedFolder(token: String, bearer: String? = null): SharedFolderResponse {
+        val body = get("/v1/share/$token", bearer)
         return json.decodeFromString(body)
     }
 
+    /**
+     * « Je l'offre » depuis un lien de partage. Avec une session, c'est réservé
+     * ("reserved") ; sans, il faut prénom et e-mail et la réservation attend le
+     * lien de confirmation ("pending").
+     */
+    suspend fun reserveSharedGift(shareToken: String, linkId: String, bearer: String?, name: String = "", email: String = ""): String {
+        val payload = kotlinx.serialization.json.buildJsonObject {
+            put("name", kotlinx.serialization.json.JsonPrimitive(name))
+            put("email", kotlinx.serialization.json.JsonPrimitive(email))
+        }
+        val body = post("/v1/share/$shareToken/links/$linkId/reservation", payload.toString(), bearer)
+        val status = (json.parseToJsonElement(body) as? kotlinx.serialization.json.JsonObject)?.get("status") as? kotlinx.serialization.json.JsonPrimitive
+        return status?.content.orEmpty()
+    }
+
     /** Jeton facultatif : il renseigne likedByMe. */
-    suspend fun listCommunityLinks(category: String = "", limit: Int = 50, token: String? = null): ApiLinksResponse {
+    /** Avec [tags] : les idées qui les portent tous (tags de départ de la catégorie seulement). */
+    suspend fun listCommunityLinks(category: String = "", limit: Int = 50, token: String? = null, tags: List<String> = emptyList()): ApiLinksResponse {
         val params = mutableListOf<String>()
         if (category.isNotBlank()) params += "category=$category"
         if (limit > 0) params += "limit=$limit"
+        tags.forEach { params += "tags=${URLEncoder.encode(it, "UTF-8")}" }
         val qs = if (params.isNotEmpty()) "?${params.joinToString("&")}" else ""
         val body = get("/v1/community/links$qs", token)
         return json.decodeFromString(body)
     }
+
+    @Serializable
+    data class CommunityTag(val key: String = "", val label: String = "", val count: Int = 0)
+    @Serializable
+    private data class CommunityTagsResponse(val tags: List<CommunityTag> = emptyList())
+
+    /** Tags de départ d'une catégorie présents dans la communauté, du plus au moins utilisé. */
+    suspend fun communityTags(category: LinkCategory): List<CommunityTag> =
+        json.decodeFromString<CommunityTagsResponse>(get("/v1/community/tags?category=LINK_CATEGORY_${category.name}")).tags
 
     /** Le serveur récupère la page (protection SSRF côté backend) : nécessite une session. */
     suspend fun previewLink(url: String, token: String): LinkPreview {

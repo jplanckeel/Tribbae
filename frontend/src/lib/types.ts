@@ -1,5 +1,5 @@
+// « Idée » (LINK_CATEGORY_IDEE) a été fusionnée dans Activité : normalizeCategory la convertit.
 export type CategoryKey =
-  | "LINK_CATEGORY_IDEE"
   | "LINK_CATEGORY_CADEAU"
   | "LINK_CATEGORY_ACTIVITE"
   | "LINK_CATEGORY_EVENEMENT"
@@ -28,6 +28,8 @@ export interface Link {
   reminderEnabled?: boolean;
   rating?: number;
   ingredients?: string[];
+  /** Recette : nombre de personnes prévu (0 ou absent = non précisé). */
+  servings?: number;
   favorite?: boolean;
   likeCount?: number;
   likedByMe?: boolean;
@@ -38,6 +40,22 @@ export interface Link {
   updatedAt?: string;
   /** Provenance : "mcp" pour une idée ajoutée par une application connectée (Claude) */
   createdVia?: string;
+  /** Visible de tous parce que son auteur l'a rangée dans son dossier public. */
+  publicViaFolder?: boolean;
+  /** Liste de cadeaux : "" (libre), reserved, bought, mine, mine_bought. Jamais qui offre. */
+  giftStatus?: import("./gifts").GiftStatus;
+  /** Retirée par la modération : seul son auteur (et sa tribu) la voit, sans pouvoir la republier. */
+  hidden?: boolean;
+  /** « C'est fait » (lib/done.ts) : nombre de fois faite. Vide hors de la tribu et du dossier. */
+  doneCount?: number;
+  /** Dernier jour où elle a été faite (seule la date compte : voir doneDay). */
+  lastDoneAt?: string;
+  /** « À refaire » */
+  redo?: boolean;
+  /** « Pas cette fois » a été répondu au rappel d'une sortie passée. */
+  donePromptDismissed?: boolean;
+  /** Idée publique : nombre de tribus qui l'ont faite (0 en dessous de 5). */
+  doneFamilies?: number;
 }
 
 /** Champs modifiables d'une idée (création / édition). */
@@ -55,6 +73,8 @@ export interface LinkInput {
   reminderEnabled?: boolean;
   rating?: number;
   ingredients?: string[];
+  /** Recette : nombre de personnes (0 = inchangé). */
+  servings?: number;
   folderId?: string;
   visibility?: "private" | "public";
 }
@@ -199,6 +219,8 @@ export interface Folder {
   viewMode?: string;
   sort?: string;
   pinned?: boolean;
+  /** Liste de cadeaux : les proches peuvent dire « Je l'offre » */
+  giftReservations?: boolean;
 }
 
 export interface FolderInput {
@@ -219,6 +241,8 @@ export interface FolderInput {
   viewMode?: string;
   sort?: string;
   pinned?: boolean;
+  /** Liste de cadeaux : les proches peuvent dire « Je l'offre » */
+  giftReservations?: boolean;
 }
 
 export interface Child {
@@ -285,3 +309,41 @@ export interface AdminStats {
   /** Totaux sur toute la fenêtre (int64 : chaînes en JSON). */
   totals?: Partial<Record<"ideas" | "publicIdeas" | "privateIdeas" | "newUsers" | "activeUsers", string | number>>;
 }
+
+/** Compte bloqué : ses idées et commentaires sont cachés. */
+export interface BlockedUser {
+  userId: string;
+  displayName: string;
+  blockedAt?: string | number;
+}
+
+/** Signalement vu par l'administration. */
+export interface AdminReport {
+  id: string;
+  targetType: "idea" | "comment" | "account";
+  targetId: string;
+  targetOwnerId?: string;
+  targetOwnerName?: string;
+  targetSummary?: string;
+  reason: string;
+  details?: string;
+  reporterName?: string;
+  status: "open" | "resolved" | "dismissed";
+  action?: string;
+  createdAt?: string | number;
+  linkId?: string;
+}
+
+/** Un cadeau réservé, vu par son offreur (page /offrir ou app). */
+export interface GiftReservation {
+  linkId: string;
+  title?: string;
+  imageUrl?: string;
+  price?: string;
+  folderName?: string;
+  shareToken?: string;
+  keyDate?: number | string;
+  /** pending | reserved | bought ; vide une fois libéré */
+  status?: string;
+}
+

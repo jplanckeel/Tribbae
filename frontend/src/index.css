@@ -4,6 +4,8 @@
 @theme {
   --font-sans: "DM Sans Variable", "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  /* Écriture à la main : mots sur les post-its de l'accueil visiteur, rien d'autre */
+  --font-hand: "Patrick Hand", "Comic Sans MS", cursive;
 
   /* Base */
   --color-sable: #fbf3e7;      /* fond */
@@ -31,16 +33,23 @@
   --color-link: #c8492c;
   /* Texte ou icône posé sur une encre pleine (dossier, catégorie) */
   --color-on-solid: #ffffff;
+  /* Visibilité : Privé, Tribu (prune), Communauté (vert sapin, réservé à cet usage) */
+  --color-vis-private-bg: var(--color-sable-2);
+  --color-vis-private-ink: var(--color-sec);
+  --color-vis-shared-bg: var(--color-prune);
+  --color-vis-shared-ink: #fbf3e7;
+  --color-vis-public-bg: #ddefe6;
+  --color-vis-public-ink: #23664a;
   /* Ciel et sol des petites scènes (célébrations, année en idées) ; fonds teintés de sélection */
   --color-sky: #9fd3e6;
   --color-ground: #f7b57f;
   --color-blush: #fff4ee;
   --color-peach: #fff4ea;
+  /* Miel : fond et encre ambrés (rayon épicerie, placard, rappels…), HoneyBg/HoneyInk sur Android */
+  --color-miel-bg: #fbeacb;
+  --color-miel-ink: #85560c;
 
   /* Catégories (fond · encre · icône) */
-  --color-idee-bg: #fbeacb;
-  --color-idee-ink: #85560c;
-  --color-idee-ic: #9a6510;
   --color-cadeau-bg: #fce3d0;
   --color-cadeau-ink: #a04812;
   --color-cadeau-ic: #c35a1c;
@@ -50,6 +59,10 @@
   --color-sortie-bg: #f8dcd3;
   --color-sortie-ink: #9a3420;
   --color-sortie-ic: #b2412a;
+  /* « C'est fait » : vert sur blanc 6,4:1 ; done-solid porte une coche blanche */
+  --color-done: #3e6630;
+  --color-done-bg: #e3edd9;
+  --color-done-solid: #3e6630;
   --color-recette-bg: #e2edd9;
   --color-recette-ink: #3e6630;
   --color-recette-ic: #4c7a3c;
@@ -95,12 +108,18 @@
   --animate-fade-up: fade-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-sun-up: sun-up 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-flame: flame 1.6s ease-in-out infinite alternate;
+  /* Accueil visiteur : un polaroïd ou un post-it qu'on épingle (rotation finale dans --tilt) */
+  --animate-pin: pin 0.6s cubic-bezier(0.34, 1.4, 0.64, 1) both;
 
   @keyframes rise {
     from { opacity: 0; transform: translateY(18px) scale(0.6); }
     to { opacity: 1; transform: none; }
   }
-  @keyframes fade-up {
+  @keyframes pin {
+  from { opacity: 0; transform: translateY(-18px) rotate(calc(var(--tilt, 0deg) * 3)) scale(1.04); }
+  to { opacity: 1; transform: rotate(var(--tilt, 0deg)); }
+}
+@keyframes fade-up {
     from { opacity: 0; transform: translateY(10px); }
     to { opacity: 1; transform: none; }
   }
@@ -139,6 +158,8 @@
   --av-5-bg: #f7dde6; --av-5-ink: #9c3a5c;
   /* Porte du tipi : prune le jour, lumière le soir */
   --tipi-door: #5e4558;
+  /* Cadre du téléphone des écrans de démonstration (accueil visiteur) */
+  --phone-frame: #2b1a15;
   /* Séries des graphiques (statistiques admin), validées daltonisme et contraste */
   --chart-1: #c8492c;
   --chart-2: #2a85ad;
@@ -163,17 +184,21 @@
   --color-card: #282019;
   --color-link: #f0855e;
   --color-on-solid: #1c1411;
+  --color-vis-public-bg: #163026;
+  --color-vis-public-ink: #8fd3b0;
   --color-sky: #17303a;
   --color-ground: #4a2e1b;
   --color-blush: #3b201b;
   --color-peach: #3d2617;
   --color-terracotta-dark: #f0855e;
 
+  --color-miel-bg: #3a2d14; --color-miel-ink: #f2c76b;
+
   /* Catégories : fond sombre teinté, encre claire (≥ 6,8:1) */
-  --color-idee-bg: #3a2d14; --color-idee-ink: #f2c76b; --color-idee-ic: #f2c76b;
   --color-cadeau-bg: #3d2617; --color-cadeau-ink: #f5a66e; --color-cadeau-ic: #f5a66e;
   --color-activite-bg: #17303a; --color-activite-ink: #8ccbe3; --color-activite-ic: #8ccbe3;
   --color-sortie-bg: #3b201b; --color-sortie-ink: #f09a84; --color-sortie-ic: #f09a84;
+  --color-done: #a7d08f; --color-done-bg: #1f301b; --color-done-solid: #4c7a3c;
   --color-recette-bg: #1f301b; --color-recette-ink: #a7d08f; --color-recette-ic: #a7d08f;
   --color-livre-bg: #32232f; --color-livre-ink: #d6b4cf; --color-livre-ic: #d6b4cf;
   --color-deco-bg: #3b1f29; --color-deco-ink: #ee9db8; --color-deco-ic: #ee9db8;
@@ -199,6 +224,7 @@
   --av-4-bg: #3a2d14; --av-4-ink: #f2c76b;
   --av-5-bg: #3b1f29; --av-5-ink: #ee9db8;
   --tipi-door: #ffc857;
+  --phone-frame: #0d0806;
 }
 
 /* Les feuilles (et la barre de navigation) sont une surface élevée */
@@ -291,6 +317,10 @@
   }
   .no-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+  /* Roulettes du sélecteur de date : les crans s'estompent vers le haut et le bas */
+  .wheel {
+    mask-image: linear-gradient(to bottom, transparent, #000 32%, #000 68%, transparent);
   }
   .icon {
     fill: none;
@@ -467,4 +497,32 @@
   .ai-blank, .ai-opts, .ai-twinkle, .ai-orbit, .ai-glow, .ai-flap-l, .ai-flap-r, .ai-bar, .ai-spin { animation: none !important; }
   .ai-msg { animation: none !important; opacity: 1; }
   .ai-out { animation-duration: 0.01ms !important; }
+}
+
+/* « Offrir une idée » : paquet qui s'ouvre et confettis (maquette « Offrir une idée ») */
+.gift-spark { position: absolute; left: 50%; top: 60px; width: 8px; height: 8px; border-radius: 2px; animation: gift-spark .95s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes gift-spark { 0% { opacity: 0; transform: translate(0, 0) scale(.4); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(170deg) scale(1); } }
+.gift-lid { animation: gift-lid 1s cubic-bezier(.34, 1.56, .64, 1) .15s both; transform-origin: 50% 100%; transform-box: fill-box; }
+@keyframes gift-lid { 0% { transform: translateY(0); } 40% { transform: translateY(-14px) rotate(-8deg); } 100% { transform: translateY(-6px) rotate(-4deg); } }
+.gift-bow { animation: gift-bow .9s cubic-bezier(.34, 1.56, .64, 1) both; transform-origin: 50% 60%; transform-box: fill-box; }
+@keyframes gift-bow { 0% { transform: scale(.2) rotate(-25deg); opacity: 0; } 55% { transform: scale(1.15) rotate(6deg); opacity: 1; } 100% { transform: none; } }
+
+/* ── « C'est fait » (maquette « C'est fait · prototype ») ─────────────────── */
+/* Tampon posé en biais sur le visuel, et pastille de la célébration */
+.done-stamp { animation: done-stamp .7s cubic-bezier(.34, 1.56, .64, 1) both; }
+@keyframes done-stamp { 0% { transform: scale(2.2) rotate(-18deg); opacity: 0; } 55% { transform: scale(.92) rotate(4deg); opacity: 1; } 100% { transform: scale(1) rotate(-6deg); } }
+/* La coche se dessine */
+.done-draw path { stroke-dasharray: 30; stroke-dashoffset: 30; animation: done-draw .45s cubic-bezier(.2, .8, .2, 1) .25s forwards; }
+@keyframes done-draw { to { stroke-dashoffset: 0; } }
+.done-spark { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; border-radius: 3px; animation: done-spark 1s cubic-bezier(.2, .8, .2, 1) .2s both; }
+@keyframes done-spark { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(200deg); } }
+.done-pop { animation: done-pop .5s cubic-bezier(.34, 1.56, .64, 1) both; }
+@keyframes done-pop { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
+.done-ring { transition: stroke-dashoffset .7s cubic-bezier(.2, .8, .2, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .done-stamp { animation: none; transform: rotate(-6deg); }
+  .done-draw path { animation: none; stroke-dashoffset: 0; }
+  .done-spark { display: none; }
+  .done-pop { animation: none; }
+  .done-ring { transition: none; }
 }

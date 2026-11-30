@@ -1,23 +1,29 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useFeedback } from "./feedback";
 import { Link as RouterLink, useNavigate } from "react-router";
-import { agoShort, bandsToAge, selectedBands, suggestFolders, whoSees } from "../lib/addFlow";
+import { agoShort, bandsToAge, defaultFolder, exposesIdeas, selectedBands, suggestFolders, whoSees } from "../lib/addFlow";
 import { AGE_BANDS } from "../lib/age";
 import * as api from "../lib/api";
-import { AVATAR_COLORS, CATEGORIES, categoryMeta, folderColor } from "../lib/categories";
+import { AVATAR_COLORS, CATEGORIES, DEFAULT_CATEGORY, categoryMeta, folderColor } from "../lib/categories";
 import { useMyData } from "../lib/data";
 import { eventDateMs, formatShortDate, formatTime, hostname, safeImage } from "../lib/format";
 import { canEditFolder, extractUrl, toInput } from "../lib/links";
 import { usePhotoUpload } from "../lib/photo";
+import { PUBLISH_IDEA, PUBLISH_IDEA_IN_FOLDER } from "../lib/publish";
 import { useCanPublish, useSession } from "../lib/session";
+import { useTagSuggestions } from "../lib/tagHooks";
+import { carryTags, setFor, tagKey, withSuggested } from "../lib/tagSets";
 import { PublicFolderNote, PublishLockedNote } from "./VerifyEmailBanner";
-import type { Folder, Link, LinkInput, LinkPreview } from "../lib/types";
+import type { CategoryKey, Folder, Link, LinkInput, LinkPreview } from "../lib/types";
 import { FolderGlyph } from "./FolderCover";
 import FolderPicker from "./FolderPicker";
+import ServingsField from "./ServingsField";
 import Icon, { type IconName } from "./Icon";
 import { TipiMark } from "./Logo";
 import { PhotoInput, PhotoPreview } from "./PhotoUpload";
 import Sheet from "./Sheet";
-import { Avatar, ErrorNote, Field, Toggle } from "./ui";
+import { TagPicker } from "./Tags";
+import { Avatar, ErrorNote, Field, TextArea, Toggle } from "./ui";
 
 // Parcours « Ajouter une idée » (maquette « Ajouter une idée v2 ») :
 // choisir un point de départ → (lire le lien) → ranger → c'est rangé !
@@ -35,7 +41,7 @@ const STEPS: { label: string; at: Step }[] = [
 const ORDER: Step[] = ["choose", "link", "sort", "done"];
 
 const blank = (folderId?: string): LinkInput => ({
-  title: "", url: "", description: "", category: "LINK_CATEGORY_IDEE", tags: [], visibility: "private", folderId,
+  title: "", url: "", description: "", category: DEFAULT_CATEGORY, tags: [], visibility: "private", folderId,
 });
 
 /** À monter uniquement quand la feuille est ouverte. */
@@ -50,12 +56,14 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
 }) {
   const session = useSession();
   const navigate = useNavigate();
-  const { links, folders, peers, upsertLink, upsertFolder } = useMyData();
+  const { links, folders, peers, upsertLink, upsertFolder, tagSets, reloadTagSets } = useMyData();
 
   const [step, setStep] = useState<Step>("choose");
   const [mode, setMode] = useState<Mode>("link");
   const [draft, setDraft] = useState<LinkInput>(() => blank(preset));
   const [catChosen, setCatChosen] = useState(false);
+  // Tags : les suggestions d'après le titre sont cochées tant qu'on n'y touche pas
+  const [tagsTouched, setTagsTouched] = useState(false);
   const [folderId, setFolderId] = useState<string | undefined>(preset);
   const [preview, setPreview] = useState<PreviewState>({ status: "idle" });
   const [clip, setClip] = useState<string>();
@@ -63,8 +71,14 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [created, setCreated] = useState<Link>();
+  // Ingrédients tapés (null : ceux lus sur la page de la recette)
+  const [ingText, setIngText] = useState<string | null>(null);
   const request = useRef(0);
   const set = (patch: Partial<LinkInput>) => setDraft((d) => ({ ...d, ...patch }));
+  const isRecipe = draft.category === "LINK_CATEGORY_RECETTE";
+  const ingredientsText = ingText ?? (draft.ingredients ?? []).join("\n");
+  const withIngredients = (d: LinkInput): LinkInput =>
+    ingText === null || !isRecipe ? d : { ...d, ingredients: ingText.split("\n").map((l) => l.trim()).filter(Boolean) };
   const { photo, send: sendPhoto, reset: resetPhoto } = usePhotoUpload();
   const photoInput = useRef<HTMLInputElement>(null);
   const pickPhoto = () => photoInput.current?.click();
@@ -95,8 +109,16 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
   const editable = useMemo(() => folders.filter((f) => canEditFolder(f, session?.userId, peers)), [folders, session?.userId, peers]);
   const suggestions = useMemo(() => suggestFolders(draft.category, editable, links, preset), [draft.category, editable, links, preset]);
   const folder = folders.find((f) => f.id === folderId);
+  const inPublicFolder = exposesIdeas(folder, session?.userId);
   const canPublish = useCanPublish();
+  const { confirm } = useFeedback();
   const cat = categoryMeta(draft.category);
+  const suggestedTags = useTagSuggestions(draft.category, draft.title, draft.description ?? "", step === "sort");
+  const tags = withSuggested(draft.tags ?? [], suggestedTags, tagsTouched);
+  const chooseCategory = (category: CategoryKey) => {
+    set({ category, tags: carryTags(tags.map(tagKey), setFor(tagSets, category)) });
+    setCatChosen(true);
+  };
   const recent = useMemo(
     () => links.filter((l) => l.ownerId && l.ownerId !== session?.userId && peers.has(l.ownerId)).sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))[0],
     [links, peers, session?.userId],
@@ -145,7 +167,7 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
 
   const toSort = () => {
     // Premier passage : le dossier le mieux placé est présélectionné
-    if (folderId === undefined) setFolderId(suggestions[0]?.folder.id ?? "");
+    if (folderId === undefined) setFolderId(defaultFolder(suggestions)?.id ?? "");
     setStep("sort");
   };
 
@@ -155,11 +177,15 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
     const title = (draft.title || (draft.url ? hostname(draft.url) : "")).trim();
     if (!title) return setError("Donnez un titre à votre idée.");
     if (mode === "photo" && photo?.status === "failed") return setError("La photo n'est pas partie : réessayez ou changez-la.");
+    // Ranger une idée dans son dossier public la publie : même confirmation que le formulaire
+    if (inPublicFolder && draft.visibility !== "public" && !(await confirm(PUBLISH_IDEA_IN_FOLDER))) return;
     setSaving(true);
     setError("");
     try {
-      const link = await api.links.create({ ...draft, title, folderId: folderId || undefined });
+      const link = await api.links.create({ ...withIngredients(draft), tags, title, folderId: folderId || undefined });
       upsertLink(link);
+      // Un tag « Autre » rejoint la liste de la catégorie pour la tribu
+      if (tags.some((t) => !setFor(tagSets, draft.category).tags.some((x) => x.key === t))) void reloadTagSets();
       setCreated(link);
       setStep("done");
     } catch (e) {
@@ -172,6 +198,7 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
   const again = () => {
     setDraft(blank(preset));
     setCatChosen(false);
+    setTagsTouched(false);
     setFolderId(preset);
     setPreview({ status: "idle" });
     setCreated(undefined);
@@ -288,7 +315,7 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
           <span className="add-up mt-1 text-[13px] font-bold text-sec" style={{ animationDelay: "140ms" }}>Ou partir de…</span>
           <div className="grid grid-cols-3 gap-2.5">
             <Tile delay={180} icon="link" bg="var(--color-activite-bg)" ink="var(--color-activite-ink)" label="Un lien" onClick={() => start("link")} />
-            <Tile delay={230} icon="pencil" bg="var(--color-idee-bg)" ink="var(--color-idee-ink)" label="Je l'écris" onClick={() => start("write")} />
+            <Tile delay={230} icon="pencil" bg="var(--color-miel-bg)" ink="var(--color-miel-ink)" label="Je l'écris" onClick={() => start("write")} />
             <Tile delay={280} icon="camera" bg="var(--color-recette-bg)" ink="var(--color-recette-ink)" label="Une photo" onClick={pickPhoto} />
           </div>
 
@@ -424,7 +451,7 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
               {folderId === "" ? "Sans dossier · " : ""}Chercher parmi mes {folders.length} dossiers
               <Icon name="chevronRight" size={18} className="ml-auto text-muted" />
             </button>
-            <WhoSees folder={folder} isPublic={draft.visibility === "public"} />
+            <WhoSees folder={folder} isPublic={draft.visibility === "public"} userId={session?.userId} />
             <PublicFolderNote folder={folder} />
           </div>
 
@@ -438,7 +465,7 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
                     key={c.key}
                     type="button"
                     aria-pressed={on}
-                    onClick={() => { set({ category: c.key }); setCatChosen(true); }}
+                    onClick={() => chooseCategory(c.key)}
                     className={`flex h-10 items-center gap-1.5 rounded-[13px] px-3.5 text-sm font-bold transition-all duration-[450ms] ease-[cubic-bezier(.34,1.56,.64,1)] ${on ? "scale-105 bg-ecorce text-sable" : `${c.bg} ${c.ink}`}`}
                   >
                     <Icon name={c.icon} size={16} />
@@ -448,6 +475,27 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
               })}
             </div>
           </div>
+
+          <TagPicker
+            category={draft.category}
+            value={tags}
+            suggested={suggestedTags}
+            onChange={(t) => { setTagsTouched(true); set({ tags: t }); }}
+          />
+
+          {/* Sans eux, la recette n'arrive pas dans la liste de courses */}
+          {isRecipe && (
+            <>
+              <TextArea
+                label="Ingrédients (un par ligne)"
+                placeholder={"250 g de farine\n2 œufs\n50 cl de lait"}
+                maxLength={5000}
+                value={ingredientsText}
+                onChange={(e) => setIngText(e.target.value)}
+              />
+              <ServingsField value={draft.servings ?? 0} onChange={(n) => set({ servings: n })} />
+            </>
+          )}
 
           <div className="flex flex-col gap-2">
             <span className="text-[13px] font-bold text-sec">Pour quels âges</span>
@@ -473,21 +521,25 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
           <div className="flex items-center gap-3 rounded-2xl bg-card px-3.5 py-3">
             <Icon name="globe" size={20} className="text-activite-ink" />
             <span className="flex flex-1 flex-col">
-              <span className="text-sm font-bold">Inspirer d'autres familles</span>
-              <span className="text-xs text-sec">Visible aussi dans Explorer</span>
+              <span className="text-sm font-bold">Publier dans la communauté</span>
+              <span className="text-xs text-sec">{inPublicFolder ? "Ce dossier est public : l'idée y sera visible par toutes les familles" : "Visible aussi dans Explorer"}</span>
               {!canPublish && <PublishLockedNote />}
             </span>
-            {/* Publier attend la confirmation de l'adresse ; dépublier reste possible */}
+            {/* Publier attend la confirmation de l'adresse ; dépublier reste possible.
+                Dans un dossier public, l'idée est publiée quoi qu'il arrive : l'interrupteur le montre */}
             <Toggle
-              label="Inspirer d'autres familles"
-              checked={draft.visibility === "public"}
-              disabled={!canPublish && draft.visibility !== "public"}
-              onChange={(v) => set({ visibility: v ? "public" : "private" })}
+              label="Publier dans la communauté"
+              checked={inPublicFolder || draft.visibility === "public"}
+              disabled={inPublicFolder || (!canPublish && draft.visibility !== "public")}
+              onChange={async (v) => {
+                if (v && !(await confirm(PUBLISH_IDEA))) return;
+                set({ visibility: v ? "public" : "private" });
+              }}
             />
           </div>
 
-          <button type="button" onClick={() => onMore({ ...draft, folderId: folderId || undefined })} className="self-start text-sm font-bold text-terracotta">
-            Plus de détails (date, prix, lieu, tags…)
+          <button type="button" onClick={() => onMore({ ...withIngredients(draft), tags, folderId: folderId || undefined })} className="self-start text-sm font-bold text-terracotta">
+            Plus de détails (date, prix, lieu…)
           </button>
           {error && <ErrorNote>{error}</ErrorNote>}
         </div>
@@ -591,7 +643,7 @@ function FolderChoice({ folder, reason, on, delay, onClick }: { folder: Folder; 
   );
 }
 
-function WhoSees({ folder, isPublic }: { folder?: Folder; isPublic: boolean }) {
+function WhoSees({ folder, isPublic, userId }: { folder?: Folder; isPublic: boolean; userId?: string }) {
   const names = (folder?.collaborators ?? []).map((c) => c.displayName || c.email || "?");
   return (
     <div className={`flex items-center gap-2.5 rounded-[14px] px-3 py-2.5 transition-colors ${names.length ? "bg-peach" : "bg-sable-2"}`}>
@@ -603,7 +655,7 @@ function WhoSees({ folder, isPublic }: { folder?: Folder; isPublic: boolean }) {
           })}
         </span>
       )}
-      <span className="flex-1 text-[13px] font-semibold">{whoSees(folder, isPublic)}</span>
+      <span className="flex-1 text-[13px] font-semibold">{whoSees(folder, isPublic, userId)}</span>
     </div>
   );
 }
@@ -661,7 +713,7 @@ function Done({ link, folder, onReminder }: { link: Link; folder?: Folder; onRem
           className={`add-later flex items-center gap-3 rounded-2xl border-2 px-3.5 py-3 text-left transition-colors ${link.reminderEnabled ? "border-terracotta bg-blush" : "border-transparent bg-card"}`}
         >
           <Icon name="bell" size={20} className={`text-terracotta ${link.reminderEnabled ? "add-pop" : ""}`} />
-          <span className="flex-1 text-sm font-bold">{link.reminderEnabled ? `Rappel la veille, le ${formatShortDate(at - 86_400_000).toLowerCase()}, c'est noté` : "Me le rappeler la veille"}</span>
+          <span className="flex-1 text-sm font-bold">{link.reminderEnabled ? `Rappel la veille, le ${formatShortDate(at - 86_400_000).toLowerCase()}, c'est noté` : "Me le rappeler la veille (app Android)"}</span>
         </button>
       )}
     </div>

@@ -37,6 +37,17 @@ type Page struct {
 	Source      string // page d'origine de l'idée
 	Sections    []Section
 	FAQ         []QA
+	// Guides : paragraphes et listes sous un titre, puis questions fréquentes
+	Blocks    []Block
+	Questions []QA
+}
+
+// Block : un titre h2, des paragraphes, une liste (numérotée si Ordered).
+type Block struct {
+	Title      string
+	Paragraphs []string
+	Items      []string
+	Ordered    bool
 }
 
 type Crumb struct{ Name, Path string }
@@ -59,6 +70,10 @@ const (
 var headTmpl = template.Must(template.New("head").Parse(`<title data-seo>{{.Title}}</title>
     <meta data-seo name="description" content="{{.Description}}" />
     <meta data-seo name="robots" content="{{.Robots}}" />
+    {{- if .GoogleVerification}}
+    <meta name="google-site-verification" content="{{.GoogleVerification}}" />{{end}}
+    {{- if .BingVerification}}
+    <meta name="msvalidate.01" content="{{.BingVerification}}" />{{end}}
     {{- if .Canonical}}
     <link data-seo rel="canonical" href="{{.Canonical}}" />{{end}}
     <meta property="og:type" content="{{.OGType}}" />
@@ -102,19 +117,33 @@ var bodyTmpl = template.Must(template.New("body").Parse(`<main class="seo-fallba
       <ul>{{range .Ingredients}}<li>{{.}}</li>{{end}}</ul>{{end}}
       {{- if .Tags}}
       <p class="tags">{{range .Tags}}#{{.}} {{end}}</p>{{end}}
+      {{- range .Blocks}}
+      <section>
+        <h2>{{.Title}}</h2>{{range .Paragraphs}}
+        <p>{{.}}</p>{{end}}{{if .Items}}{{if .Ordered}}
+        <ol>{{range .Items}}<li>{{.}}</li>{{end}}</ol>{{else}}
+        <ul>{{range .Items}}<li>{{.}}</li>{{end}}</ul>{{end}}{{end}}
+      </section>{{end}}
+      {{- if .Questions}}
+      <section>
+        <h2>Questions fréquentes</h2>{{range .Questions}}
+        <h3>{{.Q}}</h3>
+        <p>{{.A}}</p>{{end}}
+      </section>{{end}}
       {{- if .Source}}
       <p><a href="{{.Source}}" rel="nofollow ugc noopener">Voir la page d'origine</a></p>{{end}}
+      {{- range .FAQ}}
+      <h2>{{.Q}}</h2>
+      <p>{{.A}}</p>{{end}}
       {{- range .Sections}}
       <section>
         <h2>{{.Title}}</h2>
         <ul>{{range .Items}}<li><a href="{{.Path}}">{{.Title}}</a>{{if .Text}} — {{.Text}}{{end}}</li>{{end}}</ul>
       </section>{{end}}
-      {{- range .FAQ}}
-      <h2>{{.Q}}</h2>
-      <p>{{.A}}</p>{{end}}
     </main>`))
 
 type headData struct {
+	GoogleVerification, BingVerification                           string
 	Title, Description, Robots, Canonical, OGType, Image, ImageAlt string
 	Published, Modified, Section                                   string
 	ArticleTags                                                    []string
@@ -122,14 +151,16 @@ type headData struct {
 	JSONLD                                                         []template.JS
 }
 
-func (p *Page) head(site string) ([]byte, error) {
+func (p *Page) head(site string, verify Options) ([]byte, error) {
 	d := headData{
-		Title:       p.Title,
-		Description: clip(p.Description, maxDescriptionRunes),
-		Robots:      "index, follow, max-image-preview:large, max-snippet:-1",
-		OGType:      p.OGType,
-		Image:       p.Image,
-		ImageAlt:    p.H1,
+		GoogleVerification: verify.GoogleVerification,
+		BingVerification:   verify.BingVerification,
+		Title:              p.Title,
+		Description:        clip(p.Description, maxDescriptionRunes),
+		Robots:             "index, follow, max-image-preview:large, max-snippet:-1",
+		OGType:             p.OGType,
+		Image:              p.Image,
+		ImageAlt:           p.H1,
 	}
 	if d.OGType == "" {
 		d.OGType = "website"

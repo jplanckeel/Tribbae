@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -48,6 +49,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -58,10 +60,12 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import data.Audience
 import data.Folder
 import data.FolderColor
 import data.Link
 import data.LinkCategory
+import kotlinx.coroutines.flow.collectLatest
 import ui.*
 import ui.folderIconVector
 
@@ -82,7 +86,6 @@ private fun categoryOrder(palettes: Map<String, CategoryPalette>): List<Category
     Triple(LinkCategory.CADEAU, "Cadeaux", Icons.Outlined.CardGiftcard),
     Triple(LinkCategory.RECETTE, "Recettes", Icons.Outlined.Restaurant),
     Triple(LinkCategory.EVENEMENT, "Sorties", Icons.Outlined.CalendarMonth),
-    Triple(LinkCategory.IDEE, "Idées", Icons.Outlined.Lightbulb),
     Triple(LinkCategory.LIVRE, "Livres", Icons.Outlined.MenuBook),
     Triple(LinkCategory.DECORATION, "Déco", Icons.Outlined.Palette),
 ).map { (cat, plural, icon) ->
@@ -501,6 +504,10 @@ fun IdeaVisual(link: Link, height: Dp, modifier: Modifier = Modifier, iconSize: 
         } else {
             Icon(cat.icon, null, tint = cat.tint.copy(alpha = 0.55f), modifier = Modifier.size(iconSize))
         }
+        // Liste de cadeaux : réservé ou offert, jamais par qui
+        if (link.giftStatus.isNotEmpty()) {
+            ui.GiftTag(link.giftStatus, Modifier.align(Alignment.BottomStart).padding(8.dp))
+        }
     }
 }
 
@@ -542,6 +549,7 @@ fun RailCard(link: Link, onClick: () -> Unit) {
         Box {
             IdeaVisual(link, 120.dp)
             CategoryBadge(cat, Modifier.padding(10.dp))
+            IdeaVisibility(link, Modifier.align(Alignment.BottomStart).padding(8.dp))
         }
         Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(link.title, style = display(16.sp, FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -553,13 +561,96 @@ fun RailCard(link: Link, onClick: () -> Unit) {
 
 private val Mosaic = listOf(150.dp, 110.dp, 100.dp, 120.dp, 140.dp, 96.dp)
 
+/**
+ * Toast d'erreur du design system : montre chaque message 3,2 s. Les feuilles
+ * modales passent au-dessus de lui : elles gardent leurs messages dans la feuille.
+ */
+@Composable
+fun ErrorToast(errors: kotlinx.coroutines.flow.Flow<String>, modifier: Modifier = Modifier) {
+    var text by remember { mutableStateOf("") }
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(errors) {
+        errors.collectLatest {
+            text = it
+            visible = true
+            kotlinx.coroutines.delay(3200)
+            visible = false
+        }
+    }
+    androidx.compose.animation.AnimatedVisibility(
+        visible,
+        modifier,
+        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.96f),
+        exit = androidx.compose.animation.fadeOut(),
+    ) {
+        Row(
+            Modifier.clip(RoundedCornerShape(18.dp)).background(CoralInk).padding(horizontal = 16.dp, vertical = 12.dp)
+                .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Assertive },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(Icons.Outlined.Close, null, tint = CardColor, modifier = Modifier.size(18.dp))
+            Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = CardColor)
+        }
+    }
+}
+
+/** Calcule la visibilité avec les dossiers du compte et sa tribu (fourni par l'app). */
+class Audiences(private val folders: List<Folder>, private val isPeer: (String) -> Boolean) {
+    fun of(folder: Folder) = Audience.ofFolder(folder, isPeer)
+    fun of(link: Link) = Audience.ofIdea(link, folders.find { it.id == link.folderId }, isPeer)
+}
+
+val LocalAudiences = androidx.compose.runtime.compositionLocalOf { Audiences(emptyList()) { true } }
+
+/** Badge de visibilité (fiche, dossier épinglé) ou pastille ronde `iconOnly` (cartes). */
+@Composable
+fun VisibilityBadge(audience: Audience, modifier: Modifier = Modifier, iconOnly: Boolean = false) {
+    val (bg, ink, icon) = when (audience) {
+        Audience.PRIVATE -> Triple(Sable2, TextSec, Icons.Outlined.Lock)
+        Audience.SHARED -> Triple(Prune, OnDark, Icons.Outlined.Group)
+        Audience.PUBLIC -> Triple(VisPublicBg, VisPublicInk, Icons.Outlined.Public)
+    }
+    if (iconOnly) {
+        Box(
+            modifier.size(26.dp).border(2.dp, CardColor, CircleShape).clip(CircleShape).background(bg)
+                .semantics { contentDescription = audience.label },
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, null, tint = ink, modifier = Modifier.size(14.dp)) }
+    } else {
+        Row(
+            modifier.height(26.dp).clip(CircleShape).background(bg).padding(start = 7.dp, end = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Icon(icon, null, tint = ink, modifier = Modifier.size(14.dp))
+            Text(audience.label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ink, maxLines = 1)
+        }
+    }
+}
+
+/** Pastille d'une carte idée : rien pour une idée Privée, pour ne pas charger les listes. */
+@Composable
+fun IdeaVisibility(link: Link, modifier: Modifier = Modifier) {
+    val audience = LocalAudiences.current.of(link)
+    if (audience != Audience.PRIVATE) VisibilityBadge(audience, modifier, iconOnly = true)
+}
+
 /** Carte de la mosaïque de l'Explorer (2 colonnes décalées). */
 @Composable
-fun MosaicCard(link: Link, index: Int, onClick: () -> Unit, liked: Boolean, onLike: (() -> Unit)?) {
+fun MosaicCard(
+    link: Link, index: Int, onClick: () -> Unit, liked: Boolean, onLike: (() -> Unit)?,
+    /** Dossier de la tribu : coche « C'est fait », état de l'idée et menu à l'appui long (jamais dans Explorer). */
+    done: Boolean = false,
+) {
     val cat = categoryUi(link.category)
-    Column(Modifier.fillMaxWidth().card(RoundedCornerShape(20.dp)).clickable(onClick = onClick)) {
+    val state = ui.doneMeta(link, done)
+    val dimmed = ui.doneDimmed(link, done)
+    Column(Modifier.fillMaxWidth().alpha(if (dimmed) 0.6f else 1f).card(RoundedCornerShape(20.dp)).doneClickable(link, done, onClick)) {
         Box {
             IdeaVisual(link, Mosaic[index % Mosaic.size], iconSize = 40.dp)
+            IdeaVisibility(link, Modifier.align(Alignment.BottomStart).padding(8.dp))
+            if (done) ui.DoneTick(link, Modifier.align(Alignment.BottomEnd))
             if (onLike != null) {
                 Box(
                     Modifier
@@ -577,10 +668,15 @@ fun MosaicCard(link: Link, index: Int, onClick: () -> Unit, liked: Boolean, onLi
             }
         }
         Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(link.title, style = display(15.sp, FontWeight.Bold), maxLines = 3, overflow = TextOverflow.Ellipsis)
-            Text(metaLine(link).ifEmpty { cat.label }, fontSize = 12.sp, color = TextSec)
+            Text(
+                link.title, style = display(15.sp, FontWeight.Bold), maxLines = 3, overflow = TextOverflow.Ellipsis,
+                textDecoration = if (dimmed) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
+            )
+            if (state != null) Text(state.first, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = state.second)
+            else Text(metaLine(link).ifEmpty { cat.label }, fontSize = 12.sp, color = TextSec)
             val author = authorLine(link)
             if (author.isNotEmpty()) Text(author, fontSize = 12.sp, color = TextSec, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            ui.DoneFamiliesChip(link.doneFamilies, small = true)
             if (link.likeCount > 0) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(Icons.Outlined.FavoriteBorder, null, tint = TextSec, modifier = Modifier.size(13.dp))
@@ -591,21 +687,51 @@ fun MosaicCard(link: Link, index: Int, onClick: () -> Unit, liked: Boolean, onLi
     }
 }
 
+/** Toucher : ouvrir l'idée. Appui long, dans un dossier de la tribu : le menu « C'est fait ». */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun Modifier.doneClickable(link: Link, done: Boolean, onClick: () -> Unit): Modifier {
+    val actions = ui.LocalDone.current
+    if (!done || actions == null || !actions.canMark(link)) return clickable(onClick = onClick)
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    return combinedClickable(
+        onClick = onClick,
+        onLongClickLabel = "C'est fait, souvenir, tags",
+        onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); actions.menu = link },
+    )
+}
+
 /** Ligne compacte (listes). */
 @Composable
-fun RowCard(link: Link, onClick: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
+fun RowCard(link: Link, onClick: () -> Unit, done: Boolean = false, trailing: (@Composable () -> Unit)? = null) {
     val cat = categoryUi(link.category)
+    val state = ui.doneMeta(link, done)
+    val dimmed = ui.doneDimmed(link, done)
+    val made = done && link.doneCount > 0
     Row(
-        Modifier.fillMaxWidth().card(RoundedCornerShape(18.dp), 4.dp).clickable(onClick = onClick).padding(10.dp),
+        Modifier.fillMaxWidth().alpha(if (dimmed) 0.6f else 1f).card(RoundedCornerShape(18.dp), 4.dp).doneClickable(link, done, onClick).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        IdeaVisual(link, 56.dp, Modifier.width(56.dp).clip(RoundedCornerShape(14.dp)), iconSize = 24.dp)
-        Column(Modifier.weight(1f)) {
-            Text(link.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ecorce, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(listOf(cat.label, metaLine(link), authorLine(link)).filter { it.isNotEmpty() }.joinToString(" · "), fontSize = 13.sp, color = TextSec, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box {
+            IdeaVisual(link, 56.dp, Modifier.width(56.dp).clip(RoundedCornerShape(14.dp)), iconSize = 24.dp)
+            // Vue liste : la coche d'une idée faite se pose sur la miniature
+            if (made) ui.DoneTick(link, Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 4.dp), small = true)
         }
-        trailing?.invoke() ?: Icon(Icons.Outlined.ChevronRight, null, tint = TextMuted, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                link.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ecorce, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                textDecoration = if (dimmed) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
+            )
+            if (state != null) Text(state.first, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = state.second, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            else Text(listOf(cat.label, metaLine(link), authorLine(link)).filter { it.isNotEmpty() }.joinToString(" · "), fontSize = 13.sp, color = TextSec, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        IdeaVisibility(link)
+        when {
+            trailing != null -> trailing()
+            done && !made -> ui.DoneTick(link)
+            else -> Icon(Icons.Outlined.ChevronRight, null, tint = TextMuted, modifier = Modifier.size(20.dp))
+        }
     }
 }
 

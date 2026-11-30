@@ -1,5 +1,7 @@
 package ui
 
+import androidx.compose.material.icons.outlined.CardGiftcard
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -60,8 +62,20 @@ private fun inDays(n: Int): Long = Calendar.getInstance().apply {
 fun FolderFormScreen(viewModel: LinkViewModel, onBack: () -> Unit, existing: Folder? = null) {
     var draft by remember { mutableStateOf(existing ?: Folder(id = "", name = "", icon = FolderIcon.CAMPING, color = FolderColor.ORANGE, visibility = "PRIVATE")) }
     var tab by remember { mutableStateOf(if (existing != null) 0 else 1) }
+    var confirmReset by remember { mutableStateOf(false) }
+    val resetScope = rememberCoroutineScope()
+    if (confirmReset && existing != null) {
+        ConfirmSheet(
+            "Remettre les réservations à zéro ?",
+            "Les cadeaux redeviennent libres pour tous vos proches.",
+            "Tout remettre à zéro",
+            onConfirm = { confirmReset = false; resetScope.launch { viewModel.resetGifts(existing.id) } },
+            onDismiss = { confirmReset = false },
+        )
+    }
     var error by remember { mutableStateOf<String?>(null) }
     var showDate by remember { mutableStateOf(false) }
+    var confirmPublish by remember { mutableStateOf(false) }
     val children by viewModel.children.collectAsState()
     val allLinks by viewModel.repository.links.collectAsState()
     val inFolder = remember(allLinks, existing) { if (existing == null) emptyList() else allLinks.filter { it.folderId == existing.id } }
@@ -315,15 +329,18 @@ fun FolderFormScreen(viewModel: LinkViewModel, onBack: () -> Unit, existing: Fol
                         // Publier attend la confirmation de l'adresse (un dossier déjà public le reste)
                         val canPublish by viewModel.emailVerified.collectAsState()
                         val locked = !canPublish && !isPublic
+                        // Le serveur ignore la visibilité envoyée par un autre compte que le propriétaire
+                        val notOwner = existing != null && existing.ownerId.isNotBlank() && existing.ownerId != viewModel.currentUserId()
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(false to "Privé", true to "Public").forEach { (pub, label) ->
                                 val on = isPublic == pub
                                 Column(
                                     Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(if (on) CardColor else Sable2)
                                         .border(2.dp, if (on) Ecorce else Color.Transparent, RoundedCornerShape(18.dp))
-                                        .clickable(role = Role.RadioButton, enabled = !(pub && locked)) {
+                                        .clickable(role = Role.RadioButton, enabled = !notOwner && !(pub && locked)) {
                                             // « Partagé » est dérivé des collaborateurs : on le garde tant que le dossier reste privé
-                                            draft = draft.copy(visibility = if (pub) "PUBLIC" else if (existing?.visibility == "SHARED") "SHARED" else "PRIVATE")
+                                            if (pub && !isPublic) confirmPublish = true
+                                            else draft = draft.copy(visibility = if (pub) "PUBLIC" else if (existing?.visibility == "SHARED") "SHARED" else "PRIVATE")
                                         }.padding(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
@@ -335,7 +352,15 @@ fun FolderFormScreen(viewModel: LinkViewModel, onBack: () -> Unit, existing: Fol
                                 }
                             }
                         }
-                        if (locked) PublishLockedNote(Modifier.padding(top = 8.dp))
+                        if (notOwner) Text("Seul le propriétaire du dossier peut changer sa visibilité.", fontSize = 12.sp, color = TextSec, modifier = Modifier.padding(top = 8.dp))
+                        else if (locked) PublishLockedNote(Modifier.padding(top = 8.dp))
+                        if (confirmPublish) {
+                            ConfirmSheet(
+                                data.PublishConfirm.FOLDER_TITLE, data.PublishConfirm.folderText(existing?.let { e -> allLinks.count { data.PublishConfirm.exposedBy(it, e) } } ?: 0), "Publier",
+                                onConfirm = { draft = draft.copy(visibility = "PUBLIC"); confirmPublish = false },
+                                onDismiss = { confirmPublish = false },
+                            )
+                        }
                     }
                 }
 
@@ -387,6 +412,32 @@ fun FolderFormScreen(viewModel: LinkViewModel, onBack: () -> Unit, existing: Fol
                             colors = SwitchDefaults.colors(checkedTrackColor = ink, checkedThumbColor = Color.White, uncheckedTrackColor = Color(0xFFD9C2AE), uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent)
                         )
                     }
+                    // « Offrir une idée » : les proches réservent les idées Cadeau, sans que personne sache qui offre quoi
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardColor)) {
+                        Row(
+                            Modifier.fillMaxWidth().clickable(role = Role.Switch) { draft = draft.copy(giftReservations = !draft.giftReservations) }.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(Icons.Outlined.CardGiftcard, null, tint = CategoryPalettes["CADEAU"]?.icon ?: Terracotta, modifier = Modifier.size(20.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("C'est une liste de cadeaux", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ecorce)
+                                Text("Avec le lien du dossier, vos proches disent « Je l'offre » sur une idée Cadeau. Personne ne voit qui offre quoi.", fontSize = 12.sp, color = TextSec)
+                            }
+                            Switch(
+                                checked = draft.giftReservations,
+                                onCheckedChange = { draft = draft.copy(giftReservations = it) },
+                                colors = SwitchDefaults.colors(checkedTrackColor = ink, checkedThumbColor = Color.White, uncheckedTrackColor = Color(0xFFD9C2AE), uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent)
+                            )
+                        }
+                        if (existing?.giftReservations == true) {
+                            HorizontalDivider(color = Sable2)
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Les réservations restent jusqu'à ce que vous les effaciez.", fontSize = 12.sp, color = TextSec, modifier = Modifier.weight(1f))
+                                TextButton(onClick = { confirmReset = true }) { Text("Tout remettre à zéro", color = TerracottaDark, fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
+                            }
+                        }
+                    }
                 }
             }
             error?.let { Text(it, color = CoralInk, fontSize = 14.sp) }
@@ -398,26 +449,13 @@ fun FolderFormScreen(viewModel: LinkViewModel, onBack: () -> Unit, existing: Fol
     }
 
     if (showDate) {
-        val state = rememberDatePickerState(initialSelectedDateMillis = (draft.keyDate.takeIf { it > 0 } ?: System.currentTimeMillis()).let { local ->
-            // Le sélecteur travaille en minuit UTC
-            val c = Calendar.getInstance().apply { timeInMillis = local }
-            Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply { clear(); set(c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)) }.timeInMillis
-        })
-        DatePickerDialog(
-            onDismissRequest = { showDate = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let { utc ->
-                        val day = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply { timeInMillis = utc }
-                        draft = draft.copy(keyDate = Calendar.getInstance().apply {
-                            clear(); set(day.get(Calendar.YEAR), day.get(Calendar.MONTH), day.get(Calendar.DAY_OF_MONTH))
-                        }.timeInMillis)
-                    }
-                    showDate = false
-                }) { Text("Valider", color = Terracotta, fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = { TextButton(onClick = { showDate = false }) { Text("Annuler", color = Ecorce) } }
-        ) { DatePicker(state) }
+        DateWheelSheet(
+            title = if (draft.keyDateType == "anniv") "Date de l'anniversaire" else "Date clé",
+            kind = if (draft.keyDateType == "anniv") data.DateWheel.Kind.ANNIV else data.DateWheel.Kind.KEY,
+            value = draft.keyDate,
+            onConfirm = { draft = draft.copy(keyDate = it) },
+            onDismiss = { showDate = false },
+        )
     }
 }
 
