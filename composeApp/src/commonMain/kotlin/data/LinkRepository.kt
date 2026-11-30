@@ -12,8 +12,12 @@ class LinkRepository(private val storage: Storage? = null) {
     private val _folders = MutableStateFlow<List<Folder>>(emptyList())
     val folders: StateFlow<List<Folder>> = _folders.asStateFlow()
 
-    private val _tags = MutableStateFlow<List<String>>(emptyList())
-    val tags: StateFlow<List<String>> = _tags.asStateFlow()
+    private val tagJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+    private val _tagSets = MutableStateFlow<List<TagSet>>(
+        storage?.loadTagSets()?.let { runCatching { tagJson.decodeFromString<List<TagSet>>(it) }.getOrNull() }.orEmpty()
+    )
+    /** Tags par catégorie de la tribu (vide : listes de départ, voir TagSets.setFor), gardés pour le hors-ligne. */
+    val tagSets: StateFlow<List<TagSet>> = _tagSets.asStateFlow()
 
     private val _children = MutableStateFlow<List<Child>>(emptyList())
     val children: StateFlow<List<Child>> = _children.asStateFlow()
@@ -23,13 +27,6 @@ class LinkRepository(private val storage: Storage? = null) {
             _links.value = it.loadLinks()
             _folders.value = it.loadFolders()
             _children.value = it.loadChildren()
-            // Tags : union des tags sauvegardés + tags présents dans les liens existants
-            val savedTags = it.loadTags().toMutableSet()
-            _links.value.flatMap { link -> link.tags }.forEach { tag ->
-                savedTags.add(tag.trim().lowercase())
-            }
-            _tags.value = savedTags.sorted()
-            if (savedTags.isNotEmpty()) storage.saveTags(_tags.value)
         }
     }
 
@@ -68,7 +65,6 @@ class LinkRepository(private val storage: Storage? = null) {
         storage?.saveLinks(links)
         storage?.saveFolders(folders)
         storage?.saveChildren(children)
-        links.flatMap { it.tags }.forEach { addTag(it) }
     }
 
     /** Idée créée ici et reçue par le serveur : elle prend l'identifiant du serveur. */
@@ -138,7 +134,6 @@ class LinkRepository(private val storage: Storage? = null) {
     fun addLink(link: Link) {
         _links.value = _links.value + link
         storage?.saveLinks(_links.value)
-        link.tags.forEach { addTag(it) }
     }
 
     fun deleteLink(id: String) {
@@ -150,7 +145,6 @@ class LinkRepository(private val storage: Storage? = null) {
     fun updateLink(updated: Link) {
         _links.value = _links.value.map { if (it.id == updated.id) updated else it }
         storage?.saveLinks(_links.value)
-        updated.tags.forEach { addTag(it) }
     }
 
     fun addFolder(folder: Folder) {
@@ -170,17 +164,27 @@ class LinkRepository(private val storage: Storage? = null) {
         storage?.saveFolders(_folders.value)
     }
 
-    fun addTag(tag: String) {
-        val trimmed = tag.trim().lowercase()
-        if (trimmed.isNotEmpty() && !_tags.value.contains(trimmed)) {
-            _tags.value = (_tags.value + trimmed).sorted()
-            storage?.saveTags(_tags.value)
-        }
+    /** Listes reçues du serveur. */
+    fun setTagSets(sets: List<TagSet>) {
+        _tagSets.value = sets
+        storage?.saveTagSets(tagJson.encodeToString(sets))
     }
 
-    fun deleteTag(tag: String) {
-        _tags.value = _tags.value.filter { it != tag }
-        storage?.saveTags(_tags.value)
+    /** Une liste modifiée (réglages, renommage) remplace la précédente. */
+    fun setTagSet(set: TagSet) = setTagSets(_tagSets.value.filter { it.category != set.category } + set)
+
+    /**
+     * Tags posés sur une idée qui ne sont pas dans la liste de sa catégorie
+     * (« Autre », hors ligne) : ajoutés aussitôt, comme le fera le serveur.
+     */
+    fun seeTags(category: LinkCategory, tags: List<String>, me: String?) {
+        val set = TagSets.setFor(_tagSets.value, category)
+        val missing = tags.mapNotNull { t ->
+            val key = TagSets.key(t)
+            if (key.isEmpty() || set.tags.any { it.key == key }) null
+            else TagEntry(key, TagSets.cleanLabel(t).ifEmpty { key.replace("-", " ") }, addedBy = me.orEmpty())
+        }.distinctBy { it.key }
+        if (missing.isNotEmpty()) setTagSet(set.copy(tags = set.tags + missing, customized = true))
     }
 
     fun addChild(child: Child) {
@@ -203,7 +207,7 @@ class LinkRepository(private val storage: Storage? = null) {
         _links.value = emptyList()
         _folders.value = emptyList()
         _children.value = emptyList()
-        _tags.value = emptyList()
+        _tagSets.value = emptyList()
         _pending.value = PendingChanges()
         storage?.savePending(PendingChanges())
         _liked.value = emptyList()
@@ -211,7 +215,7 @@ class LinkRepository(private val storage: Storage? = null) {
         storage?.saveLinks(emptyList())
         storage?.saveFolders(emptyList())
         storage?.saveChildren(emptyList())
-        storage?.saveTags(emptyList())
+        storage?.saveTagSets("[]")
         shopping.clear()
     }
 

@@ -489,6 +489,54 @@ class AuthenticatedApiClient(
             json.decodeFromString<ShoppingResponse>(body).list
         }
 
+    // Tags par catégorie (data/TagSets.kt) : listes de la tribu, modifiées en ligne seulement
+    @Serializable
+    private data class TagSetsResponse(val sets: List<TagSet> = emptyList())
+    @Serializable
+    private data class TagSetResponse(val set: TagSet? = null)
+    @Serializable
+    private data class TagEntryIn(val key: String = "", val label: String, val hidden: Boolean = false)
+    @Serializable
+    private data class UpdateTagSetRequest(val tags: List<TagEntryIn> = emptyList(), val reset: Boolean = false)
+    @Serializable
+    private data class RenameTagRequest(val from: String, val to: String)
+    @Serializable
+    data class RenameTagResponse(val set: TagSet? = null, val merged: Boolean = false, val updatedLinks: Int = 0)
+    @Serializable
+    private data class SuggestTagsRequest(val category: String, val title: String, val description: String, val hints: List<String> = emptyList())
+    @Serializable
+    private data class SuggestTagsResponse(val keys: List<String> = emptyList())
+
+    private fun categoryPath(c: LinkCategory) = "LINK_CATEGORY_${c.name}"
+
+    suspend fun getTagSets(): List<TagSet> =
+        request("/v1/tag-sets", "GET") { json.decodeFromString<TagSetsResponse>(it).sets }
+
+    /** La liste complète, dans l'ordre ; une entrée sans clé est un ajout. */
+    suspend fun updateTagSet(category: LinkCategory, tags: List<TagEntry>): TagSet =
+        request(
+            "/v1/tag-sets/${categoryPath(category)}", "PUT",
+            json.encodeToString(UpdateTagSetRequest.serializer(), UpdateTagSetRequest(tags.map { TagEntryIn(it.key, it.label, it.hidden) })),
+        ) { json.decodeFromString<TagSetResponse>(it).set ?: TagSets.starter(category) }
+
+    /** Revenir aux tags de départ ; les idées gardent leurs tags. */
+    suspend fun resetTagSet(category: LinkCategory): TagSet =
+        request("/v1/tag-sets/${categoryPath(category)}", "PUT", json.encodeToString(UpdateTagSetRequest.serializer(), UpdateTagSetRequest(reset = true))) {
+            json.decodeFromString<TagSetResponse>(it).set ?: TagSets.starter(category)
+        }
+
+    /** Change le mot d'un tag (et sur les idées de la tribu) ; vers un tag existant, les réunit. */
+    suspend fun renameTag(category: LinkCategory, from: String, to: String): RenameTagResponse =
+        request("/v1/tag-sets/${categoryPath(category)}/rename", "POST", json.encodeToString(RenameTagRequest.serializer(), RenameTagRequest(from, to))) {
+            json.decodeFromString<RenameTagResponse>(it)
+        }
+
+    /** Deux tags au plus de la liste de la tribu, à cocher d'office. */
+    suspend fun suggestTags(category: LinkCategory, title: String, description: String): List<String> =
+        request("/v1/tags/suggest", "POST", json.encodeToString(SuggestTagsRequest.serializer(), SuggestTagsRequest(categoryPath(category), title, description))) {
+            json.decodeFromString<SuggestTagsResponse>(it).keys
+        }
+
     // « C'est fait » : marquer une idée comme faite et garder un souvenir (data/Done.kt)
     private fun doneResult(body: String): DoneResult = json.decodeFromString(body)
 

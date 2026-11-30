@@ -8,8 +8,9 @@ interface Storage {
     fun loadLinks(): List<Link>
     fun saveFolders(folders: List<Folder>)
     fun loadFolders(): List<Folder>
-    fun saveTags(tags: List<String>)
-    fun loadTags(): List<String>
+    /** Tags par catégorie de la tribu (data/TagSets.kt), en JSON, pour le hors-ligne. */
+    fun saveTagSets(json: String) {}
+    fun loadTagSets(): String? = null
     fun saveChildren(children: List<Child>)
     fun loadChildren(): List<Child>
     fun saveToken(token: String)

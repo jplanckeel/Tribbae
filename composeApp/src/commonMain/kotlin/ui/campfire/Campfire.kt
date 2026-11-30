@@ -696,7 +696,7 @@ fun Modifier.doneClickable(link: Link, done: Boolean, onClick: () -> Unit): Modi
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     return combinedClickable(
         onClick = onClick,
-        onLongClickLabel = "Marquer comme fait, ou retirer",
+        onLongClickLabel = "C'est fait, souvenir, tags",
         onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); actions.menu = link },
     )
 }

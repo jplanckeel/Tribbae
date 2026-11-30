@@ -107,23 +107,30 @@ fun ExploreScreen(
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val children by viewModel.children.collectAsState()
 
-    val allTags = remember(links) {
-        links.flatMap { it.tags }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(20).map { it.key }
+    // Une catégorie choisie : ses tags de départ (les mêmes pour toutes les familles),
+    // avec leur nombre dans la communauté ; le filtre est fait par le serveur
+    LaunchedEffect(category) { tags = emptySet() }
+    val communityTags by produceState(emptyList<data.ApiClient.CommunityTag>(), category) {
+        value = category?.let { c -> runCatching { viewModel.apiClient.communityTags(c) }.getOrNull() }.orEmpty()
+    }
+    val tagged by produceState<List<Link>?>(null, category, tags) {
+        value = null
+        value = category?.takeIf { tags.isNotEmpty() }?.let { viewModel.communityLinksWithTags(it, tags.toList()) }
     }
 
     val myLinks by viewModel.repository.links.collectAsState()
     val mine = remember(myLinks, query) { data.IdeaSearch.mine(myLinks, query) }
 
-    val list = remember(links, query, category, ages, tags, minRating, budget, sort, mine) {
+    val list = remember(links, tagged, query, category, ages, tags, minRating, budget, sort, mine) {
         val bands = AGES.filter { it.key in ages }
         // Ses propres idées publiques ne figurent qu'une fois, dans « Dans vos idées »
         val mineIds = mine.map { it.id }.toSet()
-        links.filter { l ->
+        (tagged ?: links).filter { l ->
             l.id !in mineIds && (query.isBlank() || listOf(l.title, l.description, l.location, l.ownerDisplayName).any { it.contains(query, true) } ||
                 l.tags.any { it.contains(query, true) }) &&
                 (category == null || l.category == category) &&
                 (bands.isEmpty() || bands.any { matchesAge(l.ageRange, it.min, it.max) }) &&
-                (tags.isEmpty() || tags.all { it in l.tags }) &&
+                (tags.isEmpty() || tagged != null || tags.all { it in l.tags }) &&
                 l.rating >= minRating &&
                 budget.let { max -> max == null || priceValue(l.price)?.let { if (max == 0) it == 0.0 else it < max } == true }
         }.let { f ->
@@ -202,6 +209,19 @@ fun ExploreScreen(
                 Pill("Tout", category == null, { category = null })
                 CategoryOrder.forEach { c ->
                     Pill(c.plural, category == c.category, { category = if (category == c.category) null else c.category }, idleBg = c.bg, idleFg = c.ink)
+                }
+            }
+
+            if (category != null && communityTags.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Pill("Toutes", tags.isEmpty(), { tags = emptySet() })
+                    communityTags.forEach { t ->
+                        val on = t.key in tags
+                        Pill(if (on) t.label else "${t.label}  ${t.count}", on, { tags = if (on) tags - t.key else tags + t.key })
+                    }
                 }
             }
 
@@ -301,11 +321,6 @@ fun ExploreScreen(
                 }
                 FilterGroup("Note minimale") {
                     listOf(0, 3, 4, 5).forEach { r -> Pill(if (r == 0) "Toutes" else "$r ★ et +", minRating == r, { minRating = r }) }
-                }
-                if (allTags.isNotEmpty()) {
-                    FilterGroup("Tags populaires") {
-                        allTags.forEach { t -> Pill("#$t", t in tags, { tags = if (t in tags) tags - t else tags + t }, idleBg = Sable2, idleFg = TextSec) }
-                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CampButton("Réinitialiser", {

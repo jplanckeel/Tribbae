@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -28,6 +29,7 @@ import data.Folder
 import data.FolderStyle
 import data.Link
 import data.LinkCategory
+import data.TagSets
 import ui.campfire.*
 
 /** Dossier : bandeau à sa couleur, membres, actions, idées en mosaïque. */
@@ -59,7 +61,13 @@ fun FolderDetailScreen(
     var showSort by remember { mutableStateOf(false) }
     val progress = remember(inFolder, folder.giftReservations) { data.Done.folderProgress(inFolder, folder.giftReservations) }
     val counts = remember(inFolder) { data.Done.counts(inFolder) }
-    val shown = remember(items, filter) { items.filter { data.Done.matches(it, filter) } }
+    // Ligne de tags (« catégorie|clé », plusieurs = toutes présentes), puis filtre « C'est fait »
+    val tagSets = viewModel?.tagSets?.collectAsState()?.value.orEmpty()
+    var tagIds by remember(folder.id) { mutableStateOf(emptyList<String>()) }
+    val tagged = remember(items, tagIds, tagSets) { TagSets.filter(items, tagIds, tagSets) }
+    val onlyCategory = if (!tagged.mixed) items.firstOrNull()?.category else null
+    val tagNav = LocalTagNav.current
+    val shown = remember(tagged, filter) { tagged.links.filter { data.Done.matches(it, filter) } }
     val asking = done?.let { d -> items.firstOrNull { data.Done.awaitingConfirmation(it, now) && d.canMark(it) } }
     val children = viewModel?.children?.collectAsState()?.value.orEmpty()
     var showMenu by remember { mutableStateOf(false) }
@@ -101,8 +109,17 @@ fun FolderDetailScreen(
                 CampButton("Personnaliser", onEdit, kind = ButtonKind.Ghost, icon = Icons.Outlined.Edit, height = 40.dp)
             }
         },
-        beforeIdeas = if (done != null && items.isNotEmpty()) {
+        beforeIdeas = if (items.isNotEmpty() && (done != null || tagged.chips.isNotEmpty())) {
             {
+                TagFilterRow(
+                    tagged,
+                    onToggle = { c -> tagIds = if (c.active) tagIds - c.id else tagged.active + c.id },
+                    onClear = { tagIds = emptyList() },
+                    noun = onlyCategory?.let { categoryUi(it).let { c -> c.label.lowercase() to c.plural.lowercase() } } ?: ("idée" to "idées"),
+                    allLabel = if (tagged.mixed) "Tout" else "Toutes",
+                    onEdit = if (canEdit && onlyCategory != null) { { tagNav.editor(onlyCategory) } } else null,
+                )
+                if (done != null) {
                 asking?.let { DonePromptBanner(it) }
                 progress?.let { DoneProgressRing(it) }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -131,10 +148,11 @@ fun FolderDetailScreen(
                         if (filter == data.Done.Filter.TODO) "Il est temps de trouver de nouvelles idées." else "Touchez la coche d'une idée quand c'est fait.",
                     )
                 }
+                }
             }
         } else null,
         doneUi = done != null,
-        links = if (done != null) shown else items,
+        links = if (done != null) shown else tagged.links,
         emptyTitle = "Ce dossier attend ses premières idées",
         emptyText = if (canEdit) "Ajoutez un lien, une recette, une sortie… ou laissez l'IA le remplir." else null,
         onLinkClick = { id ->
@@ -286,6 +304,9 @@ fun PublicFolderScreen(
 fun CategoryDetailScreen(
     category: LinkCategory?,
     links: List<Link>,
+    /** Clé d'un tag à filtrer d'emblée (toucher un tag sur une fiche). */
+    initialTag: String? = null,
+    viewModel: viewmodel.LinkViewModel? = null,
     onBack: () -> Unit,
     onLinkClick: (Link) -> Unit,
     onSaveLink: (Link) -> Unit,
@@ -293,6 +314,15 @@ fun CategoryDetailScreen(
     onExplore: () -> Unit = {},
 ) {
     val cat = category?.let { categoryUi(it) }
+    val tagSets = viewModel?.tagSets?.collectAsState()?.value.orEmpty()
+    val tagNav = LocalTagNav.current
+    // Tags choisis (« catégorie|clé »), gardés à la rotation
+    var selected by rememberSaveable(category) {
+        mutableStateOf(if (category != null && initialTag != null) TagSets.chipId(category, initialTag) else "")
+    }
+    val ids = selected.split("\n").filter { it.isNotEmpty() }
+    val sorted = remember(links) { links.sortedByDescending { it.createdAt.ifEmpty { it.updatedAt } } }
+    val tagged = remember(sorted, selected, tagSets) { TagSets.filter(sorted, ids, tagSets) }
     CollectionScaffold(
         // « Nos recettes » : Explorer garde « Recettes » pour les idées de la communauté
         title = cat?.let { if (it.plural == "Déco") "Notre déco" else "Nos ${it.plural.lowercase()}" } ?: "Non rangées",
@@ -305,7 +335,31 @@ fun CategoryDetailScreen(
             CampButton("Ajouter", onAdd, icon = Icons.Outlined.Add, height = 40.dp)
             if (cat != null) CampButton("Voir la communauté", onExplore, kind = ButtonKind.Ghost, icon = Icons.Outlined.Explore, height = 40.dp)
         },
-        links = links.sortedByDescending { it.createdAt.ifEmpty { it.updatedAt } },
+        beforeIdeas = when {
+            tagged.chips.isNotEmpty() -> {
+                {
+                    TagFilterRow(
+                        tagged,
+                        onToggle = { c -> selected = (if (c.active) ids - c.id else tagged.active + c.id).joinToString("\n") },
+                        onClear = { selected = "" },
+                        noun = cat?.let { it.label.lowercase() to it.plural.lowercase() } ?: ("idée" to "idées"),
+                        allLabel = if (tagged.mixed) "Tout" else "Toutes",
+                        onEdit = category?.let { c -> { tagNav.editor(c) } },
+                    )
+                }
+            }
+            cat != null && links.isNotEmpty() -> {
+                {
+                    Text(
+                        "Cochez des tags sur vos ${cat.plural.lowercase()} pour les retrouver ici d'un geste. Voir les tags",
+                        fontSize = 14.sp, color = TextSec,
+                        modifier = Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) { tagNav.editor(category) },
+                    )
+                }
+            }
+            else -> null
+        },
+        links = tagged.links,
         emptyTitle = if (cat != null) "Aucune ${cat.label.lowercase()} pour l'instant" else "Tout est rangé !",
         emptyText = null,
         onLinkClick = { id -> links.find { it.id == id }?.let(onLinkClick) },
@@ -415,6 +469,7 @@ private fun CollectionScaffold(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
+            beforeIdeas?.invoke()
             Ideas(links, "grid", emptyTitle, emptyText, onLinkClick, onFavorite)
         }
     }

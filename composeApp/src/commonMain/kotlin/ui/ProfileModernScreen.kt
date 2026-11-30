@@ -303,6 +303,7 @@ private fun TribeContent(
     if (showSettings) {
         androidx.activity.compose.BackHandler(enabled = LocalTabActive.current) { showSettings = false }
         val me = tribe?.members?.find { it.userId == userId }
+        val tagNav = LocalTagNav.current
         SettingsScreen(
             SettingsState(
                 name = name,
@@ -322,6 +323,7 @@ private fun TribeContent(
                 onChildren = { showSettings = false; tab = 0 },
                 onFollowing = { showFollowing = true },
                 onBlocked = { showBlocked = true },
+                onTags = tagNav.sets,
                 onShopping = onOpenShopping,
                 onApps = { showApps = true },
                 onPassword = { if (accountEmail != null) showPassword = true else dataMessage = "Adresse du compte introuvable, réessayez dans un instant." },
