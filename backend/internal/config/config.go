@@ -55,6 +55,11 @@ type Config struct {
 	BingSiteVerification   string
 	SiteSameAs             []string
 	IndexNowKey            string
+	// AndroidCertFingerprints : empreintes SHA-256 des certificats de l'app
+	// Android (clé de signature Play, clé d'importation), publiées dans
+	// /.well-known/assetlinks.json pour qu'Android ouvre les liens du site dans
+	// l'app. Vide : le fichier répond 404.
+	AndroidCertFingerprints []string
 }
 
 // insecureJWTSecret est la valeur d'exemple de .env.example : elle n'est
@@ -92,6 +97,7 @@ func Load() *Config {
 	cfg.BingSiteVerification = getEnv("BING_SITE_VERIFICATION", "")
 	cfg.SiteSameAs = splitList(getEnv("SITE_SAME_AS", ""))
 	cfg.IndexNowKey = getEnv("INDEXNOW_KEY", "")
+	cfg.AndroidCertFingerprints = splitList(os.Getenv("ANDROID_CERT_FINGERPRINTS"))
 	return cfg
 }
 
