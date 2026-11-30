@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"log"
+	"slices"
 	"time"
 
+	"github.com/tribbae/backend/internal/tags"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -48,6 +50,9 @@ type Link struct {
 	// rappel d'une sortie passée. Update ne touche pas ces champs.
 	Redo                bool `bson:"redo,omitempty"                  json:"redo,omitempty"`
 	DonePromptDismissed bool `bson:"done_prompt_dismissed,omitempty" json:"done_prompt_dismissed,omitempty"`
+
+	// tagLabels : tags reçus, avec leur libellé (sanitize) ; non enregistré
+	tagLabels []tags.Tag
 }
 
 // CreatedViaMCP marque les idées ajoutées par le serveur MCP.
@@ -70,6 +75,25 @@ type Service struct {
 	mirror      ImageMirror
 	// publicChanged : une page publique d'idée a changé (moteurs de recherche, IndexNow)
 	publicChanged func(paths ...string)
+	// tagsSeen : tags posés sur une idée, ajoutés à la liste de la tribu s'ils n'y sont pas
+	tagsSeen func(ctx context.Context, userID, category string, ts []tags.Tag) error
+}
+
+// SetTagsSeen branche les listes de tags par catégorie (tags.Service.Ensure).
+func (s *Service) SetTagsSeen(f func(ctx context.Context, userID, category string, ts []tags.Tag) error) {
+	s.tagsSeen = f
+}
+
+// seeTags : un tag posé sur une idée rejoint la liste de sa catégorie pour la
+// tribu (« Autre » à l'ajout, application hors ligne). Un échec ne fait pas
+// échouer l'enregistrement de l'idée.
+func (s *Service) seeTags(ctx context.Context, userID string, l *Link) {
+	if s.tagsSeen == nil || len(l.tagLabels) == 0 {
+		return
+	}
+	if err := s.tagsSeen(ctx, userID, l.Category, l.tagLabels); err != nil {
+		log.Printf("link: tags of %s: %v", l.ID.Hex(), err)
+	}
 }
 
 // SetPublicChange branche la notification des pages publiques modifiées
@@ -346,6 +370,7 @@ func (s *Service) Create(ctx context.Context, ownerID string, l *Link) (*Link, e
 	if _, err := s.col.InsertOne(ctx, l); err != nil {
 		return nil, err
 	}
+	s.seeTags(ctx, ownerID, l)
 	s.notifyPublic(l.ID, l.Visibility == "public")
 	// Image d'Instagram, Facebook, TikTok : copiée avant qu'elle n'expire
 	if ExpiringImage(l.ImageURL) {
@@ -531,6 +556,8 @@ func (s *Service) Update(ctx context.Context, linkID, userID string, l *Link) (*
 	if _, err := s.col.UpdateOne(ctx, bson.M{"_id": id}, update); err != nil {
 		return nil, err
 	}
+	l.ID = id
+	s.seeTags(ctx, userID, l)
 	// Idée sans image dont l'adresse change (ou dont l'image est retirée) :
 	// on cherche aussitôt l'image de la page, en arrière-plan
 	if l.ImageURL == "" && l.URL != "" && (l.URL != existing.URL || existing.ImageURL != "") {
@@ -746,7 +773,7 @@ func (s *Service) ToggleFavorite(ctx context.Context, linkID, ownerID string) (b
 }
 
 // ListCommunity retourne les idées publiées (visibility="public"), d'une catégorie ou de toutes
-func (s *Service) ListCommunity(ctx context.Context, category string, limit int32) ([]*Link, error) {
+func (s *Service) ListCommunity(ctx context.Context, category string, limit int32, tagFilter ...string) ([]*Link, error) {
 	if limit <= 0 {
 		limit = 6
 	}
@@ -757,6 +784,16 @@ func (s *Service) ListCommunity(ctx context.Context, category string, limit int3
 	filter := bson.M{"visibility": "public"}
 	if category != "" {
 		filter["category"] = category
+		// Tags de départ seulement : les autres sont propres à chaque tribu
+		var keys []string
+		for _, t := range tagFilter {
+			if k := tags.Key(t); tags.IsStarter(category, k) && !slices.Contains(keys, k) {
+				keys = append(keys, k)
+			}
+		}
+		if len(keys) > 0 {
+			filter["tags"] = bson.M{"$all": keys}
+		}
 	}
 
 	// Les plus récemment modifiées d'abord : au-delà de la limite, ce sont les

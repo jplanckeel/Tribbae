@@ -68,6 +68,7 @@ import data.AddFlow
 import data.Folder
 import data.Link
 import data.LinkCategory
+import data.TagSets
 import data.LinkPreview
 import data.PublishConfirm
 import data.AgeRanges
@@ -89,10 +90,10 @@ private enum class LinkRead { Idle, Loading, Done, Failed }
 /** Brouillon de l'idée en cours d'ajout. */
 private data class Draft(
     val title: String = "", val url: String = "", val description: String = "",
-    val category: LinkCategory = LinkCategory.IDEE, val imageUrl: String = "",
+    val category: LinkCategory = LinkCategory.DEFAULT, val imageUrl: String = "",
     val price: String = "", val location: String = "", val eventDate: Long? = null,
     val ingredients: List<String> = emptyList(), val ageRange: String = "", val isPublic: Boolean = false,
-    val servings: Int = 0,
+    val servings: Int = 0, val tags: List<String> = emptyList(),
 )
 
 /** Brouillon passé au formulaire complet (« Plus de détails »). */
@@ -100,7 +101,7 @@ data class AddDraft(
     val url: String?, val title: String?, val category: LinkCategory, val folderId: String?,
     val ingredients: List<String>, val description: String, val imageUrl: String, val price: String,
     val location: String, val eventDate: Long?, val ageRange: String, val isPublic: Boolean,
-    val servings: Int = 0,
+    val servings: Int = 0, val tags: List<String> = emptyList(),
 )
 
 private val SPRING = spring<Float>(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow)
@@ -126,6 +127,11 @@ fun AddFlowSheet(
     var mode by remember { mutableStateOf(Mode.Link) }
     var draft by remember { mutableStateOf(Draft()) }
     var catChosen by remember { mutableStateOf(false) }
+    // Tags : les suggestions d'après le titre sont cochées tant qu'on n'y touche pas
+    var tagsTouched by remember { mutableStateOf(false) }
+    val tagSets by viewModel.tagSets.collectAsState()
+    val suggestedTags = rememberTagSuggestions(viewModel, draft.category, draft.title, draft.description, enabled = step == AddStep.Sort)
+    val tags = TagSets.withSuggested(draft.tags, suggestedTags, tagsTouched)
     var folderId by remember { mutableStateOf(presetFolderId) }
     var folderPicked by remember { mutableStateOf(presetFolderId != null) }
     var status by remember { mutableStateOf(LinkRead.Idle) }
@@ -194,7 +200,7 @@ fun AddFlowSheet(
         if (!confirmed && !draft.isPublic && AddFlow.exposesIdeas(folder, viewModel.currentUserId())) { confirmFolder = true; return }
         created = viewModel.addLink(
             title = title, url = draft.url, description = draft.description, category = draft.category,
-            folderId = folderId, tags = emptyList(), ageRange = draft.ageRange, location = draft.location, price = draft.price,
+            folderId = folderId, tags = tags, ageRange = draft.ageRange, location = draft.location, price = draft.price,
             eventDate = draft.eventDate, imageUrl = draft.imageUrl, ingredients = draft.ingredients,
             visibility = if (draft.isPublic) "public" else "private", servings = draft.servings,
         )
@@ -202,7 +208,7 @@ fun AddFlowSheet(
     }
 
     fun again() {
-        draft = Draft(); catChosen = false; folderId = presetFolderId; folderPicked = presetFolderId != null
+        draft = Draft(); catChosen = false; tagsTouched = false; folderId = presetFolderId; folderPicked = presetFolderId != null
         status = LinkRead.Idle; created = null; error = null; step = AddStep.Choose
     }
 
@@ -240,7 +246,13 @@ fun AddFlowSheet(
                         AddStep.Sort -> SortStep(
                             viewModel, draft, mode, suggestions, folder, folderId, folders.size, error,
                             onDraft = { draft = it; error = null },
-                            onCategory = { draft = draft.copy(category = it); catChosen = true },
+                            onCategory = {
+                                // Un tag qui existe aussi dans la nouvelle catégorie reste coché
+                                draft = draft.copy(category = it, tags = TagSets.carry(tags.map(TagSets::key), TagSets.setFor(tagSets, it)))
+                                catChosen = true
+                            },
+                            tags = tags, suggestedTags = suggestedTags, tagSets = tagSets, links = links,
+                            onTags = { tagsTouched = true; draft = draft.copy(tags = it) },
                             onFolder = { folderId = it },
                             onPicker = { picker = true },
                             onMore = {
@@ -249,7 +261,7 @@ fun AddFlowSheet(
                                     category = draft.category, folderId = folderId, ingredients = draft.ingredients,
                                     description = draft.description, imageUrl = draft.imageUrl, price = draft.price,
                                     location = draft.location, eventDate = draft.eventDate, ageRange = draft.ageRange,
-                                    isPublic = draft.isPublic, servings = draft.servings,
+                                    isPublic = draft.isPublic, servings = draft.servings, tags = tags,
                                 ))
                             },
                         )
@@ -533,6 +545,7 @@ private fun SortStep(
     viewModel: LinkViewModel, draft: Draft, mode: Mode, suggestions: List<AddFlow.Suggestion>, folder: Folder?, folderId: String?,
     folderTotal: Int, error: String?,
     onDraft: (Draft) -> Unit, onCategory: (LinkCategory) -> Unit, onFolder: (String?) -> Unit, onPicker: () -> Unit, onMore: () -> Unit,
+    tags: List<String>, suggestedTags: List<String>, tagSets: List<data.TagSet>, links: List<Link>, onTags: (List<String>) -> Unit,
 ) {
     Text("Où on la range ?", style = display(26.sp))
 
@@ -591,6 +604,8 @@ private fun SortStep(
         }
     }
 
+    TagPicker(draft.category, tags, onTags, tagSets, links, suggestedTags)
+
     // Sans eux, la recette n'arrive pas dans la liste de courses
     if (draft.category == LinkCategory.RECETTE) {
         var ingredientsText by remember { mutableStateOf(draft.ingredients.joinToString("\n")) }
@@ -648,7 +663,7 @@ private fun SortStep(
         }
     }
 
-    Text("Plus de détails (date, prix, lieu, tags…)", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Terracotta, modifier = Modifier.clickable(role = Role.Button, onClick = onMore).padding(vertical = 4.dp))
+    Text("Plus de détails (date, prix, lieu…)", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Terracotta, modifier = Modifier.clickable(role = Role.Button, onClick = onMore).padding(vertical = 4.dp))
     error?.let { Text(it, color = CoralInk, fontSize = 14.sp) }
 }
 

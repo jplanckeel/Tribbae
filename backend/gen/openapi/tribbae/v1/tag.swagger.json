@@ -1,0 +1,437 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "tribbae/v1/tag.proto",
+    "version": "version not set"
+  },
+  "tags": [
+    {
+      "name": "TagService"
+    }
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "paths": {
+    "/v1/community/tags": {
+      "get": {
+        "summary": "Explorer : filtre sur les tags de départ seulement (les mêmes pour tous)",
+        "operationId": "TagService_GetCommunityTags",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetCommunityTagsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "category",
+            "description": " - LINK_CATEGORY_IDEE: Fusionnée dans Activité : lue et convertie en LINK_CATEGORY_ACTIVITE par le\nserveur (anciennes versions de l'app), jamais renvoyée.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "LINK_CATEGORY_UNSPECIFIED",
+              "LINK_CATEGORY_IDEE",
+              "LINK_CATEGORY_CADEAU",
+              "LINK_CATEGORY_ACTIVITE",
+              "LINK_CATEGORY_EVENEMENT",
+              "LINK_CATEGORY_RECETTE",
+              "LINK_CATEGORY_LIVRE",
+              "LINK_CATEGORY_DECORATION"
+            ],
+            "default": "LINK_CATEGORY_UNSPECIFIED"
+          }
+        ],
+        "tags": [
+          "TagService"
+        ]
+      }
+    },
+    "/v1/tag-sets": {
+      "get": {
+        "operationId": "TagService_GetTagSets",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetTagSetsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "tags": [
+          "TagService"
+        ]
+      }
+    },
+    "/v1/tag-sets/{category}": {
+      "put": {
+        "operationId": "TagService_UpdateTagSet",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UpdateTagSetResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "category",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "enum": [
+              "LINK_CATEGORY_UNSPECIFIED",
+              "LINK_CATEGORY_IDEE",
+              "LINK_CATEGORY_CADEAU",
+              "LINK_CATEGORY_ACTIVITE",
+              "LINK_CATEGORY_EVENEMENT",
+              "LINK_CATEGORY_RECETTE",
+              "LINK_CATEGORY_LIVRE",
+              "LINK_CATEGORY_DECORATION"
+            ]
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TagServiceUpdateTagSetBody"
+            }
+          }
+        ],
+        "tags": [
+          "TagService"
+        ]
+      }
+    },
+    "/v1/tag-sets/{category}/rename": {
+      "post": {
+        "operationId": "TagService_RenameTag",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RenameTagResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "category",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "enum": [
+              "LINK_CATEGORY_UNSPECIFIED",
+              "LINK_CATEGORY_IDEE",
+              "LINK_CATEGORY_CADEAU",
+              "LINK_CATEGORY_ACTIVITE",
+              "LINK_CATEGORY_EVENEMENT",
+              "LINK_CATEGORY_RECETTE",
+              "LINK_CATEGORY_LIVRE",
+              "LINK_CATEGORY_DECORATION"
+            ]
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TagServiceRenameTagBody"
+            }
+          }
+        ],
+        "tags": [
+          "TagService"
+        ]
+      }
+    },
+    "/v1/tags/suggest": {
+      "post": {
+        "operationId": "TagService_SuggestTags",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SuggestTagsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1SuggestTagsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "TagService"
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "TagServiceRenameTagBody": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "title": "Clé du tag à renommer"
+        },
+        "to": {
+          "type": "string",
+          "title": "Nouveau libellé"
+        }
+      }
+    },
+    "TagServiceUpdateTagSetBody": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TagSetEntry"
+          },
+          "description": "La liste complète, dans l'ordre voulu. Une entrée sans clé est un nouveau\ntag (clé tirée du libellé) ; une entrée existante garde sa clé (changer\nde mot passe par RenameTag, qui met aussi les idées à jour)."
+        },
+        "reset": {
+          "type": "boolean",
+          "title": "Revenir aux tags de départ (tags ignorés) ; les idées gardent leurs tags"
+        }
+      }
+    },
+    "protobufAny": {
+      "type": "object",
+      "properties": {
+        "@type": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "rpcStatus": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/protobufAny"
+          }
+        }
+      }
+    },
+    "v1CommunityTag": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "v1GetCommunityTagsResponse": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CommunityTag"
+          },
+          "title": "Tags de départ de la catégorie présents dans la communauté, du plus au moins utilisé"
+        }
+      }
+    },
+    "v1GetTagSetsResponse": {
+      "type": "object",
+      "properties": {
+        "sets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TagSet"
+          },
+          "title": "Une liste par catégorie"
+        }
+      }
+    },
+    "v1LinkCategory": {
+      "type": "string",
+      "enum": [
+        "LINK_CATEGORY_UNSPECIFIED",
+        "LINK_CATEGORY_IDEE",
+        "LINK_CATEGORY_CADEAU",
+        "LINK_CATEGORY_ACTIVITE",
+        "LINK_CATEGORY_EVENEMENT",
+        "LINK_CATEGORY_RECETTE",
+        "LINK_CATEGORY_LIVRE",
+        "LINK_CATEGORY_DECORATION"
+      ],
+      "default": "LINK_CATEGORY_UNSPECIFIED",
+      "description": " - LINK_CATEGORY_IDEE: Fusionnée dans Activité : lue et convertie en LINK_CATEGORY_ACTIVITE par le\nserveur (anciennes versions de l'app), jamais renvoyée."
+    },
+    "v1RenameTagResponse": {
+      "type": "object",
+      "properties": {
+        "set": {
+          "$ref": "#/definitions/v1TagSet"
+        },
+        "merged": {
+          "type": "boolean",
+          "title": "« to » existait déjà : les deux tags sont réunis"
+        },
+        "updatedLinks": {
+          "type": "integer",
+          "format": "int32",
+          "title": "Idées de la tribu dont les tags ont changé"
+        }
+      }
+    },
+    "v1SuggestTagsRequest": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "$ref": "#/definitions/v1LinkCategory"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "hints": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags déjà proposés ailleurs (par l'IA, par la page du lien)"
+        }
+      }
+    },
+    "v1SuggestTagsResponse": {
+      "type": "object",
+      "properties": {
+        "keys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "title": "Deux clés au plus, de la liste de la tribu, à cocher d'office"
+        }
+      }
+    },
+    "v1TagSet": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "$ref": "#/definitions/v1LinkCategory"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TagSetEntry"
+          }
+        },
+        "customized": {
+          "type": "boolean",
+          "title": "false : la liste de départ, jamais modifiée"
+        },
+        "importedMatched": {
+          "type": "integer",
+          "format": "int32",
+          "title": "Reprise des anciens tags (une fois, à la mise à jour) : tags rapprochés\nde la liste de départ et tags ajoutés à la liste"
+        },
+        "importedAdded": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "description": "La liste de tags d'une catégorie pour la tribu, dans son ordre."
+    },
+    "v1TagSetEntry": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "title": "Clé normalisée, celle posée sur les idées (« jeu-d-eau »)"
+        },
+        "label": {
+          "type": "string",
+          "title": "Libellé affiché (« jeux d'eau »)"
+        },
+        "hidden": {
+          "type": "boolean",
+          "title": "Plus proposé à l'ajout ni en filtre ; les idées le gardent"
+        },
+        "addedBy": {
+          "type": "string",
+          "title": "Compte qui l'a ajouté à la liste (vide pour un tag de départ)"
+        }
+      }
+    },
+    "v1UpdateTagSetResponse": {
+      "type": "object",
+      "properties": {
+        "set": {
+          "$ref": "#/definitions/v1TagSet"
+        }
+      }
+    }
+  }
+}

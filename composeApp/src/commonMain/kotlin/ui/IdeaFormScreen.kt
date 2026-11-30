@@ -34,11 +34,11 @@ import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import data.Link
 import data.LinkCategory
+import data.TagSets
 import data.LinkPreview
 import data.extractUrl
 import kotlinx.coroutines.launch
 import ui.campfire.*
-import ui.components.TagInputWithAutocomplete
 import viewmodel.LinkViewModel
 
 private enum class PreviewStatus { Idle, Loading, Done, Failed }
@@ -80,7 +80,7 @@ fun IdeaFormScreen(
     val allLinks by viewModel.repository.links.collectAsState()
     val scope = rememberCoroutineScope()
 
-    var category by remember { mutableStateOf(existing?.category ?: draft?.category ?: initialCategory ?: LinkCategory.IDEE) }
+    var category by remember { mutableStateOf(existing?.category ?: draft?.category ?: initialCategory ?: LinkCategory.DEFAULT) }
     var url by remember { mutableStateOf(existing?.url ?: draft?.url ?: initialUrl.orEmpty()) }
     var title by remember { mutableStateOf(existing?.title ?: draft?.title ?: initialTitle.orEmpty()) }
     var description by remember { mutableStateOf(existing?.description ?: draft?.description.orEmpty()) }
@@ -88,7 +88,9 @@ fun IdeaFormScreen(
     var ingredients by remember { mutableStateOf((existing?.ingredients ?: draft?.ingredients.orEmpty()).joinToString("\n")) }
     var servings by remember { mutableStateOf(existing?.servings ?: draft?.servings ?: 0) }
     var folderId by remember { mutableStateOf(existing?.folderId ?: draft?.folderId ?: initialFolderId) }
-    var tags by remember { mutableStateOf(existing?.tags ?: emptyList()) }
+    var tags by remember { mutableStateOf(existing?.tags ?: draft?.tags.orEmpty()) }
+    // Nouvelle idée : les tags suggérés d'après le titre sont cochés tant qu'on n'y touche pas
+    var tagsTouched by remember { mutableStateOf(existing != null || !draft?.tags.isNullOrEmpty()) }
     var ageRange by remember { mutableStateOf(existing?.ageRange ?: draft?.ageRange.orEmpty()) }
     var price by remember { mutableStateOf(existing?.price ?: draft?.price.orEmpty()) }
     var location by remember { mutableStateOf(existing?.location ?: draft?.location.orEmpty()) }
@@ -106,7 +108,7 @@ fun IdeaFormScreen(
     // Resynchronisation d'une idée existante : les infos de la page remplacent les siennes
     var previewResync by remember { mutableStateOf(false) }
     // La catégorie suggérée par la page ne remplace pas un choix explicite
-    var categoryChosen by remember { mutableStateOf(existing != null || (draft?.category ?: initialCategory ?: LinkCategory.IDEE) != LinkCategory.IDEE) }
+    var categoryChosen by remember { mutableStateOf(existing != null || (draft?.category ?: initialCategory ?: LinkCategory.DEFAULT) != LinkCategory.DEFAULT) }
     val autoFilled = remember { AutoFilled() }
     var requestId by remember { mutableStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -114,7 +116,9 @@ fun IdeaFormScreen(
     var showFolders by remember { mutableStateOf(false) }
 
     val cat = categoryUi(category)
-    val knownTags = remember(allLinks) { allLinks.flatMap { it.tags }.distinct() }
+    val tagSets by viewModel.tagSets.collectAsState()
+    val suggestedTags = rememberTagSuggestions(viewModel, category, title, description, enabled = existing == null)
+    val shownTags = TagSets.withSuggested(tags, suggestedTags, tagsTouched)
     val isDated = category == LinkCategory.EVENEMENT || category == LinkCategory.ACTIVITE || eventDate != null
 
     fun applyPreview(p: LinkPreview, forUrl: String, resync: Boolean = false) {
@@ -180,7 +184,7 @@ fun IdeaFormScreen(
             viewModel.updateLink(
                 existing.copy(
                     title = title.trim(), url = url.trim(), description = description.trim(), category = category,
-                    folderId = folderId, tags = tags, ageRange = ageRange.trim(), location = location.trim(), price = price.trim(),
+                    folderId = folderId, tags = shownTags, ageRange = ageRange.trim(), location = location.trim(), price = price.trim(),
                     imageUrl = imageUrl, eventDate = eventDate, reminderEnabled = remind, rating = rating,
                     ingredients = ing, visibility = visibility, servings = if (category == LinkCategory.RECETTE) servings else existing.servings,
                 )
@@ -188,7 +192,7 @@ fun IdeaFormScreen(
         } else {
             viewModel.addLink(
                 title = title.trim(), url = url.trim(), description = description.trim(), category = category,
-                folderId = folderId, tags = tags, ageRange = ageRange.trim(), location = location.trim(), price = price.trim(),
+                folderId = folderId, tags = shownTags, ageRange = ageRange.trim(), location = location.trim(), price = price.trim(),
                 eventDate = eventDate, reminderEnabled = remind, rating = rating, imageUrl = imageUrl,
                 ingredients = ing, visibility = visibility, servings = if (category == LinkCategory.RECETTE) servings else 0,
             )
@@ -215,7 +219,11 @@ fun IdeaFormScreen(
                         val on = c.category == category
                         Row(
                             Modifier.height(38.dp).clip(CircleShape).background(if (on) Ecorce else c.bg)
-                                .clickable(role = Role.RadioButton) { category = c.category; categoryChosen = true }.padding(horizontal = 14.dp),
+                                .clickable(role = Role.RadioButton) {
+                                    // Un tag qui existe aussi dans la nouvelle catégorie reste coché
+                                    tags = TagSets.carry(shownTags.map(TagSets::key), TagSets.setFor(tagSets, c.category))
+                                    category = c.category; categoryChosen = true
+                                }.padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -294,10 +302,7 @@ fun IdeaFormScreen(
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Tags", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextSec)
-                TagInputWithAutocomplete(tagsList = tags, onTagsChanged = { tags = it }, allAvailableTags = knownTags, showLabel = false)
-            }
+            TagPicker(category, shownTags, { tagsTouched = true; tags = it }, tagSets, allLinks, suggestedTags, framed = false)
 
             AgePicker(ageRange, { ageRange = it }, kids)
 

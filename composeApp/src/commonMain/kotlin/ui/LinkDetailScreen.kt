@@ -88,6 +88,7 @@ fun LinkDetailScreen(
     var commentsLoading by remember { mutableStateOf(commentRepository != null) }
     var commentsY by remember { mutableStateOf(0) }
     var showMenu by remember { mutableStateOf(false) }
+    var showTags by remember { mutableStateOf(false) }
     // Signalement en cours ("idea", "account" ou "comment") et blocage de l'auteur
     var reporting by remember { mutableStateOf<Pair<String, String>?>(null) }
     var confirmBlock by remember { mutableStateOf(false) }
@@ -341,14 +342,14 @@ fun LinkDetailScreen(
                     }
                 }
 
-                if (link.tags.isNotEmpty()) {
-                    @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        link.tags.forEach { t ->
-                            Text("#$t", fontSize = 13.sp, color = TextSec, modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Sable2).padding(horizontal = 10.dp, vertical = 5.dp))
-                        }
-                    }
-                }
+                // Tags : un toucher ouvre la catégorie filtrée ; « Modifier » ouvre la feuille de puces
+                val tagSets = viewModel?.tagSets?.collectAsState()?.value.orEmpty()
+                val tagNav = LocalTagNav.current
+                IdeaTagsCard(
+                    link, tagSets,
+                    onTag = if (readOnly) null else { k -> tagNav.category(link.category, k) },
+                    onEdit = if (readOnly || viewModel == null) null else { { showTags = true } },
+                )
 
                 // ── Commentaires ──
                 Column(
@@ -539,6 +540,7 @@ fun LinkDetailScreen(
         }
     }
 
+    if (showTags && viewModel != null) IdeaTagsSheet(link, viewModel) { showTags = false }
     if (showDelete) {
         AlertDialog(
             onDismissRequest = { showDelete = false },

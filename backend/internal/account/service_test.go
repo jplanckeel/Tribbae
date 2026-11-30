@@ -125,6 +125,11 @@ func TestDeleteErasesEverythingOfTheAccountOnly(t *testing.T) {
 		"checked": bson.A{bson.M{"key": "item:b1", "by": alice}, bson.M{"key": "lait|1 l", "by": bob}},
 	})
 	insert(t, db, "shopping_lists", bson.M{"key": alice, "version": 1, "items": bson.A{bson.M{"id": "x", "label": "Café", "added_by": alice}}})
+	// Tags par catégorie : ceux qu'elle a ajoutés à la tribu, et sa liste d'avant la tribu
+	insert(t, db, "tribe_tag_sets", bson.M{"tribe_id": householdKey, "category": "LINK_CATEGORY_RECETTE",
+		"tags": bson.A{bson.M{"key": "dessert", "label": "dessert"}, bson.M{"key": "brunch", "label": "Brunch", "added_by": alice}, bson.M{"key": "raclette", "label": "Raclette", "added_by": bob}}})
+	insert(t, db, "tribe_tag_sets", bson.M{"tribe_id": alice, "category": "LINK_CATEGORY_ACTIVITE",
+		"tags": bson.A{bson.M{"key": "saint-martin", "label": "Saint-Martin", "added_by": alice}}})
 	var jpg bytes.Buffer
 	if err := jpeg.Encode(&jpg, image.NewRGBA(image.Rect(0, 0, 8, 8)), nil); err != nil {
 		t.Fatal(err)
@@ -149,6 +154,9 @@ func TestDeleteErasesEverythingOfTheAccountOnly(t *testing.T) {
 	}
 	if lists, _ := export["shoppingList"].([]bson.M); len(lists) != 2 {
 		t.Errorf("export des courses : %v", export["shoppingList"])
+	}
+	if sets, _ := export["tagSets"].([]bson.M); len(sets) != 2 {
+		t.Errorf("export des tags : %v", export["tagSets"])
 	}
 	if apps, _ := export["connectedApps"].([]bson.M); len(apps) != 1 {
 		t.Errorf("export des applications connectées : %v", export["connectedApps"])
@@ -211,6 +219,8 @@ func TestDeleteErasesEverythingOfTheAccountOnly(t *testing.T) {
 		{"ses coches", "shopping_lists", bson.M{"checked.by": alice}, 0},
 		{"son nom sur le menu", "shopping_lists", bson.M{"menu.added_by": alice}, 0},
 		{"« Alice est en magasin »", "shopping_lists", bson.M{"shopper_id": alice}, 0},
+		{"ses tags d'avant la tribu", "tribe_tag_sets", bson.M{"tribe_id": alice}, 0},
+		{"son nom sur les tags de la tribu", "tribe_tag_sets", bson.M{"tags.added_by": alice}, 0},
 		// Ce qui est à Bob reste à Bob
 		{"compte de Bob", "users", bson.M{"_id": bobID}, 1},
 		{"idée de Bob, sortie du dossier supprimé", "links", bson.M{"_id": bobInAliceFolder, "folder_id": ""}, 1},
@@ -219,6 +229,7 @@ func TestDeleteErasesEverythingOfTheAccountOnly(t *testing.T) {
 		{"enfant de Bob", "children", bson.M{"ownerId": bobID}, 1},
 		{"photo de Bob", "photos.files", bson.M{"metadata.owner_id": bob}, 1},
 		{"morceaux de la photo de Bob seulement", "photos.chunks", bson.M{}, 1},
+		{"les tags de la tribu restent à Bob", "tribe_tag_sets", bson.M{"tribe_id": householdKey, "tags.key": "brunch", "tags.added_by": bob}, 1},
 		{"les courses de la tribu restent à Bob", "shopping_lists", bson.M{"key": householdKey, "items.added_by": bob, "checked.by": bob, "menu.0.added_by": ""}, 1},
 		{"Bob reprend la tribu", "tribes", bson.M{"members": bson.M{"$size": 1}, "members.user_id": bob, "members.role": "owner"}, 1},
 	}

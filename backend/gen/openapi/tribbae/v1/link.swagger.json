@@ -48,6 +48,17 @@
             "required": false,
             "type": "integer",
             "format": "int32"
+          },
+          {
+            "name": "tags",
+            "description": "Idées qui portent tous ces tags ; seuls les tags de départ de la catégorie\ncomptent (les autres sont propres à chaque tribu)",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
           }
         ],
         "tags": [
@@ -171,6 +182,17 @@
             "in": "query",
             "required": false,
             "type": "string"
+          },
+          {
+            "name": "tags",
+            "description": "Idées qui portent tous ces tags (clés ou libellés, normalisés)",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
           }
         ],
         "tags": [
@@ -1050,7 +1072,8 @@
         "LINK_CATEGORY_LIVRE",
         "LINK_CATEGORY_DECORATION"
       ],
-      "default": "LINK_CATEGORY_UNSPECIFIED"
+      "default": "LINK_CATEGORY_UNSPECIFIED",
+      "description": " - LINK_CATEGORY_IDEE: Fusionnée dans Activité : lue et convertie en LINK_CATEGORY_ACTIVITE par le\nserveur (anciennes versions de l'app), jamais renvoyée."
     },
     "v1LinkDone": {
       "type": "object",

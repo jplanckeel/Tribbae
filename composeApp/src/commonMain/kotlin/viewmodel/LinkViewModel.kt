@@ -27,7 +27,8 @@ import kotlinx.coroutines.async
 
 class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewModel() {
     val folders: StateFlow<List<Folder>> = repository.folders
-    val tags: StateFlow<List<String>> = repository.tags
+    /** Tags par catégorie de la tribu (data/TagSets.kt), gardés pour le hors-ligne. */
+    val tagSets: StateFlow<List<data.TagSet>> = repository.tagSets
     val children: StateFlow<List<data.Child>> = repository.children
 
     /** Client API public (communauté) */
@@ -194,6 +195,7 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
             updatedAt = ""
         )
         repository.addLink(link)
+        repository.seeTags(category, tags, currentUserId())
         updateFilteredLinks()
         
         schedulePush()
@@ -469,6 +471,7 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
     fun updateLink(link: Link) {
         val updatedLink = link.copy(updatedAt = "")
         repository.updateLink(updatedLink)
+        repository.seeTags(updatedLink.category, updatedLink.tags, currentUserId())
         updateFilteredLinks()
         // Met à jour le rappel si nécessaire
         if (updatedLink.reminderEnabled && updatedLink.eventDate != null) {
@@ -527,8 +530,73 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
         schedulePush()
     }
 
-    fun addTag(tag: String) { repository.addTag(tag) }
-    fun deleteTag(tag: String) { repository.deleteTag(tag) }
+    // ── Tags par catégorie ──────────────────────────────────────────────────
+
+    /** Idée du compte ou de sa tribu (pas celle d'un dossier partagé par une autre famille). */
+    fun isTribeIdea(l: Link): Boolean {
+        val me = currentUserId()
+        if (l.ownerId.isBlank() || l.ownerId == me) return true
+        return _tribe.value?.members?.any { it.userId == l.ownerId && it.sharing } == true
+    }
+
+    /** Tags d'une idée changés (fiche, appui long, « Les ranger ») : enregistré ici puis envoyé. */
+    fun setLinkTags(link: Link, tags: List<String>) = updateLink(link.copy(tags = tags))
+
+    /** Relit les listes de la tribu (après une synchronisation, ou une modification ailleurs). */
+    private suspend fun refreshTagSets(client: data.AuthenticatedApiClient) {
+        runCatching { client.getTagSets() }.onSuccess { if (it.isNotEmpty()) repository.setTagSets(it) }
+    }
+
+    /** Deux tags au plus d'après le titre et la description ; rien hors ligne. */
+    suspend fun suggestTags(category: LinkCategory, title: String, description: String): List<String> {
+        val client = authenticatedClient ?: return emptyList()
+        if (title.isBlank()) return emptyList()
+        return runCatching { client.suggestTags(category, title, description) }.getOrDefault(emptyList())
+    }
+
+    /** Explorer : idées publiques d'une catégorie portant tous ces tags de départ (filtré par le serveur). */
+    suspend fun communityLinksWithTags(category: LinkCategory, tags: List<String>): List<Link>? = runCatching {
+        apiClient.listCommunityLinks("LINK_CATEGORY_${category.name}", 100, sessionManager?.getToken() ?: authToken, tags)
+            .links.map { it.toLink().copy(visibility = "public") }
+    }.getOrNull()
+
+    /** Modifier la liste d'une catégorie demande le réseau (la liste est commune à la tribu). */
+    fun updateTagSet(category: LinkCategory, tags: List<data.TagEntry>, onDone: (String?) -> Unit) {
+        val client = authenticatedClient ?: return onDone("Connectez-vous pour modifier les tags.")
+        viewModelScope.launch {
+            runCatching { client.updateTagSet(category, tags) }
+                .onSuccess { repository.setTagSet(it); onDone(null) }
+                .onFailure { onDone(tagError(it)) }
+        }
+    }
+
+    fun resetTagSet(category: LinkCategory, onDone: (String?) -> Unit) {
+        val client = authenticatedClient ?: return onDone("Connectez-vous pour modifier les tags.")
+        viewModelScope.launch {
+            runCatching { client.resetTagSet(category) }
+                .onSuccess { repository.setTagSet(it); onDone(null) }
+                .onFailure { onDone(tagError(it)) }
+        }
+    }
+
+    /** Renomme un tag sur toutes les idées de la tribu (les réunit s'il existe déjà), puis resynchronise. */
+    fun renameTag(category: LinkCategory, from: String, to: String, onDone: (String?) -> Unit) {
+        val client = authenticatedClient ?: return onDone("Connectez-vous pour modifier les tags.")
+        viewModelScope.launch {
+            runCatching { client.renameTag(category, from, to) }
+                .onSuccess { r ->
+                    r.set?.let { repository.setTagSet(it) }
+                    onDone(null)
+                    if (r.updatedLinks > 0) runCatching { performSync(client) }
+                }
+                .onFailure { onDone(tagError(it)) }
+        }
+    }
+
+    private fun tagError(e: Throwable): String = when {
+        "(400)" in e.message.orEmpty() -> "Ce tag n'est pas valable."
+        else -> "Impossible de joindre le serveur, réessayez."
+    }
 
     /** Like/unlike direct sur l'API — pour les liens communautaires non présents dans le repository local */
     fun toggleLike(
@@ -578,8 +646,8 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
         val client = authenticatedClient ?: return Result.failure(Exception("Not authenticated"))
         return try {
             val status = data.Gifts.mineFrom(client.giftAction(linkId, action))
+            // Seulement dans nos idées (la liste) : une réservation ne s'affiche jamais dans Explorer
             repository.links.value.find { it.id == linkId }?.let { repository.updateLink(it.copy(giftStatus = status)) }
-            _communityLinks.value = _communityLinks.value.map { if (it.id == linkId) it.copy(giftStatus = status) else it }
             updateFilteredLinks()
             Result.success(status)
         } catch (e: Exception) {
@@ -756,9 +824,7 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
 
     fun saveAiIdeas(ideas: List<AiSuggestedLink>, folderId: String?) {
         ideas.forEach { idea ->
-            val category = try {
-                LinkCategory.valueOf(idea.category.removePrefix("LINK_CATEGORY_"))
-            } catch (_: Exception) { LinkCategory.IDEE }
+            val category = LinkCategory.parse(idea.category)
             addLink(
                 title = idea.title,
                 url = "",
@@ -1106,9 +1172,7 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
     }
     
     private fun apiLinkToLink(apiLink: data.ApiAuthLink): Link {
-        val category = try {
-            LinkCategory.valueOf(apiLink.category.removePrefix("LINK_CATEGORY_"))
-        } catch (_: Exception) { LinkCategory.IDEE }
+        val category = LinkCategory.parse(apiLink.category)
         return Link(
             id = apiLink.id,
             title = apiLink.title,
@@ -1170,6 +1234,8 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
             )
         }
         updateFilteredLinks()
+        // Les tags « Autre » envoyés avec les idées sont maintenant dans la liste de la tribu
+        refreshTagSets(client)
     }
     
     // ── Les courses ─────────────────────────────────────────────────────────

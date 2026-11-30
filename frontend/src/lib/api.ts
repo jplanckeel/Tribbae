@@ -2,6 +2,8 @@ import type { DoneInput, DoneSummary, LinkDone } from "./done";
 import { clearSession, getSession, setSession, shouldRenew } from "./session";
 import { withinLimits } from "./preview";
 import type { SharedList, ShoppingOp } from "./shopping";
+import { normalizeCategory } from "./categories";
+import type { TagEntry, TagSet } from "./tagSets";
 import type { AdminReport, AdminStats, AdminUser, AiIdea, BlockedUser, Child, CircleInvitation, CircleInvitationInfo, CollaboratorRole, Comment, ConnectedApp, Folder, FolderInput, GiftReservation, Link, LinkInput, LinkPreview, OAuthConsent, StatsPeriod, Tribe, TribeInvitationInfo, UserProfile } from "./types";
 
 const BASE = "/v1";
@@ -283,8 +285,46 @@ export const community = {
   folders: (search?: string, pageSize = 30, pageToken?: string) =>
     request<{ folders?: Folder[]; nextPageToken?: string }>(`/community/folders${qs({ search, pageSize, pageToken })}`),
   top: (limit = 12) => request<{ folders?: Folder[] }>(`/community/top${qs({ limit })}`).then((r) => r.folders ?? []),
-  links: (category?: string, limit = 60) =>
-    request<{ links?: Link[] }>(`/community/links${qs({ category, limit })}`).then((r) => r.links ?? []),
+  /** Avec tags : les idées qui les portent tous (tags de départ de la catégorie seulement). */
+  links: (category?: string, limit = 60, tags: string[] = []) => {
+    const p = new URLSearchParams({ limit: String(limit) });
+    if (category) p.set("category", category);
+    for (const t of tags) p.append("tags", t);
+    return request<{ links?: Link[] }>(`/community/links?${p}`).then((r) => r.links ?? []);
+  },
+  /** Tags de départ d'une catégorie présents dans la communauté, du plus au moins utilisé. */
+  tags: (category: string) =>
+    request<{ tags?: { key: string; label: string; count?: number }[] }>(`/community/tags${qs({ category })}`).then((r) =>
+      (r.tags ?? []).map((t) => ({ ...t, count: t.count ?? 0 })),
+    ),
+};
+
+type RawTagSet = { category?: string; tags?: TagEntry[]; customized?: boolean; importedMatched?: number; importedAdded?: number };
+const toTagSet = (r: RawTagSet | undefined): TagSet => ({
+  category: normalizeCategory(r?.category),
+  tags: (r?.tags ?? []).map((t) => ({ key: t.key, label: t.label, hidden: !!t.hidden, addedBy: t.addedBy || undefined })),
+  customized: !!r?.customized,
+  importedMatched: r?.importedMatched ?? 0,
+  importedAdded: r?.importedAdded ?? 0,
+});
+
+/** Tags par catégorie : listes de la tribu (celles de départ tant qu'elle ne les a pas changées). */
+export const tagSets = {
+  get: () => request<{ sets?: RawTagSet[] }>("/tag-sets").then((r) => (r.sets ?? []).map(toTagSet)),
+  /** La liste complète, dans l'ordre ; un tag sans clé est un ajout. */
+  update: (category: string, tags: TagEntry[]) =>
+    request<{ set?: RawTagSet }>(`/tag-sets/${category}`, { method: "PUT", body: json({ tags: tags.map(({ key, label, hidden }) => ({ key, label, hidden })) }) }).then((r) => toTagSet(r.set)),
+  /** Revenir aux tags de départ ; les idées gardent leurs tags. */
+  reset: (category: string) =>
+    request<{ set?: RawTagSet }>(`/tag-sets/${category}`, { method: "PUT", body: json({ reset: true }) }).then((r) => toTagSet(r.set)),
+  /** Change le mot d'un tag (et sur les idées de la tribu) ; vers un tag existant, les réunit. */
+  rename: (category: string, from: string, to: string) =>
+    request<{ set?: RawTagSet; merged?: boolean; updatedLinks?: number }>(`/tag-sets/${category}/rename`, { method: "POST", body: json({ from, to }) }).then((r) => ({
+      set: toTagSet(r.set), merged: !!r.merged, updatedLinks: r.updatedLinks ?? 0,
+    })),
+  /** Deux tags au plus de la liste de la tribu, à cocher d'office. */
+  suggest: (category: string, title: string, description = "", hints: string[] = []) =>
+    request<{ keys?: string[] }>("/tags/suggest", { method: "POST", body: json({ category, title, description, hints }) }).then((r) => r.keys ?? []),
 };
 
 /** Connecter une application (Claude) : page de consentement OAuth. */

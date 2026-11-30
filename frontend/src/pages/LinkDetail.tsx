@@ -8,6 +8,7 @@ import Icon, { type IconName } from "../components/Icon";
 import ImageViewer from "../components/ImageViewer";
 import { TipiMark } from "../components/Logo";
 import Sheet from "../components/Sheet";
+import { IdeaTags, IdeaTagsSheet } from "../components/Tags";
 import { Avatar, Button, EmptyState, MenuItem, PageSpinner, Spinner, Toggle } from "../components/ui";
 import * as api from "../lib/api";
 import { AVATAR_COLORS, categoryMeta, folderColor } from "../lib/categories";
@@ -35,9 +36,15 @@ import VisibilityBadge from "../components/VisibilityBadge";
 
 export default function LinkDetail() {
   const { id = "" } = useParams();
-  const res = useAsync(() => api.links.get(id), [id]);
   const { links } = useMyData();
   const state = useLocation().state as { preview?: Link } | null;
+  const res = useAsync(async () => {
+    const l = await api.links.get(id);
+    // Comme sur Android : un cadeau réservé garde le statut de la liste d'où l'on
+    // vient (nos idées, un dossier) ; ouvert depuis Explorer, il n'en a pas
+    const from = links.find((m) => m.id === id) ?? (state?.preview?.id === id ? state.preview : undefined);
+    return from ? { ...l, giftStatus: from.giftStatus } : l;
+  }, [id]);
   // Idée déjà connue (cache, carte d'origine) : affichée tout de suite pendant le
   // chargement, pour que la carte puisse devenir la fiche sans écran d'attente
   const known = links.find((l) => l.id === id) ?? (state?.preview?.id === id ? state.preview : undefined);
@@ -66,6 +73,7 @@ function Detail({ link, onChange }: { link: Link; onChange: (l: Link) => void })
   const { folders, upsertLink, removeLink, peers, isTribePeer, links: myLinks } = useMyData();
   const { toast, confirm } = useFeedback();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [tagsOpen, setTagsOpen] = useState(false);
   // Image en plein écran (montée seulement quand elle est ouverte)
   const [zoomed, setZoomed] = useState(false);
   // Signalement en cours : l'idée, son auteur ou un commentaire
@@ -375,15 +383,8 @@ function Detail({ link, onChange }: { link: Link; onChange: (l: Link) => void })
           </section>
         )}
 
-        {!!link.tags?.length && (
-          <div className="flex flex-wrap gap-1.5">
-            {link.tags.map((t) => (
-              <RouterLink key={t} to={`/mes-idees?vue=tags&tag=${encodeURIComponent(t)}`} className="rounded-[10px] bg-sable-2 px-2.5 py-1 text-[13px] text-sec hover:bg-line">
-                #{t}
-              </RouterLink>
-            ))}
-          </div>
-        )}
+        <IdeaTags link={link} linked={canEdit} onEdit={canEdit ? () => setTagsOpen(true) : undefined} />
+        {tagsOpen && <IdeaTagsSheet link={link} onClose={() => setTagsOpen(false)} onSaved={apply} />}
 
         {href && <span className="text-xs text-muted">Source : {hostname(href)}</span>}
 

@@ -115,14 +115,12 @@ class AndroidStorage(context: Context) : Storage {
         return try { json.decodeFromString(raw) } catch (_: Exception) { PendingChanges() }
     }
 
-    override fun saveTags(tags: List<String>) {
-        prefs.edit().putString("tags", json.encodeToString(tags)).apply()
+    override fun saveTagSets(json: String) {
+        // L'ancienne liste de tags libres n'est plus lue
+        prefs.edit().putString("tag_sets", json).remove("tags").apply()
     }
 
-    override fun loadTags(): List<String> {
-        val raw = prefs.getString("tags", null) ?: return emptyList()
-        return try { json.decodeFromString(raw) } catch (_: Exception) { emptyList() }
-    }
+    override fun loadTagSets(): String? = prefs.getString("tag_sets", null)
 
     override fun saveChildren(children: List<Child>) {
         prefs.edit().putString("children", json.encodeToString(children)).apply()

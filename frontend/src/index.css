@@ -45,11 +45,11 @@
   --color-ground: #f7b57f;
   --color-blush: #fff4ee;
   --color-peach: #fff4ea;
+  /* Miel : fond et encre ambrés (rayon épicerie, placard, rappels…), HoneyBg/HoneyInk sur Android */
+  --color-miel-bg: #fbeacb;
+  --color-miel-ink: #85560c;
 
   /* Catégories (fond · encre · icône) */
-  --color-idee-bg: #fbeacb;
-  --color-idee-ink: #85560c;
-  --color-idee-ic: #9a6510;
   --color-cadeau-bg: #fce3d0;
   --color-cadeau-ink: #a04812;
   --color-cadeau-ic: #c35a1c;
@@ -158,6 +158,8 @@
   --av-5-bg: #f7dde6; --av-5-ink: #9c3a5c;
   /* Porte du tipi : prune le jour, lumière le soir */
   --tipi-door: #5e4558;
+  /* Cadre du téléphone des écrans de démonstration (accueil visiteur) */
+  --phone-frame: #2b1a15;
   /* Séries des graphiques (statistiques admin), validées daltonisme et contraste */
   --chart-1: #c8492c;
   --chart-2: #2a85ad;
@@ -190,8 +192,9 @@
   --color-peach: #3d2617;
   --color-terracotta-dark: #f0855e;
 
+  --color-miel-bg: #3a2d14; --color-miel-ink: #f2c76b;
+
   /* Catégories : fond sombre teinté, encre claire (≥ 6,8:1) */
-  --color-idee-bg: #3a2d14; --color-idee-ink: #f2c76b; --color-idee-ic: #f2c76b;
   --color-cadeau-bg: #3d2617; --color-cadeau-ink: #f5a66e; --color-cadeau-ic: #f5a66e;
   --color-activite-bg: #17303a; --color-activite-ink: #8ccbe3; --color-activite-ic: #8ccbe3;
   --color-sortie-bg: #3b201b; --color-sortie-ink: #f09a84; --color-sortie-ic: #f09a84;
@@ -221,6 +224,7 @@
   --av-4-bg: #3a2d14; --av-4-ink: #f2c76b;
   --av-5-bg: #3b1f29; --av-5-ink: #ee9db8;
   --tipi-door: #ffc857;
+  --phone-frame: #0d0806;
 }
 
 /* Les feuilles (et la barre de navigation) sont une surface élevée */

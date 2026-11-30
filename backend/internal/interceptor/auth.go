@@ -49,6 +49,8 @@ var publicMethods = map[string]bool{
 	"/tribbae.v1.FolderService/GetFolder":        true,
 	"/tribbae.v1.CommentService/GetComments":     true,
 	"/tribbae.v1.CommentService/GetCommentCount": true,
+	// Explorer : compteurs des tags de départ
+	"/tribbae.v1.TagService/GetCommunityTags": true,
 }
 
 // UnaryAuth vérifie le token JWT pour les méthodes protégées.
