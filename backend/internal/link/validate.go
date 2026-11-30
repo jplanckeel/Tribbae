@@ -3,8 +3,11 @@ package link
 import (
 	"errors"
 	"net/url"
+	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/tribbae/backend/internal/tags"
 )
 
 // ErrInvalidInput regroupe les erreurs de validation (→ codes.InvalidArgument).
@@ -131,6 +134,14 @@ func (l *Link) sanitize() error {
 	if l.Tags, err = cleanList("tags", l.Tags, maxTags, maxTagLen); err != nil {
 		return err
 	}
+	// Clés normalisées (« Plein air », « #pleinair »… → une seule) ; les
+	// libellés reçus servent à compléter la liste de la tribu (Service.seeTags)
+	// Appelée deux fois à la création (handler puis service) : la seconde fois
+	// les tags sont déjà des clés, on garde les libellés reçus
+	if l.tagLabels == nil || !slices.Equal(tags.Keys(l.tagLabels), l.Tags) {
+		l.tagLabels = tags.Normalize(l.Tags)
+	}
+	l.Tags = tags.Keys(l.tagLabels)
 	if l.Ingredients, err = cleanList("ingredients", l.Ingredients, maxIngredients, maxIngredientLen); err != nil {
 		return err
 	}

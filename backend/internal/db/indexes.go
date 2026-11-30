@@ -235,6 +235,20 @@ func EnsureIndexes(ctx context.Context, db *mongo.Database) error {
 			},
 		},
 		{
+			// Explorer filtré par tags de départ (tous présents), récentes d'abord ;
+			// sert aussi au comptage des tags de la communauté
+			Collection: "links",
+			Model: mongo.IndexModel{
+				Keys: bson.D{
+					{Key: "visibility", Value: 1},
+					{Key: "category", Value: 1},
+					{Key: "tags", Value: 1},
+					{Key: "updated_at", Value: -1},
+				},
+				Options: options.Index().SetName("idx_links_visibility_category_tags_updated"),
+			},
+		},
+		{
 			// Explorer toutes catégories et plan du site : idées publiées, récentes d'abord
 			Collection: "links",
 			Model: mongo.IndexModel{
@@ -308,6 +322,16 @@ func EnsureIndexes(ctx context.Context, db *mongo.Database) error {
 			Model: mongo.IndexModel{
 				Keys:    bson.D{{Key: "key", Value: 1}},
 				Options: options.Index().SetUnique(true).SetName("idx_shopping_lists_key"),
+			},
+		},
+
+		// ── tribe_tag_sets (tags par catégorie) ───────────────
+		{
+			// Une liste par tribu (ou compte sans tribu) et par catégorie
+			Collection: "tribe_tag_sets",
+			Model: mongo.IndexModel{
+				Keys:    bson.D{{Key: "tribe_id", Value: 1}, {Key: "category", Value: 1}},
+				Options: options.Index().SetUnique(true).SetName("idx_tribe_tag_sets_tribe_category"),
 			},
 		},
 

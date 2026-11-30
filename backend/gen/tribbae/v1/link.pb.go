@@ -1520,7 +1520,9 @@ type ListLinksRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	FolderId string                 `protobuf:"bytes,1,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
 	// all (défaut) | todo | done
-	Status        string `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
+	Status string `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
+	// Idées qui portent tous ces tags (clés ou libellés, normalisés)
+	Tags          []string `protobuf:"bytes,3,rep,name=tags,proto3" json:"tags,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1567,6 +1569,13 @@ func (x *ListLinksRequest) GetStatus() string {
 		return x.Status
 	}
 	return ""
+}
+
+func (x *ListLinksRequest) GetTags() []string {
+	if x != nil {
+		return x.Tags
+	}
+	return nil
 }
 
 type ListLinksResponse struct {
@@ -2263,9 +2272,12 @@ func (x *ToggleFavoriteLinkResponse) GetFavorite() bool {
 }
 
 type ListCommunityLinksRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Category      string                 `protobuf:"bytes,1,opt,name=category,proto3" json:"category,omitempty"` // optionnel, filtre par catégorie
-	Limit         int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`      // max par catégorie, défaut 6
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Category string                 `protobuf:"bytes,1,opt,name=category,proto3" json:"category,omitempty"` // optionnel, filtre par catégorie
+	Limit    int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`      // max par catégorie, défaut 6
+	// Idées qui portent tous ces tags ; seuls les tags de départ de la catégorie
+	// comptent (les autres sont propres à chaque tribu)
+	Tags          []string `protobuf:"bytes,3,rep,name=tags,proto3" json:"tags,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2312,6 +2324,13 @@ func (x *ListCommunityLinksRequest) GetLimit() int32 {
 		return x.Limit
 	}
 	return 0
+}
+
+func (x *ListCommunityLinksRequest) GetTags() []string {
+	if x != nil {
+		return x.Tags
+	}
+	return nil
 }
 
 type ListCommunityLinksResponse struct {
@@ -2586,10 +2605,11 @@ const file_tribbae_v1_link_proto_rawDesc = "" +
 	"\x0eGetLinkRequest\x12\x17\n" +
 	"\alink_id\x18\x01 \x01(\tR\x06linkId\"7\n" +
 	"\x0fGetLinkResponse\x12$\n" +
-	"\x04link\x18\x01 \x01(\v2\x10.tribbae.v1.LinkR\x04link\"G\n" +
+	"\x04link\x18\x01 \x01(\v2\x10.tribbae.v1.LinkR\x04link\"[\n" +
 	"\x10ListLinksRequest\x12\x1b\n" +
 	"\tfolder_id\x18\x01 \x01(\tR\bfolderId\x12\x16\n" +
-	"\x06status\x18\x02 \x01(\tR\x06status\";\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\x12\x12\n" +
+	"\x04tags\x18\x03 \x03(\tR\x04tags\";\n" +
 	"\x11ListLinksResponse\x12&\n" +
 	"\x05links\x18\x01 \x03(\v2\x10.tribbae.v1.LinkR\x05links\"\xa5\x04\n" +
 	"\x11UpdateLinkRequest\x12\x17\n" +
@@ -2636,10 +2656,11 @@ const file_tribbae_v1_link_proto_rawDesc = "" +
 	"\x19ToggleFavoriteLinkRequest\x12\x17\n" +
 	"\alink_id\x18\x01 \x01(\tR\x06linkId\"8\n" +
 	"\x1aToggleFavoriteLinkResponse\x12\x1a\n" +
-	"\bfavorite\x18\x01 \x01(\bR\bfavorite\"M\n" +
+	"\bfavorite\x18\x01 \x01(\bR\bfavorite\"a\n" +
 	"\x19ListCommunityLinksRequest\x12\x1a\n" +
 	"\bcategory\x18\x01 \x01(\tR\bcategory\x12\x14\n" +
-	"\x05limit\x18\x02 \x01(\x05R\x05limit\"D\n" +
+	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x12\n" +
+	"\x04tags\x18\x03 \x03(\tR\x04tags\"D\n" +
 	"\x1aListCommunityLinksResponse\x12&\n" +
 	"\x05links\x18\x01 \x03(\v2\x10.tribbae.v1.LinkR\x05links\"+\n" +
 	"\x13ListNewLinksRequest\x12\x14\n" +

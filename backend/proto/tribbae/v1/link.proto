@@ -202,6 +202,8 @@ message ListLinksRequest {
   string folder_id = 1;
   // all (défaut) | todo | done
   string status = 2;
+  // Idées qui portent tous ces tags (clés ou libellés, normalisés)
+  repeated string tags = 3;
 }
 
 message ListLinksResponse {
@@ -273,6 +275,9 @@ message ToggleFavoriteLinkResponse {
 message ListCommunityLinksRequest {
   string category = 1;  // optionnel, filtre par catégorie
   int32 limit = 2;      // max par catégorie, défaut 6
+  // Idées qui portent tous ces tags ; seuls les tags de départ de la catégorie
+  // comptent (les autres sont propres à chaque tribu)
+  repeated string tags = 3;
 }
 
 message ListCommunityLinksResponse {
