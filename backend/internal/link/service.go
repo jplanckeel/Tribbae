@@ -972,16 +972,18 @@ func (s *Service) LoadStats(ctx context.Context, links []*Link, userID string) *
 // liste déjà marquée « C'est fait » par la tribu compte comme offerte.
 func (s *Service) loadGifts(ctx context.Context, links []*Link, ids []string, viewerID string, st *Stats) {
 	cur, err := s.col.Database().Collection("gift_reservations").Find(ctx, bson.M{"link_id": bson.M{"$in": ids}},
-		options.Find().SetProjection(bson.M{"link_id": 1, "folder_id": 1, "status": 1, "user_id": 1, "expires_at": 1}))
+		options.Find().SetProjection(bson.M{"link_id": 1, "folder_id": 1, "owner_id": 1, "status": 1, "user_id": 1, "expires_at": 1, "family": 1}))
 	if err != nil {
 		return
 	}
 	var rows []struct {
 		LinkID    string     `bson:"link_id"`
 		FolderID  string     `bson:"folder_id"`
+		OwnerID   string     `bson:"owner_id"` // propriétaire de la liste
 		Status    string     `bson:"status"`
 		UserID    string     `bson:"user_id"`
 		ExpiresAt *time.Time `bson:"expires_at"`
+		Family    bool       `bson:"family"` // « On l'a déjà », posé par la tribu de la liste
 	}
 	if cur.All(ctx, &rows) != nil {
 		return
@@ -1046,6 +1048,10 @@ func (s *Service) loadGifts(ctx context.Context, links []*Link, ids []string, vi
 		}
 		mine := viewerID != "" && r.UserID == viewerID
 		switch {
+		case r.Family && s.isPeer(ctx, viewerID, r.OwnerID):
+			st.Gifts[r.LinkID] = "ours"
+		case r.Family:
+			st.Gifts[r.LinkID] = "bought"
 		case r.Status == "bought" && mine:
 			st.Gifts[r.LinkID] = "mine_bought"
 		case r.Status == "bought":

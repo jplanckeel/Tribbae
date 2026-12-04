@@ -288,13 +288,14 @@ function Detail({ link, onChange }: { link: Link; onChange: (l: Link) => void })
             <span className="flex items-center gap-1 text-xs text-sec"><Icon name="sparkles" size={14} />{createdViaLabel(link.createdVia)}</span>
           )}
         </div>
-        {/* Liste de cadeaux : la famille de la liste voit l'état, les autres proches peuvent l'offrir */}
+        {/* Liste de cadeaux : la famille de la liste voit l'état et dit « On l'a déjà », les autres proches peuvent l'offrir */}
         {link.category === "LINK_CATEGORY_CADEAU" && (folder?.giftReservations || !!link.giftStatus) && (
           <GiftPanel
             linkId={link.id}
             title={link.title}
             status={link.giftStatus ?? ""}
             canOffer={!!session && !!folder?.giftReservations && !isTribePeer(folder.ownerId)}
+            family={!!session && !!folder?.giftReservations && isTribePeer(folder.ownerId)}
             onStatus={(giftStatus) => apply({ ...link, giftStatus })}
           />
         )}

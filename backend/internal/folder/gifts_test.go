@@ -190,6 +190,45 @@ func TestGiftReservations(t *testing.T) {
 		t.Errorf("reserving a gift the tribe bought, by email: %v", err)
 	}
 
+	// « On l'a déjà » : la tribu de la liste marque un cadeau qu'elle a déjà
+	puzzle := insert(bson.M{"owner_id": alice.Hex(), "title": "Puzzle", "category": giftCategory})
+	if _, err := svc.ManageMyGift(ctx, puzzle, bob.Hex(), "have"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("someone outside the tribe: %v", err)
+	}
+	if _, err := svc.ManageMyGift(ctx, kit, alice.Hex(), "have"); !errors.Is(err, ErrGiftTaken) {
+		t.Errorf("a gift a relative already took: %v", err)
+	}
+	v, err = svc.ManageMyGift(ctx, puzzle, alice.Hex(), "have")
+	if err != nil || v.Status != GiftOurs {
+		t.Fatalf("have: %+v %v", v, err)
+	}
+	if v, err := svc.ManageMyGift(ctx, puzzle, alice.Hex(), "have"); err != nil || v.Status != GiftOurs {
+		t.Errorf("have twice: %+v %v", v, err)
+	}
+	if got := svc.GiftStatuses(ctx, fid.Hex(), alice.Hex(), nil)[puzzle]; got != GiftOurs {
+		t.Errorf("the tribe sees %q", got)
+	}
+	for _, viewer := range []string{bob.Hex(), ""} {
+		if got := svc.GiftStatuses(ctx, fid.Hex(), viewer, nil)[puzzle]; got != "bought" {
+			t.Errorf("%q sees %q, want bought", viewer, got)
+		}
+	}
+	if _, err := svc.ReserveSharedGift(ctx, share, puzzle, bob.Hex(), "", ""); !errors.Is(err, ErrGiftTaken) {
+		t.Errorf("reserving a gift the tribe has: %v", err)
+	}
+	if _, err := svc.ManageMyGift(ctx, kit, alice.Hex(), "have_not"); err != nil {
+		t.Fatal(err)
+	}
+	if got := svc.GiftStatuses(ctx, fid.Hex(), bob.Hex(), nil)[kit]; got != "bought" {
+		t.Errorf("have_not never frees a relative's gift: %q", got)
+	}
+	if v, err := svc.ManageMyGift(ctx, puzzle, alice.Hex(), "have_not"); err != nil || v.Status != "" {
+		t.Fatalf("have_not: %+v %v", v, err)
+	}
+	if got := svc.GiftStatuses(ctx, fid.Hex(), bob.Hex(), nil)[puzzle]; got != "" {
+		t.Errorf("free again, got %q", got)
+	}
+
 	if err := svc.ResetGifts(ctx, fid.Hex(), "eve"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("reset by a stranger: %v", err)
 	}

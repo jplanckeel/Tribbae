@@ -276,7 +276,7 @@ export const shared = {
 export const gifts = {
   manage: (token: string, action: "confirm" | "bought" | "unbought" | "release" | "view") =>
     request<{ gift: GiftReservation }>("/gifts/manage", { method: "POST", body: JSON.stringify({ token, action }) }).then((r) => r.gift),
-  mine: (linkId: string, action: "reserve" | "bought" | "unbought" | "release") =>
+  mine: (linkId: string, action: "reserve" | "bought" | "unbought" | "release" | "have" | "have_not") =>
     request<{ gift: GiftReservation }>(`/links/${encodeURIComponent(linkId)}/gift`, { method: "POST", body: JSON.stringify({ action }) }).then((r) => r.gift),
   reset: (folderId: string) => request<unknown>(`/folders/${encodeURIComponent(folderId)}/reservations`, { method: "DELETE" }),
 };

@@ -787,7 +787,7 @@
       "properties": {
         "action": {
           "type": "string",
-          "title": "reserve | bought | unbought | release | view"
+          "title": "reserve | bought | unbought | release | view ; la tribu de la liste : have (« On l'a déjà ») | have_not"
         }
       }
     },
@@ -1423,7 +1423,7 @@
         },
         "giftStatus": {
           "type": "string",
-          "description": "Liste de cadeaux : \"\" (libre), reserved, bought, ou mine / mine_bought\npour le lecteur qui l'offre. Personne ne voit qui offre quoi."
+          "description": "Liste de cadeaux : \"\" (libre), reserved, bought, ou mine / mine_bought\npour le lecteur qui l'offre, ours pour la tribu de la liste qui l'a déjà\n(les autres lisent bought). Personne ne voit qui offre quoi."
         },
         "doneCount": {
           "type": "integer",

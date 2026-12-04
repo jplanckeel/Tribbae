@@ -18,6 +18,8 @@ class GiftsTest {
         assertEquals("Vous l'offrez", Gifts.state("mine").label)
         assertEquals("Acheté par vous", Gifts.state("mine_bought").label)
         assertEquals("Vous l'offrez", Gifts.state("pending").label)
+        assertEquals("On l'a déjà", Gifts.state("ours").label)
+        assertFalse(Gifts.state("ours").free)
     }
 
     @Test
@@ -29,6 +31,7 @@ class GiftsTest {
         assertEquals("1 encore libre", p.freeLabel)
         assertEquals("0 offert · 0 réservé", Gifts.progress(listOf("", "")).label)
         assertEquals(0, Gifts.progress(emptyList()).pDone)
+        assertEquals("1 offert · 0 réservé", Gifts.progress(listOf("ours", "")).label)
     }
 
     @Test
@@ -39,6 +42,7 @@ class GiftsTest {
         assertTrue(Gifts.matches("pending", Gifts.Filter.MINE))
         assertFalse(Gifts.matches("bought", Gifts.Filter.MINE))
         assertTrue(Gifts.matches("bought", Gifts.Filter.ALL))
+        assertFalse(Gifts.matches("ours", Gifts.Filter.FREE))
     }
 
     @Test
@@ -67,6 +71,8 @@ class GiftsTest {
         assertEquals("Aucune idée n'a encore trouvé preneur.", Gifts.surpriseLabel(listOf("", "")))
         assertEquals("1 idée sur 3 a trouvé preneur.", Gifts.surpriseLabel(listOf("reserved", "", "")))
         assertEquals("2 idées sur 5 ont trouvé preneur.", Gifts.surpriseLabel(listOf("reserved", "bought", "", "", "")))
+        assertEquals("1 idée sur 2 a trouvé preneur.", Gifts.surpriseLabel(listOf("reserved", "ours", "")))
+        assertEquals("Aucune idée n'a encore trouvé preneur.", Gifts.surpriseLabel(listOf("ours")))
     }
 
     @Test

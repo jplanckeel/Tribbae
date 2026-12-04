@@ -9,16 +9,30 @@ import { Button } from "./ui";
 
 /**
  * Fiche d'une idée Cadeau d'une liste de cadeaux, dans l'app. La famille de la
- * liste voit seulement « Réservé » ou « Offert » ; les autres proches peuvent
- * dire « Je l'offre », « C'est acheté » ou libérer le cadeau.
+ * liste voit seulement « Réservé » ou « Offert », et peut dire « On l'a déjà »
+ * sur un cadeau libre ; les autres proches peuvent dire « Je l'offre »,
+ * « C'est acheté » ou libérer le cadeau.
  */
-export default function GiftPanel({ linkId, title, status, canOffer, onStatus }: {
-  linkId: string; title: string; status: GiftStatus; canOffer: boolean; onStatus: (s: GiftStatus) => void;
+export default function GiftPanel({ linkId, title, status, canOffer, family = false, onStatus }: {
+  linkId: string; title: string; status: GiftStatus; canOffer: boolean; family?: boolean; onStatus: (s: GiftStatus) => void;
 }) {
   const { toast, confirm } = useFeedback();
   const [busy, setBusy] = useState(false);
   const [claimed, setClaimed] = useState(false);
   const s = giftState(status);
+
+  const have = async (has: boolean) => {
+    setBusy(true);
+    try {
+      await api.gifts.mine(linkId, has ? "have" : "have_not");
+      onStatus(has ? "ours" : "");
+      toast(has ? "Noté : vous l'avez déjà" : "Le cadeau est de nouveau libre");
+    } catch (e) {
+      toast((e as Error).message, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const act = async (action: "reserve" | "bought" | "unbought" | "release") => {
     if (action === "release" && !(await confirm({
@@ -46,10 +60,14 @@ export default function GiftPanel({ linkId, title, status, canOffer, onStatus }:
         <Icon name={s.icon} size={22} />
         <span className="flex flex-1 flex-col gap-px">
           <span className="text-[15px] font-bold">{s.long}</span>
-          <span className="text-[13px] opacity-85">{canOffer ? s.sub : "Liste de cadeaux : personne ne voit qui offre quoi."}</span>
+          <span className="text-[13px] opacity-85">{canOffer || status === "ours" ? s.sub : "Liste de cadeaux : personne ne voit qui offre quoi."}</span>
         </span>
       </div>
       {canOffer && s.free && <Button icon="cadeau" loading={busy} onClick={() => act("reserve")} block>Je l'offre</Button>}
+      {family && s.free && <Button variant="ghost" icon="check" loading={busy} onClick={() => have(true)} block>On l'a déjà</Button>}
+      {family && status === "ours" && (
+        <button type="button" disabled={busy} onClick={() => have(false)} className="h-10 text-sm font-semibold text-link">Finalement, on ne l'a pas</button>
+      )}
       {canOffer && status === "mine" && (
         <div className="flex flex-col gap-1">
           <Button variant="dark" icon="check" loading={busy} onClick={() => act("bought")} block>C'est acheté</Button>

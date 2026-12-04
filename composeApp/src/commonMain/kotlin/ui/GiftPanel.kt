@@ -47,7 +47,7 @@ fun giftIcon(status: String): ImageVector = when (status) {
     "mine" -> Icons.Outlined.CardGiftcard
     "pending" -> Icons.Outlined.MailOutline
     "reserved" -> Icons.Outlined.Lock
-    "bought", "mine_bought" -> Icons.Outlined.Check
+    "bought", "mine_bought", "ours" -> Icons.Outlined.Check
     else -> Icons.Outlined.Add
 }
 
@@ -68,10 +68,11 @@ fun GiftTag(status: String, modifier: Modifier = Modifier) {
 
 /**
  * Fiche d'une idée Cadeau d'une liste de cadeaux. La famille de la liste voit
- * seulement « Réservé » ou « Offert » ; les autres proches peuvent l'offrir.
+ * seulement « Réservé » ou « Offert », et peut dire « On l'a déjà » sur un
+ * cadeau libre ; les autres proches peuvent l'offrir.
  */
 @Composable
-fun GiftPanel(viewModel: LinkViewModel, linkId: String, title: String, status: String, canOffer: Boolean) {
+fun GiftPanel(viewModel: LinkViewModel, linkId: String, title: String, status: String, canOffer: Boolean, family: Boolean = false) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var claimed by remember { mutableStateOf(false) }
@@ -97,11 +98,19 @@ fun GiftPanel(viewModel: LinkViewModel, linkId: String, title: String, status: S
             Icon(giftIcon(status), null, tint = fg, modifier = Modifier.size(22.dp))
             Column(Modifier.weight(1f)) {
                 Text(s.long, color = fg, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text(if (canOffer) s.sub else "Liste de cadeaux : personne ne voit qui offre quoi.", color = fg.copy(alpha = 0.85f), fontSize = 13.sp)
+                Text(if (canOffer || status == "ours") s.sub else "Liste de cadeaux : personne ne voit qui offre quoi.", color = fg.copy(alpha = 0.85f), fontSize = 13.sp)
             }
         }
         if (canOffer && s.free) {
             CampButton("Je l'offre", { act("reserve") }, Modifier.fillMaxWidth(), icon = Icons.Outlined.CardGiftcard, enabled = !busy)
+        }
+        if (family && s.free) {
+            CampButton("On l'a déjà", { act("have") }, Modifier.fillMaxWidth(), kind = ButtonKind.Ghost, icon = Icons.Outlined.Check, enabled = !busy)
+        }
+        if (family && status == "ours") {
+            TextButton(onClick = { act("have_not") }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Text("Finalement, on ne l'a pas", color = TerracottaDark, fontWeight = FontWeight.SemiBold)
+            }
         }
         if (canOffer && status == "mine") {
             CampButton("C'est acheté", { act("bought") }, Modifier.fillMaxWidth(), kind = ButtonKind.Dark, icon = Icons.Outlined.Check, enabled = !busy)

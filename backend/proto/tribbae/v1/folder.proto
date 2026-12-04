@@ -195,7 +195,7 @@ message ManageGiftRequest {
 
 message ManageMyGiftRequest {
   string link_id = 1;
-  // reserve | bought | unbought | release | view
+  // reserve | bought | unbought | release | view ; la tribu de la liste : have (« On l'a déjà ») | have_not
   string action = 2;
 }
 

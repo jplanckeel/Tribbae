@@ -19,10 +19,12 @@ object Gifts {
         val strike: Boolean,
     )
 
+    /** « ours » : la tribu de la liste l'a déjà (« On l'a déjà ») ; les autres lisent « bought ». */
     fun state(status: String?): State = when (status) {
         "mine" -> State("Vous l'offrez", "Vous l'offrez", "Pas encore acheté", Tone.MINE, free = false, mine = true, dim = false, strike = false)
         "mine_bought" -> State("Acheté par vous", "Acheté, il n'y a plus qu'à l'emballer", "Les autres le voient comme offert", Tone.DONE, free = false, mine = true, dim = false, strike = false)
         "pending" -> State("Vous l'offrez", "Vous l'offrez", "Le lien reçu par e-mail sert à dire « C'est acheté » ou à le libérer.", Tone.MINE, free = false, mine = true, dim = false, strike = false)
+        "ours" -> State("On l'a déjà", "Vous l'avez déjà", "Les proches le voient comme offert : personne ne le réservera.", Tone.DONE, free = false, mine = false, dim = true, strike = false)
         "reserved" -> State("Réservé", "Quelqu'un s'en occupe", "Personne ne sait qui, pas même la personne qui a fait la liste.", Tone.TAKEN, free = false, mine = false, dim = true, strike = false)
         "bought" -> State("Offert", "Déjà acheté", "Rien à faire de ce côté", Tone.DONE, free = false, mine = false, dim = true, strike = true)
         else -> State("Libre", "Personne ne l'offre encore", "Réservez-le pour qu'il ne soit pas offert deux fois.", Tone.FREE, free = true, mine = false, dim = false, strike = false)
@@ -34,7 +36,7 @@ object Gifts {
 
     fun progress(statuses: List<String>): Progress {
         val total = statuses.size
-        val done = statuses.count { it == "bought" || it == "mine_bought" }
+        val done = statuses.count { it == "bought" || it == "mine_bought" || it == "ours" }
         val taken = statuses.count { it == "reserved" || it == "mine" || it == "pending" }
         val free = total - done - taken
         fun pct(n: Int) = if (total == 0) 0 else Math.round(n * 100f / total)
@@ -58,8 +60,10 @@ object Gifts {
 
     /** Créatrice de la liste : seulement le nombre d'idées qui ont trouvé preneur. */
     fun surpriseLabel(statuses: List<String>): String {
-        val total = statuses.size
-        val taken = statuses.count { it.isNotEmpty() }
+        // Ce que la tribu a déjà ne compte pas : ce n'est pas une surprise
+        val list = statuses.filter { it != "ours" }
+        val total = list.size
+        val taken = list.count { it.isNotEmpty() }
         if (taken == 0) return "Aucune idée n'a encore trouvé preneur."
         return "$taken ${if (taken > 1) "idées" else "idée"} sur $total ${if (taken > 1) "ont" else "a"} trouvé preneur."
     }
@@ -92,6 +96,7 @@ object Gifts {
     fun mineFrom(serverStatus: String): String = when (serverStatus) {
         "bought" -> "mine_bought"
         "reserved" -> "mine"
+        "ours" -> "ours"
         else -> ""
     }
 }
