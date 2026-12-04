@@ -9,7 +9,7 @@ import { Button } from "./ui";
 
 /**
  * Fiche d'une idée Cadeau d'une liste de cadeaux, dans l'app. La famille de la
- * liste voit seulement « Réservé » ou « Offert », et peut dire « On l'a déjà »
+ * liste voit seulement « Réservé » ou « Offert », et peut dire « On l'a acheté »
  * sur un cadeau libre ; les autres proches peuvent dire « Je l'offre »,
  * « C'est acheté » ou libérer le cadeau.
  */
@@ -26,7 +26,7 @@ export default function GiftPanel({ linkId, title, status, canOffer, family = fa
     try {
       await api.gifts.mine(linkId, has ? "have" : "have_not");
       onStatus(has ? "ours" : "");
-      toast(has ? "Noté : vous l'avez déjà" : "Le cadeau est de nouveau libre");
+      toast(has ? "Noté : c'est acheté" : "Le cadeau est de nouveau libre");
     } catch (e) {
       toast((e as Error).message, "error");
     } finally {
@@ -64,9 +64,9 @@ export default function GiftPanel({ linkId, title, status, canOffer, family = fa
         </span>
       </div>
       {canOffer && s.free && <Button icon="cadeau" loading={busy} onClick={() => act("reserve")} block>Je l'offre</Button>}
-      {family && s.free && <Button variant="ghost" icon="check" loading={busy} onClick={() => have(true)} block>On l'a déjà</Button>}
+      {family && s.free && <Button variant="ghost" icon="check" loading={busy} onClick={() => have(true)} block>On l'a acheté</Button>}
       {family && status === "ours" && (
-        <button type="button" disabled={busy} onClick={() => have(false)} className="h-10 text-sm font-semibold text-link">Finalement, on ne l'a pas</button>
+        <button type="button" disabled={busy} onClick={() => have(false)} className="h-10 text-sm font-semibold text-link">Finalement, pas encore acheté</button>
       )}
       {canOffer && status === "mine" && (
         <div className="flex flex-col gap-1">

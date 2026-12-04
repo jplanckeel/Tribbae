@@ -68,7 +68,7 @@ fun GiftTag(status: String, modifier: Modifier = Modifier) {
 
 /**
  * Fiche d'une idée Cadeau d'une liste de cadeaux. La famille de la liste voit
- * seulement « Réservé » ou « Offert », et peut dire « On l'a déjà » sur un
+ * seulement « Réservé » ou « Offert », et peut dire « On l'a acheté » sur un
  * cadeau libre ; les autres proches peuvent l'offrir.
  */
 @Composable
@@ -105,11 +105,11 @@ fun GiftPanel(viewModel: LinkViewModel, linkId: String, title: String, status: S
             CampButton("Je l'offre", { act("reserve") }, Modifier.fillMaxWidth(), icon = Icons.Outlined.CardGiftcard, enabled = !busy)
         }
         if (family && s.free) {
-            CampButton("On l'a déjà", { act("have") }, Modifier.fillMaxWidth(), kind = ButtonKind.Ghost, icon = Icons.Outlined.Check, enabled = !busy)
+            CampButton("On l'a acheté", { act("have") }, Modifier.fillMaxWidth(), kind = ButtonKind.Ghost, icon = Icons.Outlined.Check, enabled = !busy)
         }
         if (family && status == "ours") {
             TextButton(onClick = { act("have_not") }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                Text("Finalement, on ne l'a pas", color = TerracottaDark, fontWeight = FontWeight.SemiBold)
+                Text("Finalement, pas encore acheté", color = TerracottaDark, fontWeight = FontWeight.SemiBold)
             }
         }
         if (canOffer && status == "mine") {

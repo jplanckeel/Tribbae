@@ -1028,7 +1028,7 @@
         },
         "giftStatus": {
           "type": "string",
-          "description": "Liste de cadeaux : \"\" (libre), reserved, bought, ou mine / mine_bought\npour le lecteur qui l'offre, ours pour la tribu de la liste qui l'a déjà\n(les autres lisent bought). Personne ne voit qui offre quoi."
+          "description": "Liste de cadeaux : \"\" (libre), reserved, bought, ou mine / mine_bought\npour le lecteur qui l'offre, ours pour la tribu de la liste qui l'a acheté\n(les autres lisent bought). Personne ne voit qui offre quoi."
         },
         "doneCount": {
           "type": "integer",
