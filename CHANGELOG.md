@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.8.0](https://github.com/jplanckeel/Tribbae/compare/v0.7.0...v0.8.0) (2026-12-04)
+
+
+### Features
+
+* **gifts:** let the list's tribe mark a gift it already has ([#176](https://github.com/jplanckeel/Tribbae/issues/176)) ([89616a8](https://github.com/jplanckeel/Tribbae/commit/89616a82fa6c73e19426ac5c003c8d15f1c51a2e))
+
+
+### Bug Fixes
+
+* **gifts:** reserve a gift without an account at once ([#175](https://github.com/jplanckeel/Tribbae/issues/175)) ([2ab7eae](https://github.com/jplanckeel/Tribbae/commit/2ab7eaeed005696cbbd2553f7ac310de9806f96e))
+
 ## [0.7.0](https://github.com/jplanckeel/Tribbae/compare/v0.6.0...v0.7.0) (2026-11-30)
 
 
