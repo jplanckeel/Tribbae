@@ -5,7 +5,8 @@ import type { IconName } from "../components/Icon";
  * quoi ; chacun voit si un cadeau est libre, réservé ou offert, et les siens.
  * Mêmes libellés et mêmes cas que data/Gifts.kt (GiftsTest).
  */
-export type GiftStatus = "" | "reserved" | "bought" | "mine" | "mine_bought" | "pending";
+/** « ours » : la tribu de la liste l'a déjà (« On l'a déjà ») ; les autres lisent « bought ». */
+export type GiftStatus = "" | "reserved" | "bought" | "mine" | "mine_bought" | "pending" | "ours";
 
 export type GiftTone = "free" | "mine" | "taken" | "done";
 
@@ -42,6 +43,8 @@ export function giftState(status: GiftStatus | undefined): GiftState {
       return { label: "Acheté par vous", long: "Acheté, il n'y a plus qu'à l'emballer", sub: "Les autres le voient comme offert", tone: "done", icon: "check", free: false, mine: true, dim: false, strike: false };
     case "pending":
       return { label: "À confirmer", long: "Confirmez dans votre e-mail", sub: "Sans confirmation sous 2 h, il redevient libre.", tone: "mine", icon: "mail", free: false, mine: true, dim: false, strike: false };
+    case "ours":
+      return { label: "On l'a déjà", long: "Vous l'avez déjà", sub: "Les proches le voient comme offert : personne ne le réservera.", tone: "done", icon: "check", free: false, mine: false, dim: true, strike: false };
     case "reserved":
       return { label: "Réservé", long: "Quelqu'un s'en occupe", sub: "Personne ne sait qui, pas même la personne qui a fait la liste.", tone: "taken", icon: "lock", free: false, mine: false, dim: true, strike: false };
     case "bought":
@@ -67,7 +70,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
 /** Avancement de la liste : offerts (achetés), réservés, encore libres. */
 export function giftProgress(statuses: GiftStatus[]): GiftProgress {
   const total = statuses.length;
-  const done = statuses.filter((s) => s === "bought" || s === "mine_bought").length;
+  const done = statuses.filter((s) => s === "bought" || s === "mine_bought" || s === "ours").length;
   const taken = statuses.filter((s) => s === "reserved" || s === "mine" || s === "pending").length;
   const free = total - done - taken;
   const pct = (n: number) => (total ? Math.round((n / total) * 100) : 0);
@@ -93,8 +96,10 @@ export function matchesGiftFilter(status: GiftStatus | undefined, filter: GiftFi
 
 /** Créatrice de la liste : seulement le nombre d'idées qui ont trouvé preneur. */
 export function surpriseLabel(statuses: GiftStatus[]): string {
-  const total = statuses.length;
-  const taken = statuses.filter((s) => s !== "" && s !== undefined).length;
+  // Ce que la tribu a déjà ne compte pas : ce n'est pas une surprise
+  const list = statuses.filter((s) => s !== "ours");
+  const total = list.length;
+  const taken = list.filter((s) => s !== "" && s !== undefined).length;
   if (!taken) return "Aucune idée n'a encore trouvé preneur.";
   return `${taken} ${taken > 1 ? "idées" : "idée"} sur ${total} ${taken > 1 ? "ont" : "a"} trouvé preneur.`;
 }

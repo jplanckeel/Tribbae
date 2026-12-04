@@ -260,6 +260,16 @@ func TestReservedGiftShowsInTheFolder(t *testing.T) {
 	if got := svc.LoadStats(ctx, []*Link{gift}, "bob").Gifts[gift.ID.Hex()]; got != "mine" {
 		t.Errorf("giver sees %q, want mine", got)
 	}
+	if _, err := db.Collection("gift_reservations").UpdateOne(ctx, bson.M{"link_id": gift.ID.Hex()},
+		bson.M{"$set": bson.M{"status": "bought", "family": true}, "$unset": bson.M{"user_id": ""}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := svc.LoadStats(ctx, []*Link{gift}, "alice").Gifts[gift.ID.Hex()]; got != "ours" {
+		t.Errorf("the list's tribe sees %q, want ours", got)
+	}
+	if got := svc.LoadStats(ctx, []*Link{gift}, "bob").Gifts[gift.ID.Hex()]; got != "bought" {
+		t.Errorf("a relative sees %q, want bought", got)
+	}
 	moved := *gift
 	moved.FolderID = ""
 	if svc.LoadStats(ctx, []*Link{&moved}, "alice").Gifts[gift.ID.Hex()] != "" {

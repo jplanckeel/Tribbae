@@ -12,6 +12,8 @@ describe("offrir une idée", () => {
     expect(giftState("bought").strike).toBe(true);
     expect(giftState("mine").label).toBe("Vous l'offrez");
     expect(giftState("mine_bought").label).toBe("Acheté par vous");
+    expect(giftState("ours").label).toBe("On l'a déjà");
+    expect(giftState("ours").free).toBe(false);
     expect(giftState("pending").label).toBe("À confirmer");
   });
 
@@ -22,6 +24,7 @@ describe("offrir une idée", () => {
     expect(p.freeLabel).toBe("1 encore libre");
     expect(giftProgress(["", ""]).label).toBe("0 offert · 0 réservé");
     expect(giftProgress([]).pDone).toBe(0);
+    expect(giftProgress(["ours", ""]).label).toBe("1 offert · 0 réservé");
   });
 
   it("filtre À offrir et Mes cadeaux", () => {
@@ -31,12 +34,15 @@ describe("offrir une idée", () => {
     expect(matchesGiftFilter("pending", "mine")).toBe(true);
     expect(matchesGiftFilter("bought", "mine")).toBe(false);
     expect(matchesGiftFilter("bought", "all")).toBe(true);
+    expect(matchesGiftFilter("ours", "free")).toBe(false);
   });
 
   it("dit à la créatrice combien d'idées sont prises, pas lesquelles", () => {
     expect(surpriseLabel(["", ""])).toBe("Aucune idée n'a encore trouvé preneur.");
     expect(surpriseLabel(["reserved", "", ""])).toBe("1 idée sur 3 a trouvé preneur.");
     expect(surpriseLabel(["reserved", "bought", "", "", ""])).toBe("2 idées sur 5 ont trouvé preneur.");
+    expect(surpriseLabel(["reserved", "ours", ""])).toBe("1 idée sur 2 a trouvé preneur.");
+    expect(surpriseLabel(["ours"])).toBe("Aucune idée n'a encore trouvé preneur.");
   });
 
   it("montre « À confirmer » au navigateur qui attend l'e-mail", () => {

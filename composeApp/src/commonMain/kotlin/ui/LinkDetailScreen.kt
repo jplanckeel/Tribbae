@@ -203,10 +203,14 @@ fun LinkDetailScreen(
                 DoneFamiliesChip(link.doneFamilies)
                 if (made && viewModel != null) MemoryCard(link, viewModel)
 
-                // Liste de cadeaux : la famille de la liste voit l'état, les autres proches peuvent l'offrir
+                // Liste de cadeaux : la famille de la liste voit l'état et dit « On l'a déjà », les autres proches peuvent l'offrir
                 if (viewModel != null && link.category == data.LinkCategory.CADEAU && (folder?.giftReservations == true || link.giftStatus.isNotEmpty())) {
                     val family = folder == null || folder.ownerId.isBlank() || folder.ownerId == myId || viewModel.isTribePeer(folder.ownerId)
-                    GiftPanel(viewModel, link.id, link.title, link.giftStatus, canOffer = isLoggedIn && folder?.giftReservations == true && !family)
+                    GiftPanel(
+                        viewModel, link.id, link.title, link.giftStatus,
+                        canOffer = isLoggedIn && folder?.giftReservations == true && !family,
+                        family = isLoggedIn && folder?.giftReservations == true && family,
+                    )
                 }
 
                 if (link.hidden) {

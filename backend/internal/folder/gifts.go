@@ -39,6 +39,9 @@ const (
 	GiftPending  = "pending"  // attend la confirmation par email
 	GiftReserved = "reserved" // réservé
 	GiftBought   = "bought"   // acheté
+	// GiftOurs : statut lu par la tribu de la liste pour un cadeau qu'elle a
+	// marqué « On l'a déjà » ; les autres le voient « bought ».
+	GiftOurs = "ours"
 
 	giftPendingTTL   = 2 * time.Hour
 	giftDailyByEmail = 5
@@ -70,6 +73,8 @@ type giftReservation struct {
 	ExpiresAt   *time.Time    `bson:"expires_at,omitempty"` // en attente : effacée après (index TTL)
 	CreatedAt   time.Time     `bson:"created_at"`
 	ConfirmedAt *time.Time    `bson:"confirmed_at,omitempty"`
+	// Family : « On l'a déjà », posé par la tribu de la liste (pas d'offreur)
+	Family bool `bson:"family,omitempty"`
 }
 
 func (s *Service) gifts() *mongo.Collection { return s.col.Database().Collection("gift_reservations") }
@@ -249,7 +254,11 @@ func (s *Service) ManageGiftByToken(ctx context.Context, token, action string) (
 
 // ManageMyGift : l'offreur avec un compte, depuis l'app. action "reserve"
 // réserve une idée Cadeau qu'il peut voir dans un dossier en liste de cadeaux.
+// La tribu de la liste, elle, dit "have" (« On l'a déjà ») ou "have_not".
 func (s *Service) ManageMyGift(ctx context.Context, linkID, userID, action string) (*GiftView, error) {
+	if action == "have" || action == "have_not" {
+		return s.familyHas(ctx, linkID, userID, action == "have")
+	}
 	if action == "reserve" {
 		lid, err := bson.ObjectIDFromHex(linkID)
 		if err != nil {
@@ -280,6 +289,62 @@ func (s *Service) ManageMyGift(ctx context.Context, linkID, userID, action strin
 		return nil, ErrNotFound
 	}
 	return s.applyGift(ctx, r, action)
+}
+
+// familyHas : « On l'a déjà » sur une idée Cadeau de sa propre liste. Le
+// cadeau compte comme offert pour tout le monde et personne ne peut plus le
+// réserver ; "have_not" le rend libre. Refusé si un proche l'a déjà réservé.
+func (s *Service) familyHas(ctx context.Context, linkID, userID string, has bool) (*GiftView, error) {
+	lid, err := bson.ObjectIDFromHex(linkID)
+	if err != nil {
+		return nil, ErrNotFound
+	}
+	var l giftLink
+	if err := s.linkCol.FindOne(ctx, bson.M{"_id": lid, "category": giftCategory}).Decode(&l); err != nil {
+		return nil, ErrNotFound
+	}
+	fid, err := bson.ObjectIDFromHex(l.FolderID)
+	if err != nil {
+		return nil, ErrNotAGiftList
+	}
+	filter := s.ownedByTribe(ctx, userID)
+	filter["_id"] = fid
+	var f Folder
+	if err := s.col.FindOne(ctx, filter).Decode(&f); err != nil {
+		return nil, ErrNotFound
+	}
+	if !f.GiftReservations {
+		return nil, ErrNotAGiftList
+	}
+	r := giftReservation{LinkID: linkID, FolderID: f.ID.Hex(), OwnerID: f.OwnerID}
+	if !has {
+		if _, err := s.gifts().DeleteOne(ctx, bson.M{"link_id": linkID, "family": true}); err != nil {
+			return nil, err
+		}
+		return s.view(ctx, r)
+	}
+	s.clearExpired(ctx, linkID)
+	now := time.Now()
+	r.Status, r.Family, r.CreatedAt = GiftBought, true, now
+	if _, err := s.gifts().InsertOne(ctx, r); err != nil {
+		var cur giftReservation
+		if mongo.IsDuplicateKeyError(err) && s.gifts().FindOne(ctx, bson.M{"link_id": linkID}).Decode(&cur) == nil && cur.Family {
+			return s.ownView(ctx, cur)
+		}
+		if mongo.IsDuplicateKeyError(err) {
+			return nil, ErrGiftTaken
+		}
+		return nil, err
+	}
+	return s.ownView(ctx, r)
+}
+
+func (s *Service) ownView(ctx context.Context, r giftReservation) (*GiftView, error) {
+	v, err := s.view(ctx, r)
+	if err == nil {
+		v.Status = GiftOurs
+	}
+	return v, err
 }
 
 func (s *Service) applyGift(ctx context.Context, r giftReservation, action string) (*GiftView, error) {
@@ -466,13 +531,18 @@ func (s *Service) GiftStatuses(ctx context.Context, folderID, viewerID string, g
 	for id := range s.boughtByTribe(ctx, giftIDs) {
 		out[id] = GiftBought
 	}
-	cur, err := s.gifts().Find(ctx, bson.M{"folder_id": folderID}, options.Find().SetProjection(bson.M{"link_id": 1, "status": 1, "user_id": 1, "expires_at": 1}))
+	cur, err := s.gifts().Find(ctx, bson.M{"folder_id": folderID}, options.Find().SetProjection(bson.M{"link_id": 1, "status": 1, "user_id": 1, "expires_at": 1, "family": 1, "owner_id": 1}))
 	if err != nil {
 		return out
 	}
 	var rows []giftReservation
 	if cur.All(ctx, &rows) == nil {
+		family := s.isListFamily(ctx, folderID, viewerID)
 		for _, r := range rows {
+			if r.Family && family {
+				out[r.LinkID] = GiftOurs
+				continue
+			}
 			if st := GiftStatusFor(r.Status, r.UserID, viewerID, r.ExpiresAt); st != "" {
 				out[r.LinkID] = st
 			}
@@ -481,7 +551,20 @@ func (s *Service) GiftStatuses(ctx context.Context, folderID, viewerID string, g
 	return out
 }
 
-// GiftStatusFor : statut affiché d'une réservation pour un lecteur.
+// isListFamily : viewerID est de la tribu propriétaire du dossier.
+func (s *Service) isListFamily(ctx context.Context, folderID, viewerID string) bool {
+	id, err := bson.ObjectIDFromHex(folderID)
+	if err != nil || viewerID == "" {
+		return false
+	}
+	filter := s.ownedByTribe(ctx, viewerID)
+	filter["_id"] = id
+	n, _ := s.col.CountDocuments(ctx, filter)
+	return n > 0
+}
+
+// GiftStatusFor : statut affiché d'une réservation pour un lecteur (une
+// réservation « On l'a déjà » de la tribu n'a pas d'offreur : « bought »).
 func GiftStatusFor(status, ownerUserID, viewerID string, expiresAt *time.Time) string {
 	if status == GiftPending && expiresAt != nil && expiresAt.Before(time.Now()) {
 		return ""
