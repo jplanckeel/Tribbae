@@ -160,7 +160,7 @@ function GiftSheet({ token, link, owner, status, signedIn, onClose, onPending, o
     onClose();
   });
 
-  const title = { gift: link.title, who: `Vous offrez ${link.title}`, "check-mail": "Vérifiez vos e-mails", claimed: "Cadeau réservé", release: "Libérer ce cadeau ?" }[step];
+  const title = { gift: link.title, who: `Vous offrez ${link.title}`, "check-mail": "C'est réservé", claimed: "Cadeau réservé", release: "Libérer ce cadeau ?" }[step];
 
   return (
     <Sheet open onClose={onClose} title={title}>
@@ -197,8 +197,7 @@ function GiftSheet({ token, link, owner, status, signedIn, onClose, onPending, o
           {status === "mine_bought" && (
             <button type="button" onClick={() => act("unbought", "C'est noté")} className="h-10 text-sm font-semibold text-link">Finalement, pas encore acheté</button>
           )}
-          {status === "pending" && <p className="text-center text-[13px] text-sec">Ouvrez le lien reçu par e-mail pour confirmer. Le même lien sert ensuite à dire « C'est acheté » ou à le libérer.</p>}
-          {(status === "reserved" || status === "bought") && <p className="text-center text-[13px] text-sec">S'il se libère, les personnes qui offrent un cadeau de cette liste sont prévenues.</p>}
+                    {(status === "reserved" || status === "bought") && <p className="text-center text-[13px] text-sec">S'il se libère, les personnes qui offrent un cadeau de cette liste sont prévenues.</p>}
         </div>
       )}
 
@@ -207,7 +206,7 @@ function GiftSheet({ token, link, owner, status, signedIn, onClose, onPending, o
           <p className="text-[13px] text-ecorce-2">Pour que les autres sachent qu'il est pris. Votre prénom ne sert qu'à vous écrire : personne ne le verra sur la liste.</p>
           <Field label="Votre prénom" value={name} onChange={(e) => setName(e.target.value)} autoComplete="given-name" maxLength={40} required />
           <Field label="Votre e-mail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required
-            hint="Pour confirmer, puis pour dire « C'est acheté » ou libérer le cadeau." />
+            hint="Pour vous envoyer le lien qui sert à dire « C'est acheté » ou à libérer le cadeau." />
           {error && <ErrorNote>{error}</ErrorNote>}
           <Button type="submit" icon="cadeau" loading={busy} disabled={!name.trim() || !email.trim()} block>Réserver ce cadeau</Button>
           <span className="text-center text-[13px] text-sec">
@@ -219,7 +218,7 @@ function GiftSheet({ token, link, owner, status, signedIn, onClose, onPending, o
       {step === "check-mail" && (
         <div className="flex flex-col items-center gap-3 text-center">
           <span className="grid size-16 place-items-center rounded-full bg-cadeau-bg text-cadeau-ink"><Icon name="mail" size={30} /></span>
-          <p className="text-sm leading-5 text-ecorce-2">Nous avons écrit à <b>{email.trim()}</b>. Ouvrez le lien pour confirmer que vous offrez « {link.title} ». Sans confirmation sous 2 heures, il redevient libre.</p>
+          <p className="text-sm leading-5 text-ecorce-2">Merci ! « {link.title} » est réservé, les autres voient qu'il est pris. Nous avons écrit à <b>{email.trim()}</b> : le lien de l'e-mail sert à dire « C'est acheté » ou à le libérer.</p>
           <Button onClick={onClose} block>Compris</Button>
         </div>
       )}

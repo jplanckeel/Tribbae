@@ -202,7 +202,7 @@ private fun GiftSheet(
                 when (step) {
                     GiftStep.GIFT -> link.title
                     GiftStep.WHO -> "Vous offrez ${link.title}"
-                    GiftStep.CHECK_MAIL -> "Vérifiez vos e-mails"
+                    GiftStep.CHECK_MAIL -> "C'est réservé"
                     GiftStep.RELEASE -> "Libérer ce cadeau ?"
                 },
                 style = display(24.sp),
@@ -269,9 +269,6 @@ private fun GiftSheet(
                             Text("Finalement, pas encore acheté", color = TerracottaDark, fontWeight = FontWeight.SemiBold)
                         }
                     }
-                    if (status == "pending") {
-                        Note("Ouvrez le lien reçu par e-mail pour confirmer. Le même lien sert ensuite à dire « C'est acheté » ou à le libérer.")
-                    }
                     if (status == "reserved" || status == "bought") {
                         Note("S'il se libère, les personnes qui offrent un cadeau de cette liste sont prévenues.")
                     }
@@ -289,7 +286,7 @@ private fun GiftSheet(
                     CampField(
                         "Votre e-mail", email, { email = it }, maxLength = 254,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                        hint = "Pour confirmer, puis pour dire « C'est acheté » ou libérer le cadeau.",
+                        hint = "Pour vous envoyer le lien qui sert à dire « C'est acheté » ou à libérer le cadeau.",
                     )
                     error?.let { ErrorLine(it) }
                     CampButton(
@@ -308,7 +305,7 @@ private fun GiftSheet(
                         contentAlignment = Alignment.Center,
                     ) { Icon(Icons.Outlined.MailOutline, null, tint = gift?.ink ?: Ecorce, modifier = Modifier.size(30.dp)) }
                     Text(
-                        "Nous avons écrit à ${email.trim()}. Ouvrez le lien pour confirmer que vous offrez « ${link.title} ». Sans confirmation sous 2 heures, il redevient libre.",
+                        "Merci ! « ${link.title} » est réservé, les autres voient qu'il est pris. Nous avons écrit à ${email.trim()} : le lien de l'e-mail sert à dire « C'est acheté » ou à le libérer.",
                         fontSize = 14.sp, lineHeight = 20.sp, color = Ecorce2, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                     )
                     CampButton("Compris", onClose, Modifier.fillMaxWidth())

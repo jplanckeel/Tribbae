@@ -22,7 +22,7 @@ object Gifts {
     fun state(status: String?): State = when (status) {
         "mine" -> State("Vous l'offrez", "Vous l'offrez", "Pas encore acheté", Tone.MINE, free = false, mine = true, dim = false, strike = false)
         "mine_bought" -> State("Acheté par vous", "Acheté, il n'y a plus qu'à l'emballer", "Les autres le voient comme offert", Tone.DONE, free = false, mine = true, dim = false, strike = false)
-        "pending" -> State("À confirmer", "Confirmez dans votre e-mail", "Sans confirmation sous 2 h, il redevient libre.", Tone.MINE, free = false, mine = true, dim = false, strike = false)
+        "pending" -> State("Vous l'offrez", "Vous l'offrez", "Le lien reçu par e-mail sert à dire « C'est acheté » ou à le libérer.", Tone.MINE, free = false, mine = true, dim = false, strike = false)
         "reserved" -> State("Réservé", "Quelqu'un s'en occupe", "Personne ne sait qui, pas même la personne qui a fait la liste.", Tone.TAKEN, free = false, mine = false, dim = true, strike = false)
         "bought" -> State("Offert", "Déjà acheté", "Rien à faire de ce côté", Tone.DONE, free = false, mine = false, dim = true, strike = true)
         else -> State("Libre", "Personne ne l'offre encore", "Réservez-le pour qu'il ne soit pas offert deux fois.", Tone.FREE, free = true, mine = false, dim = false, strike = false)
@@ -64,15 +64,18 @@ object Gifts {
         return "$taken ${if (taken > 1) "idées" else "idée"} sur $total ${if (taken > 1) "ont" else "a"} trouvé preneur."
     }
 
-    /** Une réservation sans compte attend 2 h le lien reçu par e-mail. */
-    const val PENDING_MS = 2 * 60 * 60 * 1000L
+    /** Réservé sans compte depuis cet appareil : « Vous l'offrez » le temps de voir la liste jusqu'à la fête. */
+    const val PENDING_MS = 180 * 24 * 60 * 60 * 1000L
 
-    /** Réservations faites sans compte depuis cet appareil et encore en attente. */
+    /** Réservations faites sans compte depuis cet appareil, encore à afficher. */
     fun stillPending(all: Map<String, Long>, now: Long): Map<String, Long> = all.filterValues { it > now }
 
-    /** Statut affiché sur le lien de partage : celui du serveur, ou « À confirmer » pour cet appareil. */
+    /**
+     * Statut affiché sur le lien de partage : celui du serveur, ou « Vous l'offrez » (« pending ») pour
+     * cet appareil tant que le cadeau reste réservé ; libéré par le lien de l'e-mail, il redevient libre.
+     */
     fun sharedStatus(serverStatus: String?, pendingHere: Boolean): String =
-        if (pendingHere && (serverStatus == "reserved" || serverStatus.isNullOrEmpty())) "pending" else serverStatus.orEmpty()
+        if (pendingHere && serverStatus == "reserved") "pending" else serverStatus.orEmpty()
 
     /** Message d'un refus du serveur (mêmes textes que frenchMessage dans lib/api.ts). */
     fun errorMessage(raw: String): String = when {
