@@ -736,17 +736,18 @@ class LinkViewModel(val repository: LinkRepository = LinkRepository()) : ViewMod
         return doneCall { it.uploadPhoto(withContext(Dispatchers.IO) { file.readBytes() }) }
     }
 
-    /** Cadeaux réservés sans compte depuis cet appareil, en attente du lien reçu par e-mail. */
+    /** Cadeaux réservés sans compte depuis cet appareil (gérés par le lien reçu par e-mail). */
     val pendingGifts: StateFlow<Map<String, Long>> get() = repository.pendingGifts
 
     /**
-     * « Je l'offre » depuis un lien de partage : réservé tout de suite avec un
-     * compte, sinon en attente de l'e-mail envoyé à [email]. Renvoie le message
-     * d'erreur à afficher, ou null si c'est fait.
+     * « Je l'offre » depuis un lien de partage : réservé tout de suite, avec un
+     * compte ou sans (l'e-mail envoyé à [email] donne le lien pour le gérer).
+     * Renvoie le message d'erreur à afficher, ou null si c'est fait.
      */
     suspend fun reserveSharedGift(shareToken: String, linkId: String, name: String = "", email: String = ""): String? = try {
         val status = apiClient.reserveSharedGift(shareToken, linkId, bearer(), name, email)
-        if (status == "pending") repository.rememberPendingGift(linkId)
+        // Sans compte : l'appareil retient le cadeau pour afficher « Vous l'offrez »
+        if (email.isNotBlank() && (status == "reserved" || status == "pending")) repository.rememberPendingGift(linkId)
         null
     } catch (e: Exception) {
         data.Gifts.errorMessage(e.message.orEmpty())

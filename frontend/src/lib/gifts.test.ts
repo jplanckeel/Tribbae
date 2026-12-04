@@ -12,7 +12,7 @@ describe("offrir une idée", () => {
     expect(giftState("bought").strike).toBe(true);
     expect(giftState("mine").label).toBe("Vous l'offrez");
     expect(giftState("mine_bought").label).toBe("Acheté par vous");
-    expect(giftState("pending").label).toBe("À confirmer");
+    expect(giftState("pending").label).toBe("Vous l'offrez");
   });
 
   it("compte l'avancement de la liste", () => {
@@ -39,10 +39,11 @@ describe("offrir une idée", () => {
     expect(surpriseLabel(["reserved", "bought", "", "", ""])).toBe("2 idées sur 5 ont trouvé preneur.");
   });
 
-  it("montre « À confirmer » au navigateur qui attend l'e-mail", () => {
+  it("montre « Vous l'offrez » au navigateur qui a réservé sans compte", () => {
     expect(sharedGiftStatus("reserved", true)).toBe("pending");
     expect(sharedGiftStatus("bought", true)).toBe("bought");
     expect(sharedGiftStatus("reserved", false)).toBe("reserved");
     expect(sharedGiftStatus(undefined, false)).toBe("");
+    expect(sharedGiftStatus("", true)).toBe("");
   });
 });

@@ -519,7 +519,7 @@ type giftData struct {
 }
 
 func giftConfirmEmail(siteURL string, g GiftConfirm) (content, error) {
-	d := giftData{base: newBase(siteURL, "Vous offrez « "+oneLine(g.Gift)+" »"), Name: oneLine(g.Name), Gift: oneLine(g.Gift), List: oneLine(g.List), URL: g.URL, Validity: frenchDuration(g.Validity)}
+	d := giftData{base: newBase(siteURL, "Vous offrez « "+oneLine(g.Gift)+" »"), Name: oneLine(g.Name), Gift: oneLine(g.Gift), List: oneLine(g.List), URL: g.URL}
 	return render(tmplGiftConfirm, d.base, d)
 }
 

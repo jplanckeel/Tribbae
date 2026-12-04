@@ -41,7 +41,7 @@ export function giftState(status: GiftStatus | undefined): GiftState {
     case "mine_bought":
       return { label: "Acheté par vous", long: "Acheté, il n'y a plus qu'à l'emballer", sub: "Les autres le voient comme offert", tone: "done", icon: "check", free: false, mine: true, dim: false, strike: false };
     case "pending":
-      return { label: "À confirmer", long: "Confirmez dans votre e-mail", sub: "Sans confirmation sous 2 h, il redevient libre.", tone: "mine", icon: "mail", free: false, mine: true, dim: false, strike: false };
+      return { label: "Vous l'offrez", long: "Vous l'offrez", sub: "Le lien reçu par e-mail sert à dire « C'est acheté » ou à le libérer.", tone: "mine", icon: "mail", free: false, mine: true, dim: false, strike: false };
     case "reserved":
       return { label: "Réservé", long: "Quelqu'un s'en occupe", sub: "Personne ne sait qui, pas même la personne qui a fait la liste.", tone: "taken", icon: "lock", free: false, mine: false, dim: true, strike: false };
     case "bought":
@@ -99,8 +99,10 @@ export function surpriseLabel(statuses: GiftStatus[]): string {
   return `${taken} ${taken > 1 ? "idées" : "idée"} sur ${total} ${taken > 1 ? "ont" : "a"} trouvé preneur.`;
 }
 
-/** Réservations faites sans compte depuis ce navigateur (en attente de l'e-mail). */
+/** Réservations faites sans compte depuis ce navigateur (gérées par le lien reçu par e-mail). */
 const PENDING_KEY = "tribbae.gifts.pending";
+/** Le temps de voir la liste jusqu'à la fête : ensuite, « Réservé » comme pour les autres. */
+const PENDING_MS = 180 * 24 * 60 * 60 * 1000;
 
 export function readPendingGifts(): Record<string, number> {
   try {
@@ -115,15 +117,16 @@ export function readPendingGifts(): Record<string, number> {
 export function rememberPendingGift(linkId: string) {
   try {
     const all = readPendingGifts();
-    all[linkId] = Date.now() + 2 * 60 * 60 * 1000;
+    all[linkId] = Date.now() + PENDING_MS;
     localStorage.setItem(PENDING_KEY, JSON.stringify(all));
   } catch {
-    /* stockage indisponible : on montre « À confirmer » le temps de la page */
+    /* stockage indisponible : on montre « Vous l'offrez » le temps de la page */
   }
 }
 
-/** Statut affiché sur la page du lien : celui du serveur, ou « À confirmer » pour ce navigateur. */
+/** Statut affiché sur la page du lien : celui du serveur, ou « Vous l'offrez » (« pending ») pour ce
+ * navigateur tant que le cadeau reste réservé ; libéré par le lien de l'e-mail, il redevient libre. */
 export function sharedGiftStatus(serverStatus: GiftStatus | undefined, pendingHere: boolean): GiftStatus {
-  if (pendingHere && (serverStatus === "reserved" || !serverStatus)) return "pending";
+  if (pendingHere && serverStatus === "reserved") return "pending";
   return serverStatus ?? "";
 }

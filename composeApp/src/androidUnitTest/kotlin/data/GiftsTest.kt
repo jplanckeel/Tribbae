@@ -17,7 +17,7 @@ class GiftsTest {
         assertTrue(Gifts.state("bought").strike)
         assertEquals("Vous l'offrez", Gifts.state("mine").label)
         assertEquals("Acheté par vous", Gifts.state("mine_bought").label)
-        assertEquals("À confirmer", Gifts.state("pending").label)
+        assertEquals("Vous l'offrez", Gifts.state("pending").label)
     }
 
     @Test
@@ -42,11 +42,12 @@ class GiftsTest {
     }
 
     @Test
-    fun pendingOnThisDeviceShowsToConfirm() {
+    fun reservedWithoutAccountOnThisDeviceShowsMine() {
         assertEquals("pending", Gifts.sharedStatus("reserved", true))
         assertEquals("bought", Gifts.sharedStatus("bought", true))
         assertEquals("reserved", Gifts.sharedStatus("reserved", false))
         assertEquals("", Gifts.sharedStatus(null, false))
+        assertEquals("", Gifts.sharedStatus("", true))
         assertEquals(mapOf("b" to 200L), Gifts.stillPending(mapOf("a" to 100L, "b" to 200L), now = 150L))
     }
 

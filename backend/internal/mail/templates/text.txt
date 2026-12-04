@@ -154,13 +154,13 @@ Vous recevez cet email car vous administrez Tribbae.
 
 {{define "gift_confirm"}}Vous offrez « {{.Gift}} » (liste « {{.List}} »)
 
-Bonjour {{.Name}}, confirmez votre réservation pour que les autres sachent que ce cadeau est pris. Personne ne verra votre nom :
+Bonjour {{.Name}}, c'est noté : ce cadeau est réservé, les autres voient qu'il est pris. Personne ne verra votre nom.
+
+Gardez cet email : ce lien sert à dire « C'est acheté » ou à libérer le cadeau si vous changez d'avis :
 
 {{.URL}}
 
-Sans confirmation sous {{.Validity}}, le cadeau redevient libre. Gardez cet email : le même lien sert ensuite à dire « C'est acheté » ou à libérer le cadeau.
-
-Vous recevez cet email car votre adresse a servi à réserver un cadeau sur une liste Tribbae. Ce n'est pas vous ? Ignorez ce message : la réservation sera annulée.
+Vous recevez cet email car votre adresse a servi à réserver un cadeau sur une liste Tribbae. Ce n'est pas vous ? Ouvrez le lien et libérez le cadeau.
 
 {{template "footer" .}}{{end}}
 

@@ -274,11 +274,10 @@ func (m *Mailer) send(email, name, tag string, c content, err error) {
 
 // --- Liste de cadeaux : jamais de nom d'offreur dans ces emails ---
 
-// GiftConfirm : confirmer une réservation faite sans compte (le lien sert
-// ensuite à marquer le cadeau acheté ou à le libérer).
+// GiftConfirm : réservation faite sans compte, prise tout de suite (le lien sert
+// à marquer le cadeau acheté ou à le libérer).
 type GiftConfirm struct {
 	Email, Name, Gift, List, URL string
-	Validity                     time.Duration
 }
 
 func (m *Mailer) GiftConfirm(g GiftConfirm) {
