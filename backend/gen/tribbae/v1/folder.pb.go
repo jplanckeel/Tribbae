@@ -1422,7 +1422,7 @@ type ReserveSharedGiftRequest struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	ShareToken string                 `protobuf:"bytes,1,opt,name=share_token,json=shareToken,proto3" json:"share_token,omitempty"`
 	LinkId     string                 `protobuf:"bytes,2,opt,name=link_id,json=linkId,proto3" json:"link_id,omitempty"`
-	// Sans compte : prénom (emails seulement) et email où confirmer
+	// Sans compte : prénom (emails seulement) et email où envoyer le lien pour gérer le cadeau
 	Name          string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	Email         string `protobuf:"bytes,4,opt,name=email,proto3" json:"email,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1489,7 +1489,7 @@ func (x *ReserveSharedGiftRequest) GetEmail() string {
 
 type ReserveSharedGiftResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// "pending" (sans compte : confirmer par email) ou "reserved"
+	// "reserved" (avec ou sans compte ; "pending" seulement pour d'anciennes réservations)
 	Status        string `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -163,13 +163,13 @@ message GetSharedFolderResponse {
 message ReserveSharedGiftRequest {
   string share_token = 1;
   string link_id = 2;
-  // Sans compte : prénom (emails seulement) et email où confirmer
+  // Sans compte : prénom (emails seulement) et email où envoyer le lien pour gérer le cadeau
   string name = 3;
   string email = 4;
 }
 
 message ReserveSharedGiftResponse {
-  // "pending" (sans compte : confirmer par email) ou "reserved"
+  // "reserved" (avec ou sans compte ; "pending" seulement pour d'anciennes réservations)
   string status = 1;
 }
 

@@ -98,9 +98,9 @@ func TestGiftReservations(t *testing.T) {
 		}
 	}
 
-	// Sans compte : en attente jusqu'au lien reçu par email
+	// Sans compte : réservé tout de suite, l'email donne le lien pour le gérer
 	st, err := svc.ReserveSharedGift(ctx, share, kit, "", "Marc", "Marc@Exemple.fr")
-	if err != nil || st != GiftPending || len(mails.confirm) != 1 {
+	if err != nil || st != GiftReserved || len(mails.confirm) != 1 {
 		t.Fatalf("reserve by email: %q %v %d", st, err, len(mails.confirm))
 	}
 	link := mails.confirm[0].URL
@@ -109,20 +109,25 @@ func TestGiftReservations(t *testing.T) {
 	}
 	token := strings.TrimPrefix(link, "https://tribbae.example/offrir#")
 	if _, err := svc.ReserveSharedGift(ctx, share, kit, bob.Hex(), "", ""); !errors.Is(err, ErrGiftTaken) {
-		t.Errorf("a pending reservation holds the gift: %v", err)
+		t.Errorf("the reservation holds the gift: %v", err)
 	}
 	if got := svc.GiftStatuses(ctx, fid.Hex(), alice.Hex(), nil)[kit]; got != "reserved" {
 		t.Errorf("creator sees %q", got)
 	}
-	if len(mails.taken) != 0 {
-		t.Error("the creator hears only once it is confirmed")
+	if len(mails.taken) != 1 || mails.taken[0].Email != "alice@exemple.fr" || strings.Contains(mails.taken[0].URL, kit) {
+		t.Errorf("creator notified without detail: %+v", mails.taken)
+	}
+	// Plus d'expiration : la réservation tient sans ouvrir le lien
+	var r giftReservation
+	if err := db.Collection("gift_reservations").FindOne(ctx, bson.M{"link_id": kit}).Decode(&r); err != nil || r.ExpiresAt != nil || r.Status != GiftReserved {
+		t.Errorf("stored reservation: %+v %v", r, err)
 	}
 	v, err := svc.ManageGiftByToken(ctx, token, "confirm")
 	if err != nil || v.Status != GiftReserved || v.Title != "Kit d'astronomie" || v.FolderName != "Les 7 ans de Léo" {
-		t.Fatalf("confirm: %+v %v", v, err)
+		t.Fatalf("open the link: %+v %v", v, err)
 	}
-	if len(mails.taken) != 1 || mails.taken[0].Email != "alice@exemple.fr" || strings.Contains(mails.taken[0].URL, kit) {
-		t.Errorf("creator notified without detail: %+v", mails.taken)
+	if len(mails.taken) != 1 {
+		t.Error("opening the link does not notify again")
 	}
 	if v, _ := svc.ManageGiftByToken(ctx, token, "bought"); v.Status != GiftBought {
 		t.Errorf("bought: %+v", v)

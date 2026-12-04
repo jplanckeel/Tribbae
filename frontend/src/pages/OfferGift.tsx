@@ -45,7 +45,7 @@ export default function OfferGift() {
       <div className="mx-auto max-w-md px-5 pt-16">
         <Seo title="Offrir une idée · Tribbae" noindex />
         <EmptyState icon="cadeau" title="Ce lien n'est plus valable"
-          text="La réservation a été libérée, ou n'a pas été confirmée à temps. Rouvrez la liste pour choisir un cadeau."
+          text="La réservation a été libérée. Rouvrez la liste pour choisir un cadeau."
           action={<RouterLink to="/" className="font-bold text-terracotta">Découvrir Tribbae</RouterLink>} />
       </div>
     );

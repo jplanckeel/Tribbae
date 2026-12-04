@@ -796,7 +796,7 @@
       "properties": {
         "name": {
           "type": "string",
-          "title": "Sans compte : prénom (emails seulement) et email où confirmer"
+          "title": "Sans compte : prénom (emails seulement) et email où envoyer le lien pour gérer le cadeau"
         },
         "email": {
           "type": "string"
@@ -1541,7 +1541,7 @@
       "properties": {
         "status": {
           "type": "string",
-          "title": "\"pending\" (sans compte : confirmer par email) ou \"reserved\""
+          "title": "\"reserved\" (avec ou sans compte ; \"pending\" seulement pour d'anciennes réservations)"
         }
       }
     },

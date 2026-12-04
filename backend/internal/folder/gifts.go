@@ -19,10 +19,11 @@ import (
 // Personne ne voit qui offre quoi : ni les autres offreurs, ni la créatrice de
 // la liste, ni sa tribu. Tout le monde voit seulement « Réservé » ou « Offert ».
 //
-// Avec un compte, la réservation est immédiate et se gère dans l'app. Sans
-// compte (lien de partage), on donne un prénom et un email : la réservation
-// attend la confirmation par le lien reçu (2 h), lien qui sert ensuite à
-// marquer le cadeau acheté ou à le libérer. Le prénom ne sert qu'aux emails.
+// Avec un compte, la réservation se gère dans l'app. Sans compte (lien de
+// partage), on donne un prénom et un email : le cadeau est réservé tout de
+// suite et l'email reçu donne le lien qui sert à le marquer acheté ou à le
+// libérer. Le prénom ne sert qu'aux emails. (Les anciennes réservations
+// « pending » attendaient la confirmation par ce lien : elles expirent seules.)
 
 var (
 	// ErrGiftTaken : quelqu'un a déjà réservé ce cadeau
@@ -36,14 +37,13 @@ var (
 const (
 	giftCategory = "LINK_CATEGORY_CADEAU"
 
-	GiftPending  = "pending"  // attend la confirmation par email
+	GiftPending  = "pending"  // ancien : attendait la confirmation par email
 	GiftReserved = "reserved" // réservé
 	GiftBought   = "bought"   // acheté
 	// GiftOurs : statut lu par la tribu de la liste pour un cadeau qu'elle a
 	// marqué « On l'a déjà » ; les autres le voient « bought ».
 	GiftOurs = "ours"
 
-	giftPendingTTL   = 2 * time.Hour
 	giftDailyByEmail = 5
 	giftNameMax      = 40
 )
@@ -147,8 +147,8 @@ func (s *Service) clearExpired(ctx context.Context, linkID string) {
 }
 
 // ReserveSharedGift : « Je l'offre » depuis le lien de partage. Avec un compte
-// (userID non vide), c'est réservé ; sinon la réservation attend la
-// confirmation envoyée à email. Renvoie le statut obtenu.
+// (userID non vide) ou sans (prénom + email, qui reçoit le lien pour gérer le
+// cadeau), c'est réservé tout de suite. Renvoie le statut obtenu.
 func (s *Service) ReserveSharedGift(ctx context.Context, shareToken, linkID, userID, name, email string) (string, error) {
 	f, l, err := s.sharedGift(ctx, shareToken, linkID)
 	if err != nil {
@@ -184,11 +184,10 @@ func (s *Service) reserveByEmail(ctx context.Context, f *Folder, l *giftLink, na
 		return "", err
 	}
 	now := time.Now()
-	exp := now.Add(giftPendingTTL)
 	s.clearExpired(ctx, l.ID.Hex())
 	_, err = s.gifts().InsertOne(ctx, giftReservation{
-		LinkID: l.ID.Hex(), FolderID: f.ID.Hex(), OwnerID: f.OwnerID, Status: GiftPending,
-		Name: name, Email: email, TokenHash: hashToken(token), ExpiresAt: &exp, CreatedAt: now,
+		LinkID: l.ID.Hex(), FolderID: f.ID.Hex(), OwnerID: f.OwnerID, Status: GiftReserved,
+		Name: name, Email: email, TokenHash: hashToken(token), CreatedAt: now, ConfirmedAt: &now,
 	})
 	if mongo.IsDuplicateKeyError(err) {
 		return "", ErrGiftTaken
@@ -199,10 +198,11 @@ func (s *Service) reserveByEmail(ctx context.Context, f *Folder, l *giftLink, na
 	if s.giftNotify != nil {
 		s.giftNotify.GiftConfirm(tmail.GiftConfirm{
 			Email: email, Name: name, Gift: l.Title, List: f.Name,
-			URL: strings.TrimRight(s.baseURL, "/") + "/offrir#" + token, Validity: giftPendingTTL,
+			URL: strings.TrimRight(s.baseURL, "/") + "/offrir#" + token,
 		})
 	}
-	return GiftPending, nil
+	s.giftTaken(ctx, f)
+	return GiftReserved, nil
 }
 
 func (s *Service) reserveAsUser(ctx context.Context, f *Folder, l *giftLink, userID string) error {
@@ -237,7 +237,8 @@ type GiftView struct {
 }
 
 // ManageGiftByToken : l'offreur sans compte, depuis le lien reçu par email.
-// action : "confirm" (ouvrir le lien confirme), "bought", "unbought", "release".
+// action : "confirm" (ouvrir le lien ; confirme une ancienne réservation en
+// attente), "bought", "unbought", "release".
 func (s *Service) ManageGiftByToken(ctx context.Context, token, action string) (*GiftView, error) {
 	if len(token) < 32 {
 		return nil, ErrNotFound
