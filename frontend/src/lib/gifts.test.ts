@@ -13,7 +13,7 @@ describe("offrir une idée", () => {
     expect(giftState("mine").label).toBe("Vous l'offrez");
     expect(giftState("mine_bought").label).toBe("Acheté par vous");
     expect(giftState("pending").label).toBe("Vous l'offrez");
-    expect(giftState("ours").label).toBe("On l'a déjà");
+    expect(giftState("ours").label).toBe("On l'a acheté");
     expect(giftState("ours").free).toBe(false);
   });
 

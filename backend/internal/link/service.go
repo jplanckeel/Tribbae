@@ -983,7 +983,7 @@ func (s *Service) loadGifts(ctx context.Context, links []*Link, ids []string, vi
 		Status    string     `bson:"status"`
 		UserID    string     `bson:"user_id"`
 		ExpiresAt *time.Time `bson:"expires_at"`
-		Family    bool       `bson:"family"` // « On l'a déjà », posé par la tribu de la liste
+		Family    bool       `bson:"family"` // « On l'a acheté », posé par la tribu de la liste
 	}
 	if cur.All(ctx, &rows) != nil {
 		return

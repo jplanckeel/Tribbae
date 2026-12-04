@@ -18,7 +18,7 @@ class GiftsTest {
         assertEquals("Vous l'offrez", Gifts.state("mine").label)
         assertEquals("Acheté par vous", Gifts.state("mine_bought").label)
         assertEquals("Vous l'offrez", Gifts.state("pending").label)
-        assertEquals("On l'a déjà", Gifts.state("ours").label)
+        assertEquals("On l'a acheté", Gifts.state("ours").label)
         assertFalse(Gifts.state("ours").free)
     }
 

@@ -41,7 +41,7 @@ const (
 	GiftReserved = "reserved" // réservé
 	GiftBought   = "bought"   // acheté
 	// GiftOurs : statut lu par la tribu de la liste pour un cadeau qu'elle a
-	// marqué « On l'a déjà » ; les autres le voient « bought ».
+	// marqué « On l'a acheté » ; les autres le voient « bought ».
 	GiftOurs = "ours"
 
 	giftDailyByEmail = 5
@@ -73,7 +73,7 @@ type giftReservation struct {
 	ExpiresAt   *time.Time    `bson:"expires_at,omitempty"` // en attente : effacée après (index TTL)
 	CreatedAt   time.Time     `bson:"created_at"`
 	ConfirmedAt *time.Time    `bson:"confirmed_at,omitempty"`
-	// Family : « On l'a déjà », posé par la tribu de la liste (pas d'offreur)
+	// Family : « On l'a acheté », posé par la tribu de la liste (pas d'offreur)
 	Family bool `bson:"family,omitempty"`
 }
 
@@ -255,7 +255,7 @@ func (s *Service) ManageGiftByToken(ctx context.Context, token, action string) (
 
 // ManageMyGift : l'offreur avec un compte, depuis l'app. action "reserve"
 // réserve une idée Cadeau qu'il peut voir dans un dossier en liste de cadeaux.
-// La tribu de la liste, elle, dit "have" (« On l'a déjà ») ou "have_not".
+// La tribu de la liste, elle, dit "have" (« On l'a acheté ») ou "have_not".
 func (s *Service) ManageMyGift(ctx context.Context, linkID, userID, action string) (*GiftView, error) {
 	if action == "have" || action == "have_not" {
 		return s.familyHas(ctx, linkID, userID, action == "have")
@@ -292,7 +292,7 @@ func (s *Service) ManageMyGift(ctx context.Context, linkID, userID, action strin
 	return s.applyGift(ctx, r, action)
 }
 
-// familyHas : « On l'a déjà » sur une idée Cadeau de sa propre liste. Le
+// familyHas : « On l'a acheté » sur une idée Cadeau de sa propre liste. Le
 // cadeau compte comme offert pour tout le monde et personne ne peut plus le
 // réserver ; "have_not" le rend libre. Refusé si un proche l'a déjà réservé.
 func (s *Service) familyHas(ctx context.Context, linkID, userID string, has bool) (*GiftView, error) {
@@ -565,7 +565,7 @@ func (s *Service) isListFamily(ctx context.Context, folderID, viewerID string) b
 }
 
 // GiftStatusFor : statut affiché d'une réservation pour un lecteur (une
-// réservation « On l'a déjà » de la tribu n'a pas d'offreur : « bought »).
+// réservation « On l'a acheté » de la tribu n'a pas d'offreur : « bought »).
 func GiftStatusFor(status, ownerUserID, viewerID string, expiresAt *time.Time) string {
 	if status == GiftPending && expiresAt != nil && expiresAt.Before(time.Now()) {
 		return ""
