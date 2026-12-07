@@ -25,7 +25,7 @@ COPY backend/ .
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /server ./cmd/server
 
 # Stage 3 : Image finale, pour l'architecture cible
-FROM alpine:3.24
+FROM alpine:3.25
 RUN apk add --no-cache ca-certificates
 COPY --from=backend /server /server
 COPY --from=frontend /app/dist /public
