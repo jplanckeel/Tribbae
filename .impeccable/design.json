@@ -1,0 +1,857 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-19T10:35:01.166Z",
+  "title": "Design System: Tribbae",
+  "extensions": {
+    "colorMeta": {
+      "sable": {
+        "role": "neutral",
+        "displayName": "Sable",
+        "canonical": "oklch(96.7% 0.018 78.2)",
+        "tonalRamp": [
+          "#0e0b06",
+          "#28231d",
+          "#443f37",
+          "#635d53",
+          "#867f75",
+          "#aaa49a",
+          "#cfcac1",
+          "#f3eee6"
+        ]
+      },
+      "sable-2": {
+        "role": "neutral",
+        "displayName": "Sable enfoncé",
+        "canonical": "oklch(92.2% 0.028 74.3)",
+        "tonalRamp": [
+          "#100a04",
+          "#2a2319",
+          "#473e32",
+          "#675c4d",
+          "#8a7e6f",
+          "#aea394",
+          "#d3c9bc",
+          "#f6ede1"
+        ]
+      },
+      "soleil": {
+        "role": "tertiary",
+        "displayName": "Soleil",
+        "canonical": "oklch(93.3% 0.059 82.0)",
+        "tonalRamp": [
+          "#130900",
+          "#2e2208",
+          "#4d3d20",
+          "#6d5b39",
+          "#917d59",
+          "#b4a281",
+          "#d9c8ab",
+          "#fbedd3"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Carte",
+        "canonical": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#242424",
+          "#404040",
+          "#5d5d5d",
+          "#808080",
+          "#a4a4a4",
+          "#cacaca",
+          "#eeeeee"
+        ]
+      },
+      "ecorce": {
+        "role": "neutral",
+        "displayName": "Écorce",
+        "canonical": "oklch(27.9% 0.041 34.2)",
+        "tonalRamp": [
+          "#150705",
+          "#311f1a",
+          "#503934",
+          "#71564f",
+          "#967871",
+          "#b99d97",
+          "#ddc4be",
+          "#fee9e4"
+        ]
+      },
+      "ecorce-2": {
+        "role": "neutral",
+        "displayName": "Écorce douce",
+        "canonical": "oklch(35.6% 0.037 31.6)",
+        "tonalRamp": [
+          "#140706",
+          "#301f1c",
+          "#4f3a35",
+          "#705751",
+          "#947973",
+          "#b89e98",
+          "#dcc4c0",
+          "#fee9e5"
+        ]
+      },
+      "sec": {
+        "role": "neutral",
+        "displayName": "Brindille",
+        "canonical": "oklch(45.7% 0.039 39.2)",
+        "tonalRamp": [
+          "#140704",
+          "#301f19",
+          "#4f3a33",
+          "#71574e",
+          "#957970",
+          "#b89e95",
+          "#dcc5bd",
+          "#ffe9e2"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Cendre",
+        "canonical": "oklch(56.5% 0.038 43.3)",
+        "tonalRamp": [
+          "#140804",
+          "#302019",
+          "#4f3a32",
+          "#70574d",
+          "#947a6f",
+          "#b79f95",
+          "#dbc5bc",
+          "#feeae2"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Ligne",
+        "canonical": "oklch(89.8% 0.030 73.9)",
+        "tonalRamp": [
+          "#100a03",
+          "#2b2218",
+          "#483e31",
+          "#685b4c",
+          "#8b7e6d",
+          "#afa393",
+          "#d4c9bb",
+          "#f7ede1"
+        ]
+      },
+      "line-2": {
+        "role": "neutral",
+        "displayName": "Ligne de champ",
+        "canonical": "oklch(87.7% 0.033 67.4)",
+        "tonalRamp": [
+          "#110903",
+          "#2c2217",
+          "#4a3d30",
+          "#6a5b4b",
+          "#8d7d6c",
+          "#b1a292",
+          "#d6c8ba",
+          "#f9ece0"
+        ]
+      },
+      "dash": {
+        "role": "neutral",
+        "displayName": "Pointillé",
+        "canonical": "oklch(82.8% 0.038 63.3)",
+        "tonalRamp": [
+          "#120903",
+          "#2e2116",
+          "#4c3c2e",
+          "#6c5a49",
+          "#907c6a",
+          "#b4a190",
+          "#d8c7b8",
+          "#fbebde"
+        ]
+      },
+      "terracotta": {
+        "role": "primary",
+        "displayName": "Terracotta du tipi",
+        "canonical": "oklch(57.5% 0.168 34.3)",
+        "tonalRamp": [
+          "#200000",
+          "#480800",
+          "#761700",
+          "#a32f13",
+          "#ce5439",
+          "#f08167",
+          "#feb6a5",
+          "#ffe9e3"
+        ]
+      },
+      "terracotta-dark": {
+        "role": "primary",
+        "displayName": "Terracotta brûlée",
+        "canonical": "oklch(47.9% 0.144 33.2)",
+        "tonalRamp": [
+          "#200000",
+          "#490600",
+          "#721e0d",
+          "#9b3926",
+          "#c45d47",
+          "#e68772",
+          "#ffb6a6",
+          "#fee9e4"
+        ]
+      },
+      "braise": {
+        "role": "tertiary",
+        "displayName": "Braise",
+        "canonical": "oklch(73.6% 0.156 55.9)",
+        "tonalRamp": [
+          "#180500",
+          "#3b1a00",
+          "#633000",
+          "#8e4800",
+          "#c06401",
+          "#e38d4c",
+          "#ffb988",
+          "#ffeadc"
+        ]
+      },
+      "braise-soft": {
+        "role": "tertiary",
+        "displayName": "Braise douce",
+        "canonical": "oklch(82.3% 0.104 59.9)",
+        "tonalRamp": [
+          "#170600",
+          "#391b00",
+          "#603200",
+          "#854f1b",
+          "#ab713f",
+          "#ce986c",
+          "#f0bf98",
+          "#ffeadb"
+        ]
+      },
+      "tipi": {
+        "role": "tertiary",
+        "displayName": "Tipi du logo",
+        "canonical": "oklch(61.9% 0.159 32.5)",
+        "tonalRamp": [
+          "#200000",
+          "#490500",
+          "#761604",
+          "#a0321f",
+          "#ca5741",
+          "#ec826d",
+          "#feb6a6",
+          "#fee9e5"
+        ]
+      },
+      "prune": {
+        "role": "secondary",
+        "displayName": "Prune du soir",
+        "canonical": "oklch(42.4% 0.045 335.1)",
+        "tonalRamp": [
+          "#120710",
+          "#2e1e2a",
+          "#4d3848",
+          "#6d5567",
+          "#91778a",
+          "#b49cae",
+          "#d9c3d3",
+          "#fce8f6"
+        ]
+      },
+      "prune-soft": {
+        "role": "secondary",
+        "displayName": "Prune pâle",
+        "canonical": "oklch(88.3% 0.024 334.3)",
+        "tonalRamp": [
+          "#0f090e",
+          "#2a2128",
+          "#473c44",
+          "#665963",
+          "#897b86",
+          "#ada0aa",
+          "#d2c6cf",
+          "#f5ebf3"
+        ]
+      },
+      "miel-bg": {
+        "role": "tertiary",
+        "displayName": "Miel",
+        "canonical": "oklch(94.3% 0.045 82.6)",
+        "tonalRamp": [
+          "#110a01",
+          "#2c2311",
+          "#4a3e29",
+          "#695c42",
+          "#8d7e63",
+          "#b0a38a",
+          "#d5c9b3",
+          "#f8edd9"
+        ]
+      },
+      "miel-ink": {
+        "role": "tertiary",
+        "displayName": "Encre de miel",
+        "canonical": "oklch(49.4% 0.102 71.1)",
+        "tonalRamp": [
+          "#150800",
+          "#351e00",
+          "#593701",
+          "#7f5312",
+          "#a47639",
+          "#c79c67",
+          "#eac395",
+          "#ffebd4"
+        ]
+      },
+      "done": {
+        "role": "tertiary",
+        "displayName": "Vert « C'est fait »",
+        "canonical": "oklch(46.7% 0.094 138.1)",
+        "tonalRamp": [
+          "#011000",
+          "#112b06",
+          "#29491e",
+          "#446937",
+          "#658d58",
+          "#8cb180",
+          "#b5d6aa",
+          "#dbf9d2"
+        ]
+      },
+      "done-bg": {
+        "role": "tertiary",
+        "displayName": "Fond « C'est fait »",
+        "canonical": "oklch(93.3% 0.029 128.8)",
+        "tonalRamp": [
+          "#090d05",
+          "#21261b",
+          "#3c4235",
+          "#596151",
+          "#7b8472",
+          "#a0a898",
+          "#c6cdbf",
+          "#ebf1e4"
+        ]
+      },
+      "vis-public-bg": {
+        "role": "tertiary",
+        "displayName": "Vert sapin pâle",
+        "canonical": "oklch(93.6% 0.022 164.5)",
+        "tonalRamp": [
+          "#060d0a",
+          "#1d2722",
+          "#37433d",
+          "#53625a",
+          "#75847d",
+          "#9aa9a1",
+          "#c1cec8",
+          "#e6f2ec"
+        ]
+      },
+      "vis-public-ink": {
+        "role": "tertiary",
+        "displayName": "Vert sapin",
+        "canonical": "oklch(46.0% 0.082 162.4)",
+        "tonalRamp": [
+          "#001007",
+          "#002c1c",
+          "#144b35",
+          "#2f6b50",
+          "#528f72",
+          "#7cb398",
+          "#a8d7bf",
+          "#d0fae4"
+        ]
+      },
+      "cadeau-bg": {
+        "role": "category",
+        "displayName": "Cadeau, fond",
+        "canonical": "oklch(93.1% 0.037 59.5)",
+        "tonalRamp": [
+          "#130903",
+          "#2e2116",
+          "#4c3c2f",
+          "#6d594a",
+          "#917c6b",
+          "#b4a091",
+          "#d9c7b9",
+          "#fbebdf"
+        ]
+      },
+      "cadeau-ink": {
+        "role": "category",
+        "displayName": "Cadeau, encre",
+        "canonical": "oklch(50.8% 0.132 46.6)",
+        "tonalRamp": [
+          "#1b0300",
+          "#3f1500",
+          "#692a00",
+          "#944211",
+          "#bc6538",
+          "#de8e66",
+          "#feb896",
+          "#ffeae0"
+        ]
+      },
+      "activite-bg": {
+        "role": "category",
+        "displayName": "Activité, fond",
+        "canonical": "oklch(93.5% 0.020 220.9)",
+        "tonalRamp": [
+          "#060c0f",
+          "#1c2629",
+          "#364246",
+          "#536065",
+          "#748388",
+          "#9aa7ac",
+          "#c1cdd1",
+          "#e6f1f4"
+        ]
+      },
+      "activite-ink": {
+        "role": "category",
+        "displayName": "Activité, encre",
+        "canonical": "oklch(45.0% 0.073 232.3)",
+        "tonalRamp": [
+          "#000d17",
+          "#00283a",
+          "#17455b",
+          "#31647e",
+          "#5388a3",
+          "#7dacc5",
+          "#a8d1e8",
+          "#dcf2ff"
+        ]
+      },
+      "sortie-bg": {
+        "role": "category",
+        "displayName": "Sortie, fond",
+        "canonical": "oklch(91.5% 0.034 38.6)",
+        "tonalRamp": [
+          "#130805",
+          "#2f201b",
+          "#4d3b35",
+          "#6e5851",
+          "#927a72",
+          "#b59f98",
+          "#dac5bf",
+          "#fceae4"
+        ]
+      },
+      "sortie-ink": {
+        "role": "category",
+        "displayName": "Sortie, encre",
+        "canonical": "oklch(47.1% 0.140 33.1)",
+        "tonalRamp": [
+          "#200000",
+          "#490600",
+          "#711f0f",
+          "#9a3b28",
+          "#c35e49",
+          "#e58873",
+          "#feb6a6",
+          "#fee9e4"
+        ]
+      },
+      "recette-bg": {
+        "role": "category",
+        "displayName": "Recette, fond",
+        "canonical": "oklch(93.2% 0.029 130.7)",
+        "tonalRamp": [
+          "#080d05",
+          "#20261b",
+          "#3b4335",
+          "#586151",
+          "#7a8473",
+          "#9fa898",
+          "#c6cebf",
+          "#eaf1e4"
+        ]
+      },
+      "recette-ink": {
+        "role": "category",
+        "displayName": "Recette, encre",
+        "canonical": "oklch(46.7% 0.094 138.1)",
+        "tonalRamp": [
+          "#011000",
+          "#112b06",
+          "#29491e",
+          "#446937",
+          "#658d58",
+          "#8cb180",
+          "#b5d6aa",
+          "#dbf9d2"
+        ]
+      },
+      "livre-bg": {
+        "role": "category",
+        "displayName": "Livre, fond",
+        "canonical": "oklch(92.1% 0.017 331.6)",
+        "tonalRamp": [
+          "#0e0a0d",
+          "#282227",
+          "#443d43",
+          "#635a62",
+          "#867d85",
+          "#aaa1a9",
+          "#d0c8ce",
+          "#f3ecf2"
+        ]
+      },
+      "livre-ink": {
+        "role": "category",
+        "displayName": "Livre, encre",
+        "canonical": "oklch(42.4% 0.045 335.1)",
+        "tonalRamp": [
+          "#120710",
+          "#2e1e2a",
+          "#4d3848",
+          "#6d5567",
+          "#91778a",
+          "#b49cae",
+          "#d9c3d3",
+          "#fce8f6"
+        ]
+      },
+      "deco-bg": {
+        "role": "category",
+        "displayName": "Déco, fond",
+        "canonical": "oklch(92.1% 0.031 354.8)",
+        "tonalRamp": [
+          "#12080c",
+          "#2d1f25",
+          "#4b3a40",
+          "#6c575e",
+          "#8f7981",
+          "#b39ea5",
+          "#d8c5cb",
+          "#fae9ef"
+        ]
+      },
+      "deco-ink": {
+        "role": "category",
+        "displayName": "Déco, encre",
+        "canonical": "oklch(49.5% 0.134 1.8)",
+        "tonalRamp": [
+          "#1f0009",
+          "#470320",
+          "#6c1f3b",
+          "#943958",
+          "#bd5c7a",
+          "#df859f",
+          "#feb1c6",
+          "#ffe8ed"
+        ]
+      },
+      "veillee-page": {
+        "role": "neutral",
+        "displayName": "Veillée, page",
+        "canonical": "oklch(20.0% 0.015 41.5)",
+        "tonalRamp": [
+          "#0f0a08",
+          "#292220",
+          "#463e3b",
+          "#655b58",
+          "#887e7a",
+          "#aca29f",
+          "#d1c8c5",
+          "#f4edea"
+        ]
+      },
+      "veillee-card": {
+        "role": "neutral",
+        "displayName": "Veillée, carte",
+        "canonical": "oklch(25.1% 0.018 63.1)",
+        "tonalRamp": [
+          "#0f0a07",
+          "#29231e",
+          "#463e38",
+          "#655c54",
+          "#887e76",
+          "#aca39b",
+          "#d1c9c2",
+          "#f4ede7"
+        ]
+      },
+      "veillee-raised": {
+        "role": "neutral",
+        "displayName": "Veillée, surface élevée",
+        "canonical": "oklch(28.7% 0.023 61.0)",
+        "tonalRamp": [
+          "#100a06",
+          "#2a221c",
+          "#473e36",
+          "#675b52",
+          "#8a7e73",
+          "#aea299",
+          "#d3c8c0",
+          "#f6ece5"
+        ]
+      },
+      "veillee-line": {
+        "role": "neutral",
+        "displayName": "Veillée, ligne",
+        "canonical": "oklch(34.0% 0.028 50.8)",
+        "tonalRamp": [
+          "#110905",
+          "#2c211b",
+          "#4a3c35",
+          "#6a5a51",
+          "#8e7c72",
+          "#b1a198",
+          "#d6c7bf",
+          "#f9ebe4"
+        ]
+      },
+      "veillee-text": {
+        "role": "neutral",
+        "displayName": "Veillée, texte",
+        "canonical": "oklch(94.5% 0.022 74.1)",
+        "tonalRamp": [
+          "#0f0a05",
+          "#29231b",
+          "#463e35",
+          "#655c51",
+          "#887f73",
+          "#aca398",
+          "#d1c9bf",
+          "#f4ede4"
+        ]
+      },
+      "veillee-link": {
+        "role": "neutral",
+        "displayName": "Braise vive",
+        "canonical": "oklch(72.6% 0.142 40.5)",
+        "tonalRamp": [
+          "#1d0200",
+          "#431100",
+          "#6f2300",
+          "#993d17",
+          "#c2603c",
+          "#e48a69",
+          "#feb79d",
+          "#fee9e2"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Titre d'écran principal dès 768px."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Titre d'écran sur mobile, titres de feuille (24px)."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Titres de section et d'état vide."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Texte courant ; 17px pour les intros."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Libellés de champs, petits boutons."
+      },
+      "hand": {
+        "displayName": "Hand",
+        "purpose": "Post-its et polaroïds de l'accueil visiteur, nulle part ailleurs."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card",
+        "value": "0 2px 10px rgba(58, 33, 27, 0.06)",
+        "purpose": "Cartes d'idées et de dossiers sur le sable. none en veillée."
+      },
+      {
+        "name": "soft",
+        "value": "0 2px 8px rgba(58, 33, 27, 0.08)",
+        "purpose": "Boutons ronds flottants. none en veillée."
+      },
+      {
+        "name": "nav",
+        "value": "0 10px 30px rgba(58, 33, 27, 0.28)",
+        "purpose": "Barre de navigation flottante. none en veillée."
+      },
+      {
+        "name": "sheet",
+        "value": "0 -10px 40px rgba(42, 22, 18, 0.18)",
+        "purpose": "Feuille qui monte du bas. none en veillée."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-sheet",
+        "value": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+        "purpose": "Sortie standard : feuilles (280ms), pop (250ms), fade-up (500ms)."
+      },
+      {
+        "name": "fade-in",
+        "value": "0.2s ease-out",
+        "purpose": "Voiles et apparitions simples."
+      },
+      {
+        "name": "ease-rise",
+        "value": "cubic-bezier(0.34, 1.56, 0.64, 1)",
+        "purpose": "Tribu qui s'installe autour du feu et épingles de l'accueil (dépassement voulu, coupé en mouvement réduit)."
+      },
+      {
+        "name": "tab-slide",
+        "value": "26px",
+        "purpose": "Glissement au changement d'onglet, dans la direction de l'onglet."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px",
+        "purpose": "Les feuilles deviennent des cartes centrées."
+      },
+      {
+        "name": "md",
+        "value": "768px",
+        "purpose": "En-tête en haut, barre du bas masquée, titres à 40px."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Bouton principal",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "L'action terracotta, une seule par écran.",
+      "html": "<button class=\"ds-btn ds-btn-primary\"><svg class=\"ds-ic\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\"><path d=\"M12 5v14M5 12h14\"/></svg>Ajouter une idée</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;padding:0 20px;border-radius:var(--radius-medium,18px);font:700 15px var(--font-sans,'DM Sans',system-ui,sans-serif);border:none;cursor:pointer;transition:background-color .2s}.ds-ic{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.ds-btn:focus-visible{outline:2.5px solid var(--color-terracotta,#c8492c);outline-offset:2px}.ds-btn:disabled{opacity:.55;cursor:not-allowed}.ds-btn-primary{background:var(--color-terracotta,#c8492c);color:var(--color-on-solid,#fff)}.ds-btn-primary:hover{background:var(--color-terracotta-dark,#9e3520)}"
+    },
+    {
+      "name": "Bouton IA",
+      "kind": "button",
+      "refersTo": "button-ai",
+      "description": "Toute action qui appelle l'assistant.",
+      "html": "<button class=\"ds-btn-ai\">Demander à l'IA</button>",
+      "css": ".ds-btn-ai{display:inline-flex;align-items:center;gap:8px;height:52px;padding:0 20px;border-radius:18px;border:none;font:700 15px var(--font-sans,'DM Sans',system-ui,sans-serif);background:var(--color-prune,#5e4558);color:var(--color-sable,#fbf3e7);cursor:pointer;transition:background-color .2s}.ds-btn-ai:hover{background:#4d3848}.ds-btn-ai:focus-visible{outline:2.5px solid var(--color-terracotta,#c8492c);outline-offset:2px}"
+    },
+    {
+      "name": "Bouton ghost",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Action secondaire sur fond carte.",
+      "html": "<button class=\"ds-btn-ghost\">Plus de détails</button>",
+      "css": ".ds-btn-ghost{height:52px;padding:0 20px;border-radius:18px;font:700 15px var(--font-sans,'DM Sans',system-ui,sans-serif);background:var(--color-card,#fff);color:var(--color-ecorce,#3a211b);border:1.5px solid var(--color-line-2,#e6d3c0);cursor:pointer;transition:background-color .2s}.ds-btn-ghost:hover{background:color-mix(in srgb,var(--color-sable-2,#f1e3d1) 60%,transparent)}.ds-btn-ghost:focus-visible{outline:2.5px solid var(--color-terracotta,#c8492c);outline-offset:2px}"
+    },
+    {
+      "name": "Champ",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Champ de 52px avec libellé visible ; bordure terracotta au focus.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Nom du dossier</span><span class=\"ds-field-box\"><input placeholder=\"Sorties du week-end\"></span></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:6px;font-family:var(--font-sans,'DM Sans',system-ui,sans-serif)}.ds-field-label{font-size:13px;font-weight:700;color:var(--color-sec,#6b5047)}.ds-field-box{display:flex;align-items:center;height:52px;padding:0 16px;border-radius:18px;border:1.5px solid var(--color-line-2,#e6d3c0);background:var(--color-card,#fff)}.ds-field-box:focus-within{border-color:var(--color-terracotta,#c8492c)}.ds-field-box input{flex:1;min-width:0;border:none;outline:none;background:transparent;font:500 15px inherit;color:var(--color-ecorce,#3a211b)}.ds-field-box input::placeholder{color:var(--color-muted,#8a6f64)}"
+    },
+    {
+      "name": "Puce de filtre",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Pilule de 38px ; active en écorce pleine.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip\" aria-pressed=\"true\">Toutes</button><button class=\"ds-chip\" aria-pressed=\"false\">Recettes</button><button class=\"ds-chip ds-chip-cat\" aria-pressed=\"false\">Sorties</button></div>",
+      "css": ".ds-chips{display:flex;gap:8px}.ds-chip{height:38px;padding:0 16px;border-radius:9999px;font:600 14px var(--font-sans,'DM Sans',system-ui,sans-serif);background:var(--color-card,#fff);color:var(--color-ecorce,#3a211b);border:1.5px solid var(--color-line-2,#e6d3c0);cursor:pointer;transition:background-color .2s}.ds-chip[aria-pressed=true]{background:var(--color-ecorce,#3a211b);color:var(--color-sable,#fbf3e7);border-color:transparent}.ds-chip-cat{background:var(--color-sortie-bg,#f8dcd3);color:var(--color-sortie-ink,#9a3420);border-color:transparent}.ds-chip:focus-visible{outline:2.5px solid var(--color-terracotta,#c8492c);outline-offset:2px}"
+    },
+    {
+      "name": "Carte d'idée",
+      "kind": "card",
+      "refersTo": "idea-card",
+      "description": "Carte de 20px sur le sable, ombre écorce à peine visible, monte de 2px au survol.",
+      "html": "<a class=\"ds-card\" href=\"#\"><span class=\"ds-card-img\"></span><span class=\"ds-card-body\"><span class=\"ds-tag\">Recette</span><strong>Crumble pomme-poire</strong><small>3–6 ans · 30 min</small></span></a>",
+      "css": ".ds-card{display:block;width:210px;overflow:hidden;border-radius:20px;background:var(--color-card,#fff);box-shadow:var(--shadow-card,0 2px 10px rgba(58,33,27,.06));color:var(--color-ecorce,#3a211b);text-decoration:none;font-family:var(--font-sans,'DM Sans',system-ui,sans-serif);transition:transform .2s cubic-bezier(.2,.8,.2,1)}.ds-card:hover{transform:translateY(-2px)}.ds-card:focus-visible{outline:2.5px solid var(--color-terracotta,#c8492c);outline-offset:2px}.ds-card-img{display:block;height:120px;background:var(--color-recette-bg,#e2edd9)}.ds-card-body{display:flex;flex-direction:column;gap:4px;padding:12px 14px 14px}.ds-card-body strong{font-size:15px}.ds-card-body small{font-size:13px;color:var(--color-sec,#6b5047)}.ds-tag{align-self:flex-start;padding:2px 8px;border-radius:8px;font-size:12px;font-weight:700;background:var(--color-recette-bg,#e2edd9);color:var(--color-recette-ink,#3e6630)}"
+    },
+    {
+      "name": "Barre de navigation",
+      "kind": "nav",
+      "refersTo": "bottom-nav",
+      "description": "Barre flottante écorce avec le losange terracotta « + ».",
+      "html": "<nav class=\"ds-nav\"><a aria-current=\"page\">Accueil</a><a>Explorer</a><button class=\"ds-nav-plus\" aria-label=\"Ajouter\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\"><path d=\"M12 5v14M5 12h14\"/></svg></button><a>Mes idées</a><a>Ma tribu</a></nav>",
+      "css": ".ds-nav{display:flex;align-items:center;justify-content:space-around;height:68px;margin:32px 16px 0;padding:0 4px;border-radius:26px;background:var(--color-ecorce,#3a211b);box-shadow:var(--shadow-nav,0 10px 30px rgba(58,33,27,.28));font:600 12px var(--font-sans,'DM Sans',system-ui,sans-serif)}.ds-nav a{color:var(--color-bark-mute,#cdb8aa);padding:8px;border-radius:14px}.ds-nav a[aria-current=page]{color:var(--color-sable,#fbf3e7)}.ds-nav-plus{display:flex;align-items:center;justify-content:center;width:56px;height:56px;margin-top:-30px;transform:rotate(45deg);border-radius:20px;border:4px solid var(--color-sable,#fbf3e7);background:var(--color-terracotta,#c8492c);color:var(--color-on-solid,#fff);cursor:pointer}.ds-nav-plus svg{transform:rotate(-45deg);fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}.ds-nav-plus:active{transform:rotate(45deg) scale(.95)}.ds-nav-plus:focus-visible{outline:2.5px solid var(--color-soleil,#fde6bd);outline-offset:2px}"
+    },
+    {
+      "name": "État vide",
+      "kind": "custom",
+      "refersTo": "empty-state",
+      "description": "Pointillés, pastille terracotta, une phrase qui dit quoi faire.",
+      "html": "<div class=\"ds-empty\"><span class=\"ds-empty-ic\"><svg viewBox=\"0 0 24 24\" width=\"26\" height=\"26\"><path d=\"M4 7h6l2 2h8v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z\"/></svg></span><p class=\"ds-empty-title\">Pas encore de dossier</p><p class=\"ds-empty-text\">Rangez vos idées par thème : sorties, Noël, recettes du dimanche…</p></div>",
+      "css": ".ds-empty{display:flex;flex-direction:column;align-items:center;gap:12px;padding:40px 24px;border:2px dashed var(--color-dash,#d9c2ae);border-radius:22px;text-align:center;font-family:var(--font-sans,'DM Sans',system-ui,sans-serif);color:var(--color-ecorce,#3a211b)}.ds-empty-ic{display:flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:18px;background:var(--color-sable-2,#f1e3d1);color:var(--color-terracotta,#c8492c)}.ds-empty-ic svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}.ds-empty-title{margin:0;font:700 18px var(--font-display,'Bricolage Grotesque',system-ui,sans-serif)}.ds-empty-text{margin:0;max-width:24rem;font-size:14px;color:var(--color-sec,#6b5047)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Le feu de camp",
+    "overview": "Tribbae se regarde comme on s'assoit autour d'un feu : une lumière chaude, des matières naturelles (sable, braise, écorce, tipi), et la tribu au centre. Tout part du logo, un tipi terracotta. Le jour, la page est un sable clair sur lequel posent des cartes blanches et des encres d'écorce ; le soir, « La veillée » éteint le soleil et garde la braise : un brun profond éclairé par le feu, sans ombres, où la profondeur vient de surfaces de plus en plus claires.\n\nLe système est **doux et franc**. Doux : de grands rayons (18 à 30 px), des ombres à peine visibles teintées d'écorce, une typographie ronde. Franc : un seul bouton terracotta plein par écran, des cibles de 44 à 56 px, des mots courts. La chaleur vient de la palette et de quelques moments soignés (la tribu qui s'installe autour du feu, une idée qui s'épingle, « C'est rangé ! »), jamais d'une décoration qui couvre tout. Les idées et leurs photos sont les héroïnes ; l'interface les porte.\n\nCe système refuse explicitement les murs infinis à la Pinterest, la froideur grise des apps de notes génériques (Notion, Google Keep), les couleurs primaires criardes des apps pour enfants, et les codes du SaaS de startup (dégradés violets, grilles de cartes identiques, gros chiffres héroïques, glassmorphism).\n\nMise en page : mobile d'abord. Pages en colonne de 1200 px maximum, marges de 20 px (24 px dès 768 px), rythme vertical de 20 px entre blocs. La navigation est une barre flottante en bas sur mobile et un en-tête en haut dès 768 px. Les grilles déclarent toujours `grid-cols-1` au départ pour tenir dans 320 px.",
+    "keyCharacteristics": [
+      "Fond sable chaud, jamais de blanc ni de gris neutre en fond de page.",
+      "Terracotta réservée à l'action ; prune réservée à l'IA ; vert sapin réservé à « Communauté ».",
+      "Six catégories, chacune un couple fond pastel + encre foncée, doublé d'une icône.",
+      "Grands rayons, ombres d'écorce très légères le jour, aucune ombre le soir.",
+      "Titres Bricolage Grotesque très gras et serrés ; texte DM Sans.",
+      "Parité stricte web / Android (`ui/Theme.kt`) et jour / veillée."
+    ],
+    "rules": [
+      {
+        "name": "The One Fire Rule",
+        "body": "Un seul bouton terracotta plein par écran ou par feuille. Les autres actions sont ghost, secondaires ou des liens.",
+        "section": "colors"
+      },
+      {
+        "name": "The Reserved Inks Rule",
+        "body": "Prune = IA et Tribu. Vert sapin = Communauté. Vert « fait » = fait. Ces encres ne servent jamais à décorer autre chose.",
+        "section": "colors"
+      },
+      {
+        "name": "The Token-Only Rule",
+        "body": "Toute couleur passe par un token (`bg-card`, `var(--color-…)`), jamais `bg-white`, `#fff` ou un littéral : sinon la veillée casse.",
+        "section": "colors"
+      },
+      {
+        "name": "The Sign-Painter Rule",
+        "body": "Bricolage Grotesque reste aux titres (h1, h2, h3, titres de feuille, initiales d'avatar). Jamais dans un bouton, un champ, une donnée ou un libellé.",
+        "section": "typography"
+      },
+      {
+        "name": "The Hand-Written-Once Rule",
+        "body": "Patrick Hand n'existe que sur l'accueil visiteur. Dans l'app, l'écriture manuscrite est interdite.",
+        "section": "typography"
+      },
+      {
+        "name": "The Campfire Light Rule",
+        "body": "Une ombre est toujours teintée d'écorce (rgba(58, 33, 27, …)) et ne dépasse 0,1 d'opacité que pour la barre et les feuilles. Si une ombre se voit comme une ombre, elle est trop forte.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Veillée Rule",
+        "body": "En mode sombre, aucune ombre : on monte d'un ton de surface ou on ajoute une bordure de 1px.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do poser le contenu sur le sable (#fbf3e7) et les cartes en `bg-card`, jamais l'inverse.",
+      "Do garder un seul bouton terracotta plein par écran (The One Fire Rule).",
+      "Do donner à chaque catégorie son fond pastel, son encre et son icône ; la couleur ne porte jamais seule l'information.",
+      "Do viser des cibles de 44px minimum, 52px pour les actions principales, posées à portée du pouce.",
+      "Do passer par les tokens pour chaque couleur afin que « La veillée » fonctionne sans retouche.",
+      "Do vérifier chaque écran en jour et en veillée, sur web et sur Android, avec les mêmes valeurs (`ui/Theme.kt`).",
+      "Do respecter `prefers-reduced-motion` : couper la tribu qui se lève, les épingles et les morphings, garder l'état final."
+    ],
+    "donts": [
+      "Don't construire un mur infini à la Pinterest : pas de flux sans fin optimisé pour l'engagement ; Explorer se charge par lots et s'arrête.",
+      "Don't glisser vers la froideur des apps de notes génériques (Notion, Google Keep) : pas de gris neutre, pas de liste sans couleur de catégorie.",
+      "Don't imiter une app pour enfants criarde : pas de couleurs primaires saturées, pas de mascotte, pas d'écriture manuscrite hors de l'accueil visiteur.",
+      "Don't emprunter au SaaS de startup : pas de dégradés violets, pas de grilles de cartes identiques, pas de gros chiffres héroïques, pas de glassmorphism.",
+      "Don't utiliser `bg-white`, `text-white`, `Color.White`, #fff ou #000 : passer par `card`, `on-solid` et les getters de `Theme.kt`.",
+      "Don't mettre d'ombre en mode sombre, ni une ombre noire le jour.",
+      "Don't poser une bordure latérale colorée de plus de 1px comme accent sur une carte ou une alerte.",
+      "Don't utiliser la prune, le vert sapin ou le vert « fait » pour autre chose que l'IA/Tribu, Communauté et « C'est fait ».",
+      "Don't mettre Bricolage Grotesque dans un bouton, un champ ou un libellé.",
+      "Don't ouvrir une fenêtre modale centrée quand une feuille du bas ou une action en place suffit."
+    ]
+  }
+}
