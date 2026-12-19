@@ -228,7 +228,7 @@ export function DateField({ label, icon = "calendar", text, placeholder, onOpen 
         type="button"
         onClick={onOpen}
         aria-label={`${label} : ${text ?? placeholder}`}
-        className="flex h-[52px] items-center gap-2.5 rounded-medium border-[1.5px] border-line-2 bg-card px-4 text-left text-muted outline-none focus-visible:border-terracotta"
+        className="flex h-[52px] items-center gap-2.5 rounded-medium border-[1.5px] border-control bg-card px-4 text-left text-muted outline-none focus-visible:border-terracotta"
       >
         <Icon name={icon} size={19} />
         <span className={`min-w-0 flex-1 truncate text-[15px] font-medium ${text ? "text-ecorce" : "text-muted"}`}>{text ?? placeholder}</span>

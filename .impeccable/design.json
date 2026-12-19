@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-19T10:35:01.166Z",
+  "generatedAt": "2026-12-19T10:51:35.135Z",
   "title": "Design System: Tribbae",
   "extensions": {
     "colorMeta": {
@@ -167,6 +167,21 @@
           "#b4a190",
           "#d8c7b8",
           "#fbebde"
+        ]
+      },
+      "control": {
+        "role": "neutral",
+        "displayName": "Contour de contrôle",
+        "canonical": "oklch(58.7% 0.039 57.2)",
+        "tonalRamp": [
+          "#130803",
+          "#2f2016",
+          "#4d3c2f",
+          "#6e5949",
+          "#927b6b",
+          "#b5a091",
+          "#dac6b9",
+          "#fcebdf"
         ]
       },
       "terracotta": {
@@ -633,6 +648,21 @@
           "#feb79d",
           "#fee9e2"
         ]
+      },
+      "veillee-control": {
+        "role": "neutral",
+        "displayName": "Veillée, contour de contrôle",
+        "canonical": "oklch(62.9% 0.037 59.7)",
+        "tonalRamp": [
+          "#120903",
+          "#2e2117",
+          "#4c3c2f",
+          "#6d594a",
+          "#907c6c",
+          "#b4a092",
+          "#d8c7b9",
+          "#fbebdf"
+        ]
       }
     },
     "typographyMeta": {
@@ -749,7 +779,7 @@
       "refersTo": "field",
       "description": "Champ de 52px avec libellé visible ; bordure terracotta au focus.",
       "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Nom du dossier</span><span class=\"ds-field-box\"><input placeholder=\"Sorties du week-end\"></span></label>",
-      "css": ".ds-field{display:flex;flex-direction:column;gap:6px;font-family:var(--font-sans,'DM Sans',system-ui,sans-serif)}.ds-field-label{font-size:13px;font-weight:700;color:var(--color-sec,#6b5047)}.ds-field-box{display:flex;align-items:center;height:52px;padding:0 16px;border-radius:18px;border:1.5px solid var(--color-line-2,#e6d3c0);background:var(--color-card,#fff)}.ds-field-box:focus-within{border-color:var(--color-terracotta,#c8492c)}.ds-field-box input{flex:1;min-width:0;border:none;outline:none;background:transparent;font:500 15px inherit;color:var(--color-ecorce,#3a211b)}.ds-field-box input::placeholder{color:var(--color-muted,#8a6f64)}"
+      "css": ".ds-field{display:flex;flex-direction:column;gap:6px;font-family:var(--font-sans,'DM Sans',system-ui,sans-serif)}.ds-field-label{font-size:13px;font-weight:700;color:var(--color-sec,#6b5047)}.ds-field-box{display:flex;align-items:center;height:52px;padding:0 16px;border-radius:18px;border:1.5px solid var(--color-control,#8f7766);background:var(--color-card,#fff)}.ds-field-box:focus-within{border-color:var(--color-terracotta,#c8492c)}.ds-field-box input{flex:1;min-width:0;border:none;outline:none;background:transparent;font:500 15px inherit;color:var(--color-ecorce,#3a211b)}.ds-field-box input::placeholder{color:var(--color-muted,#8a6f64)}"
     },
     {
       "name": "Puce de filtre",
@@ -804,6 +834,11 @@
       {
         "name": "The Reserved Inks Rule",
         "body": "Prune = IA et Tribu. Vert sapin = Communauté. Vert « fait » = fait. Ces encres ne servent jamais à décorer autre chose.",
+        "section": "colors"
+      },
+      {
+        "name": "The Visible Control Rule",
+        "body": "Un champ ou un interrupteur se repère à son contour `control` (≥ 3:1), jamais à `line-2` ou `dash`, trop pâles pour être vus en plein soleil.",
         "section": "colors"
       },
       {

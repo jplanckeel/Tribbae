@@ -616,7 +616,7 @@ function Comments({ linkId, list, loading, onChange, canModerate, onRequireAuth,
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="Ajouter un commentaire…"
-            className="max-h-40 min-h-[48px] flex-1 resize-y rounded-medium border-[1.5px] border-line-2 bg-card px-4 py-3 text-[15px] outline-none placeholder:text-muted focus:border-terracotta"
+            className="max-h-40 min-h-[48px] flex-1 resize-y rounded-medium border-[1.5px] border-control bg-card px-4 py-3 text-[15px] outline-none placeholder:text-muted focus:border-terracotta"
           />
           <button
             type="submit"

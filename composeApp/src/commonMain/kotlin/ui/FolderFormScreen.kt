@@ -276,7 +276,7 @@ fun FolderFormScreen(viewModel: LinkViewModel, onBack: () -> Unit, existing: Fol
                                 onCheckedChange = { on ->
                                     draft = if (on) draft.copy(keyDate = inDays(14), keyDateType = draft.keyDateType.ifEmpty { "event" }) else draft.copy(keyDate = 0, keyDateType = "")
                                 },
-                                colors = SwitchDefaults.colors(checkedTrackColor = ink, checkedThumbColor = Color.White, uncheckedTrackColor = Color(0xFFD9C2AE), uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent)
+                                colors = SwitchDefaults.colors(checkedTrackColor = ink, checkedThumbColor = Color.White, uncheckedTrackColor = ControlLine, uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent)
                             )
                         }
                         if (draft.keyDate > 0) {
@@ -409,7 +409,7 @@ fun FolderFormScreen(viewModel: LinkViewModel, onBack: () -> Unit, existing: Fol
                         Switch(
                             checked = draft.pinned,
                             onCheckedChange = { draft = draft.copy(pinned = it) },
-                            colors = SwitchDefaults.colors(checkedTrackColor = ink, checkedThumbColor = Color.White, uncheckedTrackColor = Color(0xFFD9C2AE), uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent)
+                            colors = SwitchDefaults.colors(checkedTrackColor = ink, checkedThumbColor = Color.White, uncheckedTrackColor = ControlLine, uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent)
                         )
                     }
                     // « Offrir une idée » : les proches réservent les idées Cadeau, sans que personne sache qui offre quoi
@@ -427,7 +427,7 @@ fun FolderFormScreen(viewModel: LinkViewModel, onBack: () -> Unit, existing: Fol
                             Switch(
                                 checked = draft.giftReservations,
                                 onCheckedChange = { draft = draft.copy(giftReservations = it) },
-                                colors = SwitchDefaults.colors(checkedTrackColor = ink, checkedThumbColor = Color.White, uncheckedTrackColor = Color(0xFFD9C2AE), uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent)
+                                colors = SwitchDefaults.colors(checkedTrackColor = ink, checkedThumbColor = Color.White, uncheckedTrackColor = ControlLine, uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent)
                             )
                         }
                         if (existing?.giftReservations == true) {

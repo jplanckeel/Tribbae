@@ -310,7 +310,7 @@ export default function AiSheet({ onClose, folderId, prompt: initialDetail, chil
 
           <label className="flex flex-col gap-1.5">
             <span className="text-[13px] font-bold text-sec">Un détail en plus ? <span className="font-medium">(facultatif)</span></span>
-            <span className="flex h-[50px] items-center gap-2.5 rounded-2xl border-[1.5px] border-line bg-card px-3.5 focus-within:border-terracotta">
+            <span className="flex h-[50px] items-center gap-2.5 rounded-2xl border-[1.5px] border-control bg-card px-3.5 focus-within:border-terracotta">
               <Icon name="pencil" size={18} className="text-muted" />
               <input
                 value={req.detail}
