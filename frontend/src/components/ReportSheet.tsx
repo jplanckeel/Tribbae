@@ -47,7 +47,7 @@ export default function ReportSheet({ type, id, onClose }: { type: ReportTarget;
             maxLength={DETAILS_MAX}
             rows={3}
             onChange={(e) => setDetails(e.target.value)}
-            className="min-h-24 resize-y rounded-medium border-[1.5px] border-line-2 bg-card px-4 py-3 text-[15px] outline-none focus:border-terracotta"
+            className="min-h-24 resize-y rounded-medium border-[1.5px] border-control bg-card px-4 py-3 text-[15px] outline-none focus:border-terracotta"
           />
         </label>
         <Button type="submit" block loading={busy} disabled={!reason}>Envoyer le signalement</Button>

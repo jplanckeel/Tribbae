@@ -395,7 +395,7 @@ function MemorySheet({ link, opts, onClose, onMark, onUpdated }: {
             <label className="flex flex-1 flex-col">
               <span className="sr-only">Un petit mot</span>
               <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={280} placeholder="Un petit mot pour s'en souvenir…"
-                className="min-h-24 flex-1 resize-none rounded-[18px] border-[1.5px] border-line-2 bg-card px-3.5 py-3 text-[15px] leading-[21px] outline-none placeholder:text-muted focus:border-terracotta" />
+                className="min-h-24 flex-1 resize-none rounded-[18px] border-[1.5px] border-control bg-card px-3.5 py-3 text-[15px] leading-[21px] outline-none placeholder:text-muted focus:border-terracotta" />
             </label>
           </div>
           {upload.photo?.status === "failed" && <ErrorNote>{upload.photo.error || "L'envoi de la photo a échoué."}</ErrorNote>}

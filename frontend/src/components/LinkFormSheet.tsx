@@ -347,7 +347,7 @@ export default function LinkFormSheet({ onClose, initial, editing, removed, auth
                 setNewFolder(null);
                 set("folderId", e.target.value);
               }}
-              className="h-[52px] w-full appearance-none rounded-medium border-[1.5px] border-line-2 bg-card px-4 pr-10 text-[15px] font-medium text-ecorce outline-none focus:border-terracotta"
+              className="h-[52px] w-full appearance-none rounded-medium border-[1.5px] border-control bg-card px-4 pr-10 text-[15px] font-medium text-ecorce outline-none focus:border-terracotta"
             >
               <option value="">Non rangée</option>
               {editableFolders.map((f) => (
@@ -377,7 +377,7 @@ export default function LinkFormSheet({ onClose, initial, editing, removed, auth
                     }
                   }}
                   placeholder="Vacances d'été, Noël…"
-                  className="h-11 min-w-0 flex-1 rounded-small border-[1.5px] border-line-2 px-3 text-[15px] font-medium text-ecorce outline-none placeholder:text-muted focus:border-terracotta"
+                  className="h-11 min-w-0 flex-1 rounded-small border-[1.5px] border-control px-3 text-[15px] font-medium text-ecorce outline-none placeholder:text-muted focus:border-terracotta"
                 />
                 <Button type="button" size="sm" className="h-11" loading={creatingFolder} disabled={!newFolder.trim()} onClick={() => void createFolder()}>
                   Créer

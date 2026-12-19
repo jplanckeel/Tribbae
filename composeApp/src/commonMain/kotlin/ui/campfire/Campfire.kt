@@ -874,7 +874,7 @@ fun CampSwitch(checked: Boolean, onChange: (Boolean) -> Unit, label: String) {
         Modifier
             .size(width = 46.dp, height = 28.dp)
             .clip(CircleShape)
-            .background(if (checked) Ecorce else Dash)
+            .background(if (checked) Ecorce else ControlLine)
             .clickable(role = Role.Switch) { onChange(!checked) }
             .semantics { contentDescription = label }
             .padding(3.dp),
@@ -894,6 +894,9 @@ fun InitialAvatar(name: String, index: Int, size: Dp = 58.dp, radius: Dp = 20.dp
 }
 
 val ThinBorder = BorderStroke(1.5.dp, Line)
+
+/** Contour d'un champ (saisie, date, dossier) : lisible sur toutes les surfaces, de jour comme le soir. */
+val FieldBorder: BorderStroke get() = BorderStroke(1.5.dp, ControlLine)
 
 /** Poignée des feuilles du bas (44 × 5, sable foncé). */
 @Composable
@@ -926,7 +929,7 @@ fun CampField(
                 .heightIn(min = 52.dp)
                 .clip(RoundedCornerShape(18.dp))
                 .background(CardColor)
-                .border(1.5.dp, if (focused) Terracotta else Line, RoundedCornerShape(18.dp))
+                .border(1.5.dp, if (focused) Terracotta else ControlLine, RoundedCornerShape(18.dp))
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(10.dp)

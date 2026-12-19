@@ -292,7 +292,7 @@ fun IdeaFormScreen(
                 val f = folders.find { it.id == folderId }
                 Row(
                     Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(18.dp)).background(CardColor)
-                        .border(ThinBorder, RoundedCornerShape(18.dp)).clickable { showFolders = true }.padding(horizontal = 16.dp),
+                        .border(FieldBorder, RoundedCornerShape(18.dp)).clickable { showFolders = true }.padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -516,7 +516,7 @@ private fun NewFolderRow(onCreate: (String) -> Unit) {
 @Composable
 private fun DateChip(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
-        modifier.height(52.dp).clip(RoundedCornerShape(18.dp)).background(CardColor).border(ThinBorder, RoundedCornerShape(18.dp))
+        modifier.height(52.dp).clip(RoundedCornerShape(18.dp)).background(CardColor).border(FieldBorder, RoundedCornerShape(18.dp))
             .clickable(onClick = onClick).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)

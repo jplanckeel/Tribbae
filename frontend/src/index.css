@@ -27,6 +27,9 @@
   --color-line: #eadbc8;
   --color-line-2: #e6d3c0;
   --color-dash: #d9c2ae;
+  /* Contour des champs et piste des interrupteurs éteints : ≥ 3:1 sur carte,
+     sable et sable enfoncé (WCAG 1.4.11). ControlLine dans ui/Theme.kt */
+  --color-control: #8f7766;
   /* Surfaces : carte (blanche) ; en mode sombre, les feuilles éclaircissent fond et carte */
   --color-card: #ffffff;
   /* Liens et textes d'action (la terracotta reste celle des boutons) */
@@ -181,6 +184,7 @@
   --color-line: #44342b;
   --color-line-2: #44342b;
   --color-dash: #5c4a3e;
+  --color-control: #9a8473;
   --color-card: #282019;
   --color-link: #f0855e;
   --color-on-solid: #1c1411;

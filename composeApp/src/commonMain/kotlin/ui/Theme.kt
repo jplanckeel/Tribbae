@@ -55,6 +55,8 @@ val BarkSoft: Color get() = pick(0xFFD8C3B6, 0xFF5C4A3E)     // texte sur fond �
 val BarkMute: Color get() = pick(0xFFCDB8AA, 0xFFA38C7C)     // icônes inactives sur fond écorce
 val Line: Color get() = pick(0xFFEADBC8, 0xFF44342B)
 val Dash: Color get() = pick(0xFFD9C2AE, 0xFF5C4A3E)
+/** Contour des champs et piste des interrupteurs éteints : ≥ 3:1 sur carte, sable et sable enfoncé (WCAG 1.4.11). --color-control côté web. */
+val ControlLine: Color get() = pick(0xFF8F7766, 0xFF9A8473)
 
 /** Carte (blanche le jour). */
 val CardColor: Color get() = pick(0xFFFFFFFF, 0xFF282019)

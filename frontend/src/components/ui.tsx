@@ -8,7 +8,7 @@ const VARIANTS: Record<Variant, string> = {
   secondary: "border-2 border-ecorce bg-transparent text-ecorce hover:bg-ecorce/5",
   ai: "bg-prune text-sable hover:bg-[#4d3848]",
   ghost: "bg-card text-ecorce border-[1.5px] border-line-2 hover:bg-sable-2/60",
-  dark: "bg-ecorce text-sable hover:bg-black",
+  dark: "bg-ecorce text-sable hover:bg-ecorce/85",
   danger: "bg-card text-sortie-ink border-[1.5px] border-sortie-bg hover:bg-sortie-bg",
 };
 
@@ -78,7 +78,7 @@ export const Field = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
     return (
       <div className="flex flex-col gap-1.5">
         <label htmlFor={fid} className="text-[13px] font-bold text-sec">{label}</label>
-        <div className="flex h-[52px] items-center gap-2.5 rounded-medium border-[1.5px] border-line-2 bg-card px-4 text-muted focus-within:border-terracotta">
+        <div className="flex h-[52px] items-center gap-2.5 rounded-medium border-[1.5px] border-control bg-card px-4 text-muted focus-within:border-terracotta">
           {icon && <Icon name={icon} size={19} />}
           <input
             ref={ref}
@@ -100,7 +100,7 @@ export function TextArea({ label, id, ...rest }: TextareaHTMLAttributes<HTMLText
       <label htmlFor={fid} className="text-[13px] font-bold text-sec">{label}</label>
       <textarea
         id={fid}
-        className="min-h-[96px] resize-y rounded-medium border-[1.5px] border-line-2 bg-card px-4 py-3 text-[15px] text-ecorce outline-none placeholder:text-muted focus:border-terracotta"
+        className="min-h-[96px] resize-y rounded-medium border-[1.5px] border-control bg-card px-4 py-3 text-[15px] text-ecorce outline-none placeholder:text-muted focus:border-terracotta"
         {...rest}
       />
     </div>
@@ -133,7 +133,7 @@ export function Toggle({ checked, onChange, label, disabled }: { checked: boolea
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative h-7 w-[46px] shrink-0 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${checked ? "bg-ecorce" : "bg-dash"}`}
+      className={`relative h-7 w-[46px] shrink-0 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${checked ? "bg-ecorce" : "bg-control"}`}
     >
       <span className={`absolute top-[3px] h-[22px] w-[22px] rounded-full bg-sable transition-all ${checked ? "right-[3px]" : "right-[21px]"}`} />
     </button>

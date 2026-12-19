@@ -644,7 +644,7 @@ private fun CommentInput(onSend: (String) -> Unit) {
     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(
             Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(18.dp)).background(CardColor)
-                .border(ThinBorder, RoundedCornerShape(18.dp)).padding(horizontal = 16.dp, vertical = 13.dp)
+                .border(FieldBorder, RoundedCornerShape(18.dp)).padding(horizontal = 16.dp, vertical = 13.dp)
         ) {
             if (text.isEmpty()) Text("Ajouter un commentaire…", color = TextMuted, fontSize = 15.sp)
             BasicTextField(

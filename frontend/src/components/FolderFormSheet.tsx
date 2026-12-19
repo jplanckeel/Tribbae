@@ -352,7 +352,7 @@ export default function FolderFormSheet({ onClose, folder, onSubmit }: {
                       <button
                         type="button"
                         onClick={() => setDateOpen(true)}
-                        className="flex h-10 flex-1 items-center justify-between gap-2 rounded-xl border-[1.5px] border-line-2 bg-card px-3 text-left text-[15px] font-semibold text-ecorce outline-none focus-visible:border-terracotta"
+                        className="flex h-10 flex-1 items-center justify-between gap-2 rounded-xl border-[1.5px] border-control bg-card px-3 text-left text-[15px] font-semibold text-ecorce outline-none focus-visible:border-terracotta"
                       >
                         {formatLongDate(keyDate)}
                         <Icon name="calendar" size={18} className="text-muted" />

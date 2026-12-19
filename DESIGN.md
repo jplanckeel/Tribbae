@@ -13,6 +13,7 @@ colors:
   line: "#eadbc8"
   line-2: "#e6d3c0"
   dash: "#d9c2ae"
+  control: "#8f7766"
   terracotta: "#c8492c"
   terracotta-dark: "#9e3520"
   braise: "#f28c38"
@@ -44,6 +45,7 @@ colors:
   veillee-line: "#44342b"
   veillee-text: "#f6ebdd"
   veillee-link: "#f0855e"
+  veillee-control: "#9a8473"
 typography:
   display:
     fontFamily: "Bricolage Grotesque Variable, Bricolage Grotesque, ui-sans-serif, system-ui, sans-serif"
@@ -141,6 +143,11 @@ components:
     rounded: "{rounded.medium}"
     padding: "0 16px"
     height: "52px"
+  switch-off:
+    backgroundColor: "{colors.control}"
+    rounded: "{rounded.full}"
+    width: "46px"
+    height: "28px"
   chip:
     backgroundColor: "{colors.card}"
     textColor: "{colors.ecorce}"
@@ -227,7 +234,8 @@ Chaque catégorie a un fond pastel, une encre foncée et une icône ; l'encre su
 - **Écorce douce** (`ecorce-2`): texte long (paragraphes d'à-propos, descriptions).
 - **Brindille** (`sec`): texte secondaire, libellés de champs.
 - **Cendre** (`muted`): placeholders et icônes de champ.
-- **Lignes** (`line`, `line-2`, `dash`): bordures de champs et de cartes (`line-2`), séparateurs (`line`), pointillés des états vides et interrupteur éteint (`dash`).
+- **Lignes** (`line`, `line-2`, `dash`): bordures des cartes et boutons ghost (`line-2`), séparateurs (`line`), pointillés des états vides (`dash`). Décoratives : jamais seules pour signaler un contrôle.
+- **Contour de contrôle** (`control`, le soir `veillee-control`): contour des champs (saisie, date, dossier) et piste des interrupteurs éteints. Au moins 3:1 sur carte, sable et sable enfoncé, de jour comme le soir (WCAG 1.4.11).
 
 ### La veillée (mode sombre)
 Page `veillee-page` → carte `veillee-card` → feuille et barre `veillee-raised`, bordures `veillee-line` (#4a3a30 sur les surfaces élevées), texte `veillee-text`. Catégories et dossiers passent en fond sombre teinté avec encre claire (≥ 6,8:1). Photos à 90 % de luminosité.
@@ -236,6 +244,8 @@ Page `veillee-page` → carte `veillee-card` → feuille et barre `veillee-raise
 **The One Fire Rule.** Un seul bouton terracotta plein par écran ou par feuille. Les autres actions sont ghost, secondaires ou des liens.
 
 **The Reserved Inks Rule.** Prune = IA et Tribu. Vert sapin = Communauté. Vert « fait » = fait. Ces encres ne servent jamais à décorer autre chose.
+
+**The Visible Control Rule.** Un champ ou un interrupteur se repère à son contour `control` (≥ 3:1), jamais à `line-2` ou `dash`, trop pâles pour être vus en plein soleil.
 
 **The Token-Only Rule.** Toute couleur passe par un token (`bg-card`, `var(--color-…)`), jamais `bg-white`, `#fff` ou un littéral : sinon la veillée casse.
 
@@ -288,6 +298,7 @@ Doux et franc : gros, arrondis, pleins, rassurants sous le pouce.
 - **Dark:** écorce pleine, texte sable (actions affirmées hors terracotta).
 - **Danger:** fond carte, texte et bordure brique (`sortie-ink`, `sortie-bg`).
 - **Small:** 40px de haut, 14px de marge, 13px.
+- **Hover du bouton sombre:** écorce à 85 % d'opacité, jamais noir : le soir l'écorce devient claire et son texte sombre, un fond noir le rendrait invisible.
 - **États:** désactivé à 55 % d'opacité ; chargement = spinner à la place de l'icône ; focus = contour terracotta de 2,5px décalé de 2px.
 - **Icon buttons:** ronds, 44px minimum, libellé accessible obligatoire.
 
@@ -304,10 +315,13 @@ Doux et franc : gros, arrondis, pleins, rassurants sous le pouce.
 - **Internal Padding:** 16 à 20px horizontal, 16px vertical. Les cartes d'Explorer s'empilent en mosaïque à colonnes.
 
 ### Inputs / Fields
-- **Style:** 52px, fond carte, bordure `line-2` de 1,5px, coins 18px, icône `muted` de 19px à gauche, libellé visible au-dessus (13px, 700, `sec`).
+- **Style:** 52px, fond carte, contour `control` de 1,5px (≥ 3:1), coins 18px, icône `muted` de 19px à gauche, libellé visible au-dessus (13px, 700, `sec`).
 - **Focus:** la bordure passe en terracotta ; pas de halo.
 - **Error:** message `role="alert"` sur fond brique pâle, texte brique, coins 12px.
 - **Dates:** toujours la roulette (`WheelPicker`), jamais le champ date natif.
+
+### Switches
+- **Style:** piste de 46 × 28px, pastille sable de 22px. Allumé : piste écorce. Éteint : piste `control` (≥ 3:1 avec la surface et avec la pastille). `role="switch"` et `aria-checked`.
 
 ### Navigation
 - **Mobile:** barre flottante écorce de 68px, coins 26px, à 16px des bords, au-dessus de la zone sûre ; cinq entrées (Accueil, Explorer, « + », Mes idées, Ma tribu). Le « + » est un losange terracotta de 56px (carré tourné de 45°, coins 20px) qui dépasse de 30px, entouré d'une bordure sable de 4px. Le soir, la barre devient une surface élevée bordée et l'onglet actif une pilule claire.

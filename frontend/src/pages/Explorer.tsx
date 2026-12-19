@@ -578,7 +578,7 @@ function ExplorerDesktop(p: LayoutProps) {
                 <select
                   value={filters.sort}
                   onChange={(e) => update({ tri: e.target.value === "recent" ? "recent" : e.target.value === "popular" ? "aimees" : undefined })}
-                  className="h-10 rounded-xl border-[1.5px] border-line-2 bg-card px-2.5 text-sm font-semibold text-ecorce outline-none focus:border-terracotta"
+                  className="h-10 rounded-xl border-[1.5px] border-control bg-card px-2.5 text-sm font-semibold text-ecorce outline-none focus:border-terracotta"
                 >
                   <option value="une">À la une</option>
                   <option value="popular">Les plus aimées</option>
