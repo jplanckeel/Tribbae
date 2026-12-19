@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.8.0](https://github.com/jplanckeel/Tribbae/compare/v0.7.0...v0.8.0) (2026-12-19)
+
+
+### Features
+
+* **gifts:** let the list's tribe mark a gift it already has ([#176](https://github.com/jplanckeel/Tribbae/issues/176)) ([89616a8](https://github.com/jplanckeel/Tribbae/commit/89616a82fa6c73e19426ac5c003c8d15f1c51a2e))
+
+
+### Bug Fixes
+
+* **deps:** bump golang.org/x/net to v0.64.0 ([#189](https://github.com/jplanckeel/Tribbae/issues/189)) ([71ed4a0](https://github.com/jplanckeel/Tribbae/commit/71ed4a00fe7a7e21e076314c4b22e43e102c7f76))
+* **gifts:** reserve a gift without an account at once ([#175](https://github.com/jplanckeel/Tribbae/issues/175)) ([2ab7eae](https://github.com/jplanckeel/Tribbae/commit/2ab7eaeed005696cbbd2553f7ac310de9806f96e))
+* **ui:** make form controls and the dark button readable ([#188](https://github.com/jplanckeel/Tribbae/issues/188)) ([2b989a3](https://github.com/jplanckeel/Tribbae/commit/2b989a341966df2cfee3824b48ac795043d9851a))
+
+
+### Documentation
+
+* add product and design context for ui work ([#187](https://github.com/jplanckeel/Tribbae/issues/187)) ([04d7876](https://github.com/jplanckeel/Tribbae/commit/04d78768f0d0ecfa0daeb59adc2e56c8280b5cd7))
+
 ## [0.7.0](https://github.com/jplanckeel/Tribbae/compare/v0.6.0...v0.7.0) (2026-11-30)
 
 
