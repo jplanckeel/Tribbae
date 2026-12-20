@@ -466,7 +466,7 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
                     type="button"
                     aria-pressed={on}
                     onClick={() => chooseCategory(c.key)}
-                    className={`flex h-10 items-center gap-1.5 rounded-[13px] px-3.5 text-sm font-bold transition-all duration-[450ms] ease-[cubic-bezier(.34,1.56,.64,1)] ${on ? "scale-105 bg-ecorce text-sable" : `${c.bg} ${c.ink}`}`}
+                    className={`flex h-10 items-center gap-1.5 rounded-[13px] px-3.5 text-sm font-bold transition-[transform,background-color,border-color,color,box-shadow,opacity] duration-[450ms] ease-[cubic-bezier(.34,1.56,.64,1)] ${on ? "scale-105 bg-ecorce text-sable" : `${c.bg} ${c.ink}`}`}
                   >
                     <Icon name={c.icon} size={16} />
                     {c.label}
@@ -628,7 +628,7 @@ function FolderChoice({ folder, reason, on, delay, onClick }: { folder: Folder; 
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`add-up flex items-center gap-3 rounded-[18px] border-2 bg-card px-3 py-2.5 text-left transition-all duration-[450ms] ease-[cubic-bezier(.34,1.56,.64,1)] ${on ? "scale-[1.02] border-ecorce shadow-[0_8px_18px_rgba(58,33,27,0.14)]" : "border-transparent shadow-[0_2px_8px_rgba(58,33,27,0.05)]"}`}
+      className={`add-up flex items-center gap-3 rounded-[18px] border-2 bg-card px-3 py-2.5 text-left transition-[transform,background-color,border-color,color,box-shadow,opacity] duration-[450ms] ease-[cubic-bezier(.34,1.56,.64,1)] ${on ? "scale-[1.02] border-ecorce shadow-[0_8px_18px_rgba(58,33,27,0.14)]" : "border-transparent shadow-[0_2px_8px_rgba(58,33,27,0.05)]"}`}
       style={{ animationDelay: `${delay}ms` }}
     >
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px]" style={{ background: c.bg, color: c.solid }}><FolderGlyph icon={folder.icon} size={20} /></span>
