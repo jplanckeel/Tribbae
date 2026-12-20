@@ -429,7 +429,7 @@ object ShoppingList {
 
     /** La liste en texte, pour quelqu'un sans Tribbae : un rayon par ligne. */
     fun shareText(list: Arranged): String {
-        val head = "Courses Tribbae — ${list.remaining} ${if (list.remaining > 1) "articles" else "article"}"
+        val head = "Courses Tribbae : ${list.remaining} ${if (list.remaining > 1) "articles" else "article"}"
         val body = list.groups.map { g ->
             "${g.name} : " + g.lines.joinToString(", ") { l -> l.name.lowercase() + if (l.qty.isNotEmpty()) " (${l.qty})" else "" }
         }

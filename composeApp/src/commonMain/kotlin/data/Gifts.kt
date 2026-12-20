@@ -88,7 +88,7 @@ object Gifts {
         "too many gift reservations" in raw -> "Vous avez déjà réservé 5 cadeaux sur cette liste aujourd'hui : réessayez demain."
         "(429)" in raw -> "Trop de tentatives, réessayez dans une minute."
         "(400)" in raw -> "Vérifiez votre prénom et votre adresse e-mail."
-        "(404)" in raw -> "Introuvable — l'élément a peut-être été supprimé."
+        "(404)" in raw -> "Introuvable : l'élément a peut-être été supprimé."
         else -> "Le cadeau n'a pas pu être mis à jour. Vérifiez votre connexion."
     }
 

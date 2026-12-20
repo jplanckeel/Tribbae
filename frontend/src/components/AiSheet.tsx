@@ -354,7 +354,7 @@ export default function AiSheet({ onClose, folderId, prompt: initialDetail, chil
             <div className="flex flex-col gap-0.5">
               <h2 className="font-display text-[25px] leading-[1.1] font-extrabold tracking-[-0.5px]">{resultTitle(shown.length + pending, req, children)}</h2>
               <button type="button" onClick={() => setStep("compose")} className="self-start py-1 text-[13px] font-semibold text-sec underline">
-                {resultSubtitle(req)} — modifier
+                {resultSubtitle(req)} · modifier
               </button>
             </div>
             <button

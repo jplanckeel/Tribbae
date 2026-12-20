@@ -38,7 +38,7 @@ export function frenchMessage(status: number, message: string): string {
   if (/invalid or expired invitation/i.test(message)) return "Cette invitation n'est plus valable : elle a expiré, a été annulée ou a déjà servi.";
   if (/connected app not found/i.test(message)) return "Cette application n'est déjà plus connectée.";
   if (/authorization request not found/i.test(message)) return "Cette demande de connexion a expiré ou a déjà été traitée. Relancez la connexion depuis l'application.";
-  if (status === 404) return "Introuvable — l'élément a peut-être été supprimé.";
+  if (status === 404) return "Introuvable : l'élément a peut-être été supprimé.";
   if (/already registered/i.test(message)) return "Un compte existe déjà avec cet email.";
   if (/password must be/i.test(message)) return "Le mot de passe doit contenir au moins 8 caractères.";
   if (/valid email/i.test(message)) return "Adresse email invalide.";
