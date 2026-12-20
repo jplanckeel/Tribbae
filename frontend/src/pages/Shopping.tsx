@@ -211,7 +211,7 @@ export default function Shopping() {
         <Seo title="En magasin · Les courses · Tribbae" noindex />
         <div className="sticky top-0 z-10 -mx-5 flex flex-col gap-3 bg-sable px-5 pt-1 pb-3 md:-mx-6 md:px-6">
           <div className="flex items-center justify-between gap-3">
-            <button type="button" onClick={stopShopping} className="flex h-10 items-center gap-1 rounded-full bg-card pr-4 pl-2 text-sm font-bold shadow-soft">
+            <button type="button" onClick={stopShopping} className="hit flex h-10 items-center gap-1 rounded-full bg-card pr-4 pl-2 text-sm font-bold shadow-soft">
               <Icon name="chevronLeft" size={20} />Préparer
             </button>
             {"wakeLock" in navigator && (
@@ -286,7 +286,7 @@ export default function Shopping() {
                   changeShopping({ type: "uncheck", key: lastChecked.key });
                   setLastChecked(null);
                 }}
-                className="ml-1 h-8 rounded-[10px] bg-white/15 px-3 text-[13px] font-bold text-[#FFC857]"
+                className="hit ml-1 h-8 rounded-[10px] bg-white/15 px-3 text-[13px] font-bold text-[#FFC857]"
               >
                 Annuler
               </button>
@@ -385,7 +385,7 @@ export default function Shopping() {
                       toast(`${e.title} retirée du menu`, "ok", { action: { label: "Annuler", onClick: () => changeShopping({ type: "menu_add", linkId: e.linkId, servings: e.servings }, e) } });
                     }}
                     aria-label={`Retirer ${e.title} du menu`}
-                    className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-card text-ecorce shadow-soft"
+                    className="hit absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-card text-ecorce shadow-soft"
                   >
                     <Icon name="close" size={14} />
                   </button>
@@ -423,7 +423,7 @@ export default function Shopping() {
                 key={s.label}
                 type="button"
                 onClick={() => { addItem(s.label, "", s.aisle); toast(`${s.label} ajouté · ${aisleName(s.aisle)}`); }}
-                className={`flex h-8 items-center gap-1 rounded-full px-3 text-[13px] font-bold ${AISLE_STYLE[s.aisle].tone}`}
+                className={`hit flex h-8 items-center gap-1 rounded-full px-3 text-[13px] font-bold ${AISLE_STYLE[s.aisle].tone}`}
               >
                 <Icon name="plus" size={13} strokeWidth={2.6} />{s.label}
               </button>
@@ -451,7 +451,7 @@ export default function Shopping() {
                   type="button"
                   aria-pressed={have}
                   onClick={() => changeShopping({ type: have ? "pantry_out" : "pantry_have", key: l.product })}
-                  className={`flex h-9 items-center gap-1 rounded-full px-3.5 text-[13px] font-bold ${have ? "bg-done-solid text-on-solid" : "bg-card text-miel-ink"}`}
+                  className={`hit flex h-9 items-center gap-1 rounded-full px-3.5 text-[13px] font-bold ${have ? "bg-done-solid text-on-solid" : "bg-card text-miel-ink"}`}
                 >
                   {have && <Icon name="check" size={13} strokeWidth={3} />}
                   {l.name}
@@ -501,12 +501,12 @@ export default function Shopping() {
                           aria-expanded={open}
                           aria-label="Détail par recette"
                           onClick={() => setExpanded((x) => (open ? x.filter((k) => k !== l.key) : [...x, l.key]))}
-                          className="flex h-9 w-8 items-center justify-center text-sec"
+                          className="hit flex h-9 w-8 items-center justify-center text-sec"
                         >
                           <Icon name="chevronDown" size={18} className={`transition-transform ${open ? "rotate-180" : ""}`} />
                         </button>
                       )}
-                      <button type="button" aria-label={`Modifier ${l.name}`} onClick={() => setLineSheet(l)} className="flex h-9 w-8 items-center justify-center text-sec">
+                      <button type="button" aria-label={`Modifier ${l.name}`} onClick={() => setLineSheet(l)} className="hit flex h-9 w-8 items-center justify-center text-sec">
                         <Icon name="dots" size={18} />
                       </button>
                     </div>
@@ -558,7 +558,7 @@ export default function Shopping() {
           <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-sec">
             Retirés de la liste :
             {arranged.removed.map((l) => (
-              <button key={l.product} type="button" onClick={() => changeShopping({ type: "restore", key: l.product })} className="flex h-7 items-center gap-1 rounded-full bg-sable-2 px-2.5 font-semibold text-ecorce-2" aria-label={`Remettre ${l.name} sur la liste`}>
+              <button key={l.product} type="button" onClick={() => changeShopping({ type: "restore", key: l.product })} className="hit flex h-7 items-center gap-1 rounded-full bg-sable-2 px-2.5 font-semibold text-ecorce-2" aria-label={`Remettre ${l.name} sur la liste`}>
                 <Icon name="refresh" size={12} />{l.name}
               </button>
             ))}
@@ -660,7 +660,7 @@ function Stepper({ value, onChange, hint }: { value: number; onChange: (n: numbe
         <span className="text-[13px] font-bold">{value} pers.</span>
         {hint && <span className="text-[10px] font-semibold text-link">{hint}</span>}
       </span>
-      <button type="button" onClick={() => onChange(Math.min(50, value + 1))} disabled={value >= 50} aria-label="Plus de parts" className="flex h-8 w-8 items-center justify-center rounded-full bg-card shadow-soft disabled:opacity-40">
+      <button type="button" onClick={() => onChange(Math.min(50, value + 1))} disabled={value >= 50} aria-label="Plus de parts" className="hit flex h-8 w-8 items-center justify-center rounded-full bg-card shadow-soft disabled:opacity-40">
         <Icon name="plus" size={14} strokeWidth={2.6} />
       </button>
     </div>
@@ -756,7 +756,7 @@ function AddItemField({ onAdd, onDictate, onError }: { onAdd: (text: string) => 
             onClick={dictate}
             aria-label={listening ? "Arrêter la dictée" : "Dicter des articles"}
             aria-pressed={listening}
-            className={`-mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${listening ? "animate-pulse bg-terracotta text-white" : "text-sec hover:text-link"}`}
+            className={`hit -mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${listening ? "animate-pulse bg-terracotta text-white" : "text-sec hover:text-link"}`}
           >
             <Icon name="mic" size={19} />
           </button>
@@ -795,7 +795,7 @@ function RecipePicker({ ready, missing, inMenu, onToggle, onComplete, menuCount,
         </label>
         <div className="flex gap-1.5" role="group" aria-label="Recettes à montrer">
           {([["all", "Toutes"], ["liked", "J'aime"], ["recent", "Récentes"]] as const).map(([k, label]) => (
-            <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)} className={`h-9 rounded-full px-4 text-sm font-bold ${tab === k ? "bg-ecorce text-sable" : "bg-card text-ecorce shadow-[inset_0_0_0_1.5px_var(--color-line)]"}`}>
+            <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)} className={`hit h-9 rounded-full px-4 text-sm font-bold ${tab === k ? "bg-ecorce text-sable" : "bg-card text-ecorce shadow-[inset_0_0_0_1.5px_var(--color-line)]"}`}>
               {label}
             </button>
           ))}
@@ -819,7 +819,7 @@ function RecipePicker({ ready, missing, inMenu, onToggle, onComplete, menuCount,
                   </span>
                 </span>
                 {noIngredients ? (
-                  <button type="button" onClick={() => onComplete(r)} aria-label={`Compléter les ingrédients de ${r.title}`} className="flex h-9 items-center gap-1 rounded-full bg-sable-2 pr-3.5 pl-2.5 text-[13px] font-bold text-link">
+                  <button type="button" onClick={() => onComplete(r)} aria-label={`Compléter les ingrédients de ${r.title}`} className="hit flex h-9 items-center gap-1 rounded-full bg-sable-2 pr-3.5 pl-2.5 text-[13px] font-bold text-link">
                     <Icon name="pencil" size={14} />Compléter
                   </button>
                 ) : (
@@ -828,7 +828,7 @@ function RecipePicker({ ready, missing, inMenu, onToggle, onComplete, menuCount,
                     aria-pressed={on}
                     aria-label={on ? `Retirer ${r.title} du menu` : `Ajouter ${r.title} au menu`}
                     onClick={() => onToggle(r)}
-                    className={`flex h-9 items-center justify-center gap-1 rounded-full text-[13px] font-bold text-white ${on ? "bg-done-solid pr-3.5 pl-2.5" : "w-9 bg-terracotta"}`}
+                    className={`hit flex h-9 items-center justify-center gap-1 rounded-full text-[13px] font-bold text-white ${on ? "bg-done-solid pr-3.5 pl-2.5" : "w-9 bg-terracotta"}`}
                   >
                     <Icon name={on ? "check" : "plus"} size={16} strokeWidth={2.6} />
                     {on && "Au menu"}
@@ -922,7 +922,7 @@ function LineSheet({ line, onClose, onQuantity, onAisle, onRemove }: {
                 type="button"
                 aria-pressed={aisle === a.id}
                 onClick={() => setAisle(a.id)}
-                className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-bold ${aisle === a.id ? "bg-ecorce text-sable" : AISLE_STYLE[a.id].tone}`}
+                className={`hit flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-bold ${aisle === a.id ? "bg-ecorce text-sable" : AISLE_STYLE[a.id].tone}`}
               >
                 <Icon name={AISLE_STYLE[a.id].icon} size={14} />{a.name}
               </button>

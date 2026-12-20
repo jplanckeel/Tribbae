@@ -269,7 +269,7 @@ function TagsByCategory() {
           <div className="flex items-center gap-2">
             <span className={`flex h-8 w-8 items-center justify-center rounded-[10px] ${cat.bg} ${cat.ic}`}><Icon name={cat.icon} size={17} /></span>
             <RouterLink to={`/mes-idees?cat=${cat.slug}`} className="font-display text-lg font-bold">{cat.plural}</RouterLink>
-            <button type="button" onClick={() => setEditing(cat.key)} aria-label={`Modifier les tags des ${cat.plural.toLowerCase()}`} className="ml-auto flex h-9 w-9 items-center justify-center rounded-xl bg-sable-2 text-sec hover:text-ecorce">
+            <button type="button" onClick={() => setEditing(cat.key)} aria-label={`Modifier les tags des ${cat.plural.toLowerCase()}`} className="hit ml-auto flex h-9 w-9 items-center justify-center rounded-xl bg-sable-2 text-sec hover:text-ecorce">
               <Icon name="pencil" size={16} />
             </button>
           </div>
@@ -278,7 +278,7 @@ function TagsByCategory() {
               <RouterLink
                 key={c.id}
                 to={`/mes-idees?cat=${cat.slug}&tag=${encodeURIComponent(c.key)}`}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-card px-3 text-[13px] font-semibold shadow-[inset_0_0_0_1.5px_var(--color-line-2)] hover:bg-sable-2"
+                className="hit inline-flex h-9 items-center gap-1.5 rounded-xl bg-card px-3 text-[13px] font-semibold shadow-[inset_0_0_0_1.5px_var(--color-line-2)] hover:bg-sable-2"
               >
                 {c.label}<span className="font-medium opacity-65">{c.count}</span>
               </RouterLink>

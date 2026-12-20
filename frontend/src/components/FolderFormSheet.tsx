@@ -339,7 +339,7 @@ export default function FolderFormSheet({ onClose, folder, onSubmit }: {
                             type="button"
                             aria-pressed={on}
                             onClick={() => set({ keyDateType: d.key })}
-                            className={`h-10 rounded-xl border-2 px-3 text-[13px] font-bold transition-colors ${on ? "border-ecorce" : "border-line-2 bg-card"}`}
+                            className={`hit h-10 rounded-xl border-2 px-3 text-[13px] font-bold transition-colors ${on ? "border-ecorce" : "border-line-2 bg-card"}`}
                             style={on ? { background: color.bg } : undefined}
                           >
                             {d.label}
@@ -352,7 +352,7 @@ export default function FolderFormSheet({ onClose, folder, onSubmit }: {
                       <button
                         type="button"
                         onClick={() => setDateOpen(true)}
-                        className="flex h-10 flex-1 items-center justify-between gap-2 rounded-xl border-[1.5px] border-control bg-card px-3 text-left text-[15px] font-semibold text-ecorce outline-none focus-visible:border-terracotta"
+                        className="hit flex h-10 flex-1 items-center justify-between gap-2 rounded-xl border-[1.5px] border-control bg-card px-3 text-left text-[15px] font-semibold text-ecorce outline-none focus-visible:border-terracotta"
                       >
                         {formatLongDate(keyDate)}
                         <Icon name="calendar" size={18} className="text-muted" />
@@ -459,7 +459,7 @@ export default function FolderFormSheet({ onClose, folder, onSubmit }: {
                         type="button"
                         aria-pressed={on}
                         onClick={() => set({ sort: o.key })}
-                        className={`h-10 rounded-xl px-3.5 text-[13px] font-bold transition-colors ${on ? "bg-ecorce text-sable" : "bg-card text-ecorce"}`}
+                        className={`hit h-10 rounded-xl px-3.5 text-[13px] font-bold transition-colors ${on ? "bg-ecorce text-sable" : "bg-card text-ecorce"}`}
                       >
                         {o.label}
                       </button>

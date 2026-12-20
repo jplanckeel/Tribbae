@@ -66,16 +66,16 @@ export default function GiftPanel({ linkId, title, status, canOffer, family = fa
       {canOffer && s.free && <Button icon="cadeau" loading={busy} onClick={() => act("reserve")} block>Je l'offre</Button>}
       {family && s.free && <Button variant="ghost" icon="check" loading={busy} onClick={() => have(true)} block>On l'a déjà</Button>}
       {family && status === "ours" && (
-        <button type="button" disabled={busy} onClick={() => have(false)} className="h-10 text-sm font-semibold text-link">Finalement, on ne l'a pas</button>
+        <button type="button" disabled={busy} onClick={() => have(false)} className="hit h-10 text-sm font-semibold text-link">Finalement, on ne l'a pas</button>
       )}
       {canOffer && status === "mine" && (
         <div className="flex flex-col gap-1">
           <Button variant="dark" icon="check" loading={busy} onClick={() => act("bought")} block>C'est acheté</Button>
-          <button type="button" onClick={() => act("release")} className="h-10 text-sm font-semibold text-sortie-ink">Libérer ce cadeau</button>
+          <button type="button" onClick={() => act("release")} className="hit h-10 text-sm font-semibold text-sortie-ink">Libérer ce cadeau</button>
         </div>
       )}
       {canOffer && status === "mine_bought" && (
-        <button type="button" onClick={() => act("unbought")} className="h-10 text-sm font-semibold text-link">Finalement, pas encore acheté</button>
+        <button type="button" onClick={() => act("unbought")} className="hit h-10 text-sm font-semibold text-link">Finalement, pas encore acheté</button>
       )}
       {claimed && (
         <Sheet open onClose={() => setClaimed(false)} title="Cadeau réservé">

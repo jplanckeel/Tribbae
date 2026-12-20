@@ -308,6 +308,22 @@
   }
 }
 
+/* Zone tactile d'au moins 44 × 44 px sans changer l'affichage : un pseudo-élément
+   invisible déborde du bouton (PRODUCT.md : cibles ≥ 44 px, une main, en marchant).
+   Un bouton déjà positionné (absolute, fixed, sticky) le reste. */
+@utility hit {
+  &:not(.absolute, .fixed, .sticky) { position: relative; }
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
 @layer utilities {
   /* Marge basse d'au moins 1rem, et plus si le téléphone a une zone réservée
      (encoche, barre de gestes). Seule, la zone réservée vaut 0 sur la plupart

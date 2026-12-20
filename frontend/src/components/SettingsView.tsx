@@ -40,7 +40,7 @@ export default function SettingsView(p: {
       <Seo title="Réglages · Tribbae" noindex />
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
         <div className="flex items-center gap-3">
-          <button type="button" onClick={p.onBack} aria-label="Retour à Ma tribu" className="flex h-10 w-10 items-center justify-center rounded-full bg-sable-2 text-ecorce hover:bg-card">
+          <button type="button" onClick={p.onBack} aria-label="Retour à Ma tribu" className="hit flex h-10 w-10 items-center justify-center rounded-full bg-sable-2 text-ecorce hover:bg-card">
             <Icon name="chevronLeft" size={20} />
           </button>
           <span className="text-[13px] font-bold text-sec">Ma tribu</span>
@@ -151,7 +151,7 @@ function AppearanceRow() {
             role="radio"
             aria-checked={pref === k}
             onClick={() => setThemePref(k)}
-            className={`h-[30px] rounded-[9px] px-2.5 text-xs font-bold transition-colors ${pref === k ? "bg-card text-ecorce" : "text-sec"}`}
+            className={`hit h-[30px] rounded-[9px] px-2.5 text-xs font-bold transition-colors ${pref === k ? "bg-card text-ecorce" : "text-sec"}`}
           >
             {label}
           </button>

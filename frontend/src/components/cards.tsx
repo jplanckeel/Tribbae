@@ -116,7 +116,7 @@ export function LikeButton({ link, className = "", onRequireAuth, onUnliked }: {
       onClick={toggle}
       aria-pressed={liked}
       aria-label={liked ? `Je n'aime plus (${count})` : `J'aime (${count})`}
-      className={`flex h-[34px] w-[34px] items-center justify-center rounded-full bg-white/90 text-link backdrop-blur-sm transition-transform active:scale-90 ${className}`}
+      className={`hit flex h-[34px] w-[34px] items-center justify-center rounded-full bg-white/90 text-link backdrop-blur-sm transition-transform active:scale-90 ${className}`}
     >
       <LikeHeart liked={liked} size={16} />
     </button>

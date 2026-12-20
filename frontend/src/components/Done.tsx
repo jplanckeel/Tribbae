@@ -411,7 +411,7 @@ function MemorySheet({ link, opts, onClose, onMark, onUpdated }: {
           <Button block loading={busy === "save"} disabled={uploading || !!busy} onClick={save}>{edit ? "Enregistrer" : "Garder ce souvenir"}</Button>
           {/* Sans souvenir, mais au jour choisi (le jour de la sortie depuis la question du lendemain) */}
           {!edit && (
-            <button type="button" disabled={!!busy} onClick={() => run("quick", () => onMark({ doneOn: day }))} className="-mt-1.5 h-10 text-sm font-semibold text-link disabled:opacity-55">
+            <button type="button" disabled={!!busy} onClick={() => run("quick", () => onMark({ doneOn: day }))} className="hit -mt-1.5 h-10 text-sm font-semibold text-link disabled:opacity-55">
               Juste marquer comme fait
             </button>
           )}
@@ -589,7 +589,7 @@ export function MemoryCard({ link }: { link: Link }) {
                 </span>
                 {canMark && (
                   <button type="button" aria-label={`Retirer le souvenir du ${formatDoneDay(d.doneOn, now)}`} onClick={() => void done.remove(link, d.id)}
-                    className="-m-1.5 grid size-8 place-items-center rounded-full text-muted hover:text-sortie-ink">
+                    className="hit -m-1.5 grid size-8 place-items-center rounded-full text-muted hover:text-sortie-ink">
                     <Icon name="trash" size={15} />
                   </button>
                 )}

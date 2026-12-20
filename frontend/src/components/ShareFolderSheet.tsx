@@ -163,7 +163,7 @@ export default function ShareFolderSheet({ onClose, folder, onChange }: {
                       type="button"
                       aria-label={`Retirer ${name}`}
                       onClick={() => remove(c.userId, name)}
-                      className="flex h-9 w-9 items-center justify-center rounded-full text-sec hover:bg-sortie-bg hover:text-sortie-ink"
+                      className="hit flex h-9 w-9 items-center justify-center rounded-full text-sec hover:bg-sortie-bg hover:text-sortie-ink"
                     >
                       <Icon name="close" size={18} />
                     </button>
@@ -188,7 +188,7 @@ export default function ShareFolderSheet({ onClose, folder, onChange }: {
                   <button
                     type="button"
                     onClick={() => cancel(inv)}
-                    className="h-9 shrink-0 rounded-small px-3 text-[13px] font-bold text-sec hover:bg-sable-2"
+                    className="hit h-9 shrink-0 rounded-small px-3 text-[13px] font-bold text-sec hover:bg-sable-2"
                   >
                     Annuler
                   </button>

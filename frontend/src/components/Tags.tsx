@@ -90,7 +90,7 @@ export function TagPicker({ category, value, onChange, suggested = [], framed = 
               type="button"
               aria-pressed={on}
               onClick={() => toggle(t.key)}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-xl text-[13px] font-semibold whitespace-nowrap transition-colors ${on ? "pr-3 pl-2 text-white" : `px-3 ${idleChip}`}`}
+              className={`hit inline-flex h-9 items-center gap-1.5 rounded-xl text-[13px] font-semibold whitespace-nowrap transition-colors ${on ? "pr-3 pl-2 text-white" : `px-3 ${idleChip}`}`}
               style={on ? { background: inkVar(category) } : undefined}
             >
               {on && <Icon name="check" size={15} />}
@@ -100,7 +100,7 @@ export function TagPicker({ category, value, onChange, suggested = [], framed = 
           );
         })}
         {!all && chips.length > shown.length && (
-          <button type="button" onClick={() => setAll(true)} className={`h-9 rounded-xl px-3 text-[13px] font-semibold ${idleChip}`}>
+          <button type="button" onClick={() => setAll(true)} className={`hit h-9 rounded-xl px-3 text-[13px] font-semibold ${idleChip}`}>
             +{chips.length - shown.length}
           </button>
         )}
@@ -108,7 +108,7 @@ export function TagPicker({ category, value, onChange, suggested = [], framed = 
           <button
             type="button"
             onClick={() => setOther("")}
-            className="inline-flex h-9 items-center gap-1 rounded-xl border-2 border-dashed border-dash pr-3 pl-2 text-[13px] font-bold text-terracotta-dark"
+            className="hit inline-flex h-9 items-center gap-1 rounded-xl border-2 border-dashed border-dash pr-3 pl-2 text-[13px] font-bold text-terracotta-dark"
           >
             <Icon name="plus" size={15} />
             Autre
@@ -161,7 +161,7 @@ export function TagFilterRow<L extends Link>({ result, onToggle, onClear, allLab
           type="button"
           aria-pressed={!active.length}
           onClick={onClear}
-          className={`h-9 shrink-0 rounded-xl px-3 text-[13px] whitespace-nowrap ${!active.length ? "bg-ecorce font-bold text-sable" : `font-semibold ${idleChip}`}`}
+          className={`hit h-9 shrink-0 rounded-xl px-3 text-[13px] whitespace-nowrap ${!active.length ? "bg-ecorce font-bold text-sable" : `font-semibold ${idleChip}`}`}
         >
           {allLabel}
         </button>
@@ -171,7 +171,7 @@ export function TagFilterRow<L extends Link>({ result, onToggle, onClear, allLab
             type="button"
             aria-pressed={c.active}
             onClick={() => onToggle(c)}
-            className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl text-[13px] font-semibold whitespace-nowrap ${c.active ? "pr-3 pl-2 text-white" : `px-3 ${idleChip}`}`}
+            className={`hit inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl text-[13px] font-semibold whitespace-nowrap ${c.active ? "pr-3 pl-2 text-white" : `px-3 ${idleChip}`}`}
             style={c.active ? { background: inkVar(c.category) } : undefined}
           >
             {c.active && <Icon name="check" size={15} />}
@@ -181,7 +181,7 @@ export function TagFilterRow<L extends Link>({ result, onToggle, onClear, allLab
           </button>
         ))}
         {onEdit && (
-          <button type="button" onClick={onEdit} aria-label="Modifier les tags" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sable-2 text-sec hover:text-ecorce">
+          <button type="button" onClick={onEdit} aria-label="Modifier les tags" className="hit flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sable-2 text-sec hover:text-ecorce">
             <Icon name="pencil" size={16} />
           </button>
         )}
