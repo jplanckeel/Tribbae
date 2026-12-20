@@ -958,7 +958,7 @@ private fun WelcomeTipi(modifier: Modifier) {
             val s = size.width / 100f
             scale(s, s, pivot = Offset.Zero) {
                 fun stroke(w: Float) = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                drawCircle(Color(0xFFFFC857), radius = 8f, center = Offset(76f, 24f))
+                drawCircle(Flamme, radius = 8f, center = Offset(76f, 24f))
                 drawPath(paths[0], Tipi); drawPath(paths[0], ink, style = stroke(4.5f))
                 drawPath(paths[1], ink, style = stroke(4.5f))
                 drawPath(paths[2], Prune); drawPath(paths[2], ink, style = stroke(4.5f))

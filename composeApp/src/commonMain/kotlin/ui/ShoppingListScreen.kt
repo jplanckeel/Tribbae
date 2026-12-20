@@ -220,7 +220,7 @@ fun ShoppingListScreen(
                 Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = OnDark)
                 if (undo != null) {
                     Text(
-                        "Annuler", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFC857),
+                        "Annuler", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Flamme,
                         modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(OnDark.copy(alpha = 0.14f))
                             .clickable(role = Role.Button) { undo(); toast = null }.padding(horizontal = 12.dp, vertical = 8.dp),
                     )

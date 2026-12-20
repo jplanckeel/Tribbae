@@ -225,7 +225,7 @@ export default function AiSheet({ onClose, folderId, prompt: initialDetail, chil
         <Icon name="close" size={20} />
       </button>
       <span className="flex items-center gap-1.5 text-[15px] font-bold">
-        <Icon name="sparkles" size={18} className={`ai-twinkle ${gen ? "text-[#FFC857]" : "text-prune"}`} />
+        <Icon name="sparkles" size={18} className={`ai-twinkle ${gen ? "text-flamme" : "text-prune"}`} />
         Idées avec l'IA
       </span>
       <span className="w-11" />
@@ -442,20 +442,20 @@ function Waiting({ messages, onCancel }: { messages: string[]; onCancel: () => v
       <div className="relative flex h-[200px] w-[200px] items-center justify-center">
         <span aria-hidden="true" className="ai-glow absolute inset-5 rounded-full bg-[radial-gradient(circle,rgba(255,200,87,0.45),rgba(255,200,87,0)_70%)]" />
         <div aria-hidden="true" className="ai-orbit absolute inset-0">
-          <svg viewBox="0 0 24 24" width={22} height={22} className="icon absolute top-0 left-[89px] text-[#FFC857]"><path d={SPARKLE} /></svg>
+          <svg viewBox="0 0 24 24" width={22} height={22} className="icon absolute top-0 left-[89px] text-flamme"><path d={SPARKLE} /></svg>
           <svg viewBox="0 0 24 24" width={16} height={16} className="icon absolute top-[120px] right-2 text-braise"><path d={SPARKLE} /></svg>
           <svg viewBox="0 0 24 24" width={18} height={18} className="icon absolute top-[130px] left-2.5 text-soleil"><path d={SPARKLE} /></svg>
         </div>
         <svg width="130" height="113" viewBox="0 0 76 66" aria-hidden="true" className="relative">
-          <path d="M31 4L44 22M45 4L32 22" stroke="#FBF3E7" strokeWidth="2.6" strokeLinecap="round" />
-          <path d="M38 12L70 62H6Z" fill="#D45A43" stroke="#FBF3E7" strokeWidth="2.6" strokeLinejoin="round" />
-          <path d="M38 34L52 62H24Z" fill="#FFC857" className="ai-glow" />
-          <path d="M38 34L38 62H24Z" fill="var(--color-ecorce)" stroke="#FBF3E7" strokeWidth="1.8" strokeLinejoin="round" className="ai-flap-l" />
-          <path d="M38 34L52 62H38Z" fill="#F28C38" stroke="#FBF3E7" strokeWidth="1.8" strokeLinejoin="round" className="ai-flap-r" />
+          <path d="M31 4L44 22M45 4L32 22" stroke="var(--color-on-dark)" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M38 12L70 62H6Z" fill="var(--color-tipi)" stroke="var(--color-on-dark)" strokeWidth="2.6" strokeLinejoin="round" />
+          <path d="M38 34L52 62H24Z" fill="var(--color-flamme)" className="ai-glow" />
+          <path d="M38 34L38 62H24Z" fill="var(--color-ecorce)" stroke="var(--color-on-dark)" strokeWidth="1.8" strokeLinejoin="round" className="ai-flap-l" />
+          <path d="M38 34L52 62H38Z" fill="var(--color-braise)" stroke="var(--color-on-dark)" strokeWidth="1.8" strokeLinejoin="round" className="ai-flap-r" />
         </svg>
       </div>
       <p key={i} aria-live="polite" className="ai-msg h-[50px] text-center font-display text-xl font-bold">{messages[i]}</p>
-      <div className="h-1.5 w-[70%] overflow-hidden rounded-full bg-white/20"><span className="ai-bar block h-full w-full rounded-full bg-[#FFC857]" /></div>
+      <div className="h-1.5 w-[70%] overflow-hidden rounded-full bg-white/20"><span className="ai-bar block h-full w-full rounded-full bg-flamme" /></div>
       <button type="button" onClick={onCancel} className="h-11 rounded-[14px] border-[1.5px] border-sable/40 px-[18px] text-sm font-bold text-sable hover:bg-white/10">
         Modifier ma demande
       </button>
@@ -513,12 +513,12 @@ function IdeaCard({ card, delay, onKeep, onDrop }: { card: Card; delay: number; 
 }
 
 const SPARKS: [number, number, string, string?][] = [
-  [0, -52, "#F28C38"], [40, -34, "#FFC857", "2px"], [50, 4, "#C8492C"], [-40, -34, "var(--color-ecorce)", "tri"], [-50, 2, "#F28C38", "2px"],
+  [0, -52, "var(--color-braise)"], [40, -34, "var(--color-flamme)", "2px"], [50, 4, "var(--color-terracotta)"], [-40, -34, "var(--color-ecorce)", "tri"], [-50, 2, "var(--color-braise)", "2px"],
 ];
 
 /** Les idées gardées s'envolent dans le dossier. */
 function Done({ links, folder, onRestart, onOpen }: { links: Link[]; folder?: Folder; onRestart: () => void; onOpen: () => void }) {
-  const ink = folder ? folderColor(folder.color).solid : "#5E4558";
+  const ink = folder ? folderColor(folder.color).solid : "var(--color-prune)";
   const n = links.length;
   return (
     <div className="flex flex-col gap-[18px]">

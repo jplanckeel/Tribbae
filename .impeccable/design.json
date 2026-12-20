@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-19T11:14:02.870Z",
+  "generatedAt": "2026-12-20T15:41:36.139Z",
   "title": "Design System: Tribbae",
   "extensions": {
     "colorMeta": {
@@ -302,6 +302,66 @@
           "#ada0aa",
           "#d2c6cf",
           "#f5ebf3"
+        ]
+      },
+      "prune-dark": {
+        "role": "secondary",
+        "displayName": "Prune profonde",
+        "canonical": "oklch(37.0% 0.039 335.1)",
+        "tonalRamp": [
+          "#12070f",
+          "#2d1f2a",
+          "#4b3947",
+          "#6b5666",
+          "#8f7889",
+          "#b29dad",
+          "#d7c4d2",
+          "#fae9f5"
+        ]
+      },
+      "flamme": {
+        "role": "neutral",
+        "displayName": "Flamme",
+        "canonical": "oklch(86.1% 0.142 82.7)",
+        "tonalRamp": [
+          "#130900",
+          "#312100",
+          "#533b01",
+          "#795700",
+          "#a47806",
+          "#c99d41",
+          "#ecc478",
+          "#ffecca"
+        ]
+      },
+      "encre": {
+        "role": "neutral",
+        "displayName": "Encre fixe",
+        "canonical": "oklch(27.9% 0.041 34.2)",
+        "tonalRamp": [
+          "#150705",
+          "#311f1a",
+          "#503934",
+          "#71564f",
+          "#967871",
+          "#b99d97",
+          "#ddc4be",
+          "#fee9e4"
+        ]
+      },
+      "on-dark": {
+        "role": "neutral",
+        "displayName": "Clair fixe",
+        "canonical": "oklch(96.7% 0.018 78.2)",
+        "tonalRamp": [
+          "#0e0b06",
+          "#28231d",
+          "#443f37",
+          "#635d53",
+          "#867f75",
+          "#aaa49a",
+          "#cfcac1",
+          "#f3eee6"
         ]
       },
       "miel-bg": {

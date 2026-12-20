@@ -35,7 +35,7 @@ export default function GiftList({ token, folder, links, onChanged }: {
   return (
     <div className="flex flex-col gap-3.5">
       <p className="flex items-start gap-2.5 rounded-[18px] bg-prune px-3.5 py-3 text-[13px] leading-[18px] text-soleil">
-        <Icon name="sparkles" size={20} className="mt-px shrink-0 text-[#FFC857]" />
+        <Icon name="sparkles" size={20} className="mt-px shrink-0 text-flamme" />
         <span><b className="text-white">La surprise est gardée.</b> Personne ne voit qui offre quoi, pas même {owner}.</span>
       </p>
 
@@ -244,8 +244,8 @@ function GiftSheet({ token, link, owner, status, signedIn, onClose, onPending, o
 /** « C'est vous qui l'offrez ! » : le paquet s'ouvre, quelques confettis. */
 export function Claimed({ title, onClose }: { title: string; onClose: () => void }) {
   const sparks: [string, number, number, number][] = [
-    ["#F28C38", -110, -40, 0], ["#FFC857", 100, -54, 60], ["#9FD3E6", -80, 46, 120],
-    ["#F28C38", 116, 30, 40], ["#FFC857", -18, -86, 90], ["#9FD3E6", 30, 74, 150],
+    ["var(--color-braise)", -110, -40, 0], ["var(--color-flamme)", 100, -54, 60], ["#9FD3E6", -80, 46, 120],
+    ["var(--color-braise)", 116, 30, 40], ["var(--color-flamme)", -18, -86, 90], ["#9FD3E6", 30, 74, 150],
   ];
   return (
     <div className="relative flex flex-col items-center gap-3 pt-1.5 text-center">
@@ -253,12 +253,12 @@ export function Claimed({ title, onClose }: { title: string; onClose: () => void
         <span key={i} aria-hidden="true" className="gift-spark" style={{ background: c, ["--dx" as string]: `${dx}px`, ["--dy" as string]: `${dy}px`, animationDelay: `${delay}ms` }} />
       ))}
       <svg width="120" height="112" viewBox="0 0 120 112" aria-hidden="true">
-        <path d="M22 54h76v54H22z" fill="#C24F78" stroke="#3A211B" strokeWidth="3" strokeLinejoin="round" />
-        <path d="M60 54v54" stroke="#FFC857" strokeWidth="10" />
+        <path d="M22 54h76v54H22z" fill="#C24F78" stroke="var(--color-encre)" strokeWidth="3" strokeLinejoin="round" />
+        <path d="M60 54v54" stroke="var(--color-flamme)" strokeWidth="10" />
         <g className="gift-lid">
-          <path d="M16 38h88v18H16z" fill="#9C3A5C" stroke="#3A211B" strokeWidth="3" strokeLinejoin="round" />
-          <path d="M60 38v18" stroke="#FFC857" strokeWidth="10" />
-          <g className="gift-bow"><path d="M60 38c-12-26-40-24-30-5 5 8 19 7 30 5zm0 0c12-26 40-24 30-5-5 8-19 7-30 5z" fill="#FFC857" stroke="#3A211B" strokeWidth="3" strokeLinejoin="round" /></g>
+          <path d="M16 38h88v18H16z" fill="#9C3A5C" stroke="var(--color-encre)" strokeWidth="3" strokeLinejoin="round" />
+          <path d="M60 38v18" stroke="var(--color-flamme)" strokeWidth="10" />
+          <g className="gift-bow"><path d="M60 38c-12-26-40-24-30-5 5 8 19 7 30 5zm0 0c12-26 40-24 30-5-5 8-19 7-30 5z" fill="var(--color-flamme)" stroke="var(--color-encre)" strokeWidth="3" strokeLinejoin="round" /></g>
         </g>
       </svg>
       <h2 className="font-display text-[28px] font-extrabold tracking-[-0.6px]">C'est vous qui l'offrez !</h2>

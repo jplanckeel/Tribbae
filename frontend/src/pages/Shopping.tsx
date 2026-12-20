@@ -286,7 +286,7 @@ export default function Shopping() {
                   changeShopping({ type: "uncheck", key: lastChecked.key });
                   setLastChecked(null);
                 }}
-                className="ml-1 h-8 rounded-[10px] bg-white/15 px-3 text-[13px] font-bold text-[#FFC857]"
+                className="ml-1 h-8 rounded-[10px] bg-white/15 px-3 text-[13px] font-bold text-flamme"
               >
                 Annuler
               </button>

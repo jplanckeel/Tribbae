@@ -18,6 +18,15 @@
   --color-tipi: #d45a43;       /* logo */
   --color-prune: #5e4558;      /* IA */
   --color-prune-soft: #e3d3df;
+  /* Survol des fonds prune (bouton IA, recherche IA de l'accueil) */
+  --color-prune-dark: #4d3848;
+  /* Flamme : jaune du feu (pastilles « Fait ? », étincelles, rubans, confettis).
+     Identique jour et soir. Flamme dans ui/Theme.kt */
+  --color-flamme: #ffc857;
+  /* Encres fixes, identiques jour et soir : écorce sur flamme ou soleil, et texte
+     clair sur les panneaux sombres fixes (OnDark dans ui/Theme.kt) */
+  --color-encre: #3a211b;
+  --color-on-dark: #fbf3e7;
   --color-ecorce: #3a211b;     /* texte */
   --color-ecorce-2: #4e3530;   /* texte long */
   --color-sec: #6b5047;        /* texte secondaire */

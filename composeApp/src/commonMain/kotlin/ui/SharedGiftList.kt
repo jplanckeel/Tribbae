@@ -66,7 +66,7 @@ fun SharedGiftList(token: String, folder: Folder, gifts: List<Link>, viewModel: 
             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Prune).padding(horizontal = 14.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(Icons.Outlined.AutoAwesome, null, tint = Color(0xFFFFC857), modifier = Modifier.size(20.dp))
+            Icon(Icons.Outlined.AutoAwesome, null, tint = Flamme, modifier = Modifier.size(20.dp))
             Text(
                 buildAnnotatedString {
                     withStyle(SpanStyle(color = OnDark, fontWeight = FontWeight.Bold)) { append("La surprise est gardée.") }

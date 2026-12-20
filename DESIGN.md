@@ -22,6 +22,10 @@ colors:
   tipi: "#d45a43"
   prune: "#5e4558"
   prune-soft: "#e3d3df"
+  prune-dark: "#4d3848"
+  flamme: "#ffc857"
+  encre: "#3a211b"
+  on-dark: "#fbf3e7"
   miel-bg: "#fbeacb"
   miel-ink: "#85560c"
   done: "#3e6630"
@@ -216,10 +220,11 @@ Une palette chaude de terre et de braise, à stratégie **Restrained** dans l'ap
 - **Terracotta de lien** (`link`): tout texte et toute icône d'accent terracotta (liens, « Voir tout », actions textuelles), via `text-link` / `LinkColor`. Assez sombre pour tenir 4,5:1 sur toutes les surfaces claires, sable enfoncé compris ; le soir, il devient **Braise vive** (`veillee-link`). Les boutons pleins gardent la terracotta.
 
 ### Secondary
-- **Prune du soir** (`prune`): la couleur de l'assistant IA et de la tribu partagée. Bouton IA, feuille IA, badge de visibilité « Tribu », texte « pourquoi » des suggestions. Fond doux en **Prune pâle** (`prune-soft`). Le soir, le texte prune devient lavande (#d6b4cf).
+- **Prune du soir** (`prune`): la couleur de l'assistant IA et de la tribu partagée. Bouton IA, feuille IA, badge de visibilité « Tribu », texte « pourquoi » des suggestions. Fond doux en **Prune pâle** (`prune-soft`), survol en **Prune profonde** (`prune-dark`). Le soir, le texte prune devient lavande (#d6b4cf).
 
 ### Tertiary
 - **Braise** (`braise`, `braise-soft`): le feu lui-même. Premier avatar, flammes, sol des petites scènes. Jamais pour un bouton ni un texte.
+- **Flamme** (`flamme`): le jaune du feu. Pastilles « Fait ? », étincelles de l'IA, rubans de cadeau, confettis, initiales d'invitation. Identique jour et soir ; le texte posé dessus est en `encre`.
 - **Soleil** (`soleil`): disques de soleil décoratifs et sélection de texte. Le soir, il devient un halo orangé radial.
 - **Miel** (`miel-bg`, `miel-ink`): rappels, placard, rayon épicerie.
 - **Vert sapin** (`vis-public-bg`, `vis-public-ink`): réservé au statut « Communauté » (public).
@@ -238,6 +243,9 @@ Chaque catégorie a un fond pastel, une encre foncée et une icône ; l'encre su
 - **Cendre** (`muted`): placeholders, indices et icônes de champ ; au moins 4,5:1 sur sable, sable enfoncé et carte.
 - **Lignes** (`line`, `line-2`, `dash`): bordures des cartes et boutons ghost (`line-2`), séparateurs (`line`), pointillés des états vides (`dash`). Décoratives : jamais seules pour signaler un contrôle.
 - **Contour de contrôle** (`control`, le soir `veillee-control`): contour des champs (saisie, date, dossier) et piste des interrupteurs éteints. Au moins 3:1 sur carte, sable et sable enfoncé, de jour comme le soir (WCAG 1.4.11).
+
+### Encres fixes
+- **Encre** (`encre`) et **Clair fixe** (`on-dark`): les valeurs de l'écorce et du sable du jour, mais figées. À utiliser quand une couleur ne doit pas s'inverser le soir : texte sur flamme ou sur braise, panneau sombre « Vous y êtes allés ? », traits des illustrations. Partout ailleurs, `ecorce` et `sable`. Sur Android : `OnDark`.
 
 ### La veillée (mode sombre)
 Page `veillee-page` → carte `veillee-card` → feuille et barre `veillee-raised`, bordures `veillee-line` (#4a3a30 sur les surfaces élevées), texte `veillee-text`. Catégories et dossiers passent en fond sombre teinté avec encre claire (≥ 6,8:1). Photos à 90 % de luminosité.

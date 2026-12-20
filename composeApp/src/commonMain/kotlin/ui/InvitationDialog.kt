@@ -71,7 +71,7 @@ fun InvitationDialog(
                         val inviter = inv.invitedByName.ifBlank { "Un membre de Tribbae" }
                         val tribeName = inv.tribeName.ifBlank { inviter }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0xFFFFC857)), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(44.dp).clip(CircleShape).background(Flamme), contentAlignment = Alignment.Center) {
                                 Text(inviter.take(1).uppercase(), fontWeight = FontWeight.Bold, color = Ecorce)
                             }
                             Text("$inviter vous invite à rejoindre sa tribu", fontSize = 14.sp, color = TextSec)
