@@ -251,7 +251,7 @@ describe("arrange", () => {
 
   it("écrit la liste en texte", () => {
     expect(shareText(arrange(lines, { pantry: ["sel", "muscade"] }))).toBe(
-      "Courses Tribbae — 4 articles\n" +
+      "Courses Tribbae : 4 articles\n" +
         "Fruits et légumes : pommes de terre (1 kg)\n" +
         "Boulangerie : pain\n" +
         "Crèmerie et œufs : lait (50 cl)\n" +

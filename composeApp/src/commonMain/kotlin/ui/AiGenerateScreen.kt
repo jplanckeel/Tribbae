@@ -269,7 +269,7 @@ fun AiGenerateScreen(
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(AiRequests.resultTitle(shownCount + pending, req, children, now), style = display(25.sp))
                                 Text(
-                                    "${AiRequests.resultSubtitle(req)} — modifier", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextSec,
+                                    "${AiRequests.resultSubtitle(req)} · modifier", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextSec,
                                     textDecoration = TextDecoration.Underline,
                                     modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button) { step = AiStep.Compose }.padding(vertical = 4.dp)
                                 )

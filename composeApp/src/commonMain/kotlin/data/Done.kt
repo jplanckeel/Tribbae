@@ -262,7 +262,7 @@ object Done {
         "gift list ideas are marked" in raw -> "Dans une liste de cadeaux, c'est la réservation qui dit qu'un cadeau est acheté."
         "doneOn cannot be in the future" in raw -> "La date ne peut pas être dans le futur."
         "(403)" in raw -> "Vous n'avez pas les droits pour cette action."
-        "(404)" in raw -> "Introuvable — l'élément a peut-être été supprimé."
+        "(404)" in raw -> "Introuvable : l'élément a peut-être été supprimé."
         else -> "Connexion impossible : l'idée n'a pas pu être marquée comme faite."
     }
 }

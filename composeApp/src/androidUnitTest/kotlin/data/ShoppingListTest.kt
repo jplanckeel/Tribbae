@@ -258,7 +258,7 @@ class ShoppingListTest {
     @Test
     fun writesTheListAsText() {
         assertEquals(
-            "Courses Tribbae — 4 articles\n" +
+            "Courses Tribbae : 4 articles\n" +
                 "Fruits et légumes : pommes de terre (1 kg)\n" +
                 "Boulangerie : pain\n" +
                 "Crèmerie et œufs : lait (50 cl)\n" +
