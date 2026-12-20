@@ -1691,7 +1691,7 @@ func (x *ManageGiftRequest) GetAction() string {
 type ManageMyGiftRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	LinkId string                 `protobuf:"bytes,1,opt,name=link_id,json=linkId,proto3" json:"link_id,omitempty"`
-	// reserve | bought | unbought | release | view ; la tribu de la liste : have (« On l'a déjà ») | have_not
+	// reserve | bought | unbought | release | view ; la tribu de la liste : have (« On l'a acheté ») | have_not
 	Action        string `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

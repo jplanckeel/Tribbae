@@ -19,12 +19,12 @@ object Gifts {
         val strike: Boolean,
     )
 
-    /** « ours » : la tribu de la liste l'a déjà (« On l'a déjà ») ; les autres lisent « bought ». */
+    /** « ours » : la tribu de la liste l'a acheté (« On l'a acheté ») ; les autres lisent « bought ». */
     fun state(status: String?): State = when (status) {
         "mine" -> State("Vous l'offrez", "Vous l'offrez", "Pas encore acheté", Tone.MINE, free = false, mine = true, dim = false, strike = false)
         "mine_bought" -> State("Acheté par vous", "Acheté, il n'y a plus qu'à l'emballer", "Les autres le voient comme offert", Tone.DONE, free = false, mine = true, dim = false, strike = false)
         "pending" -> State("Vous l'offrez", "Vous l'offrez", "Le lien reçu par e-mail sert à dire « C'est acheté » ou à le libérer.", Tone.MINE, free = false, mine = true, dim = false, strike = false)
-        "ours" -> State("On l'a déjà", "Vous l'avez déjà", "Les proches le voient comme offert : personne ne le réservera.", Tone.DONE, free = false, mine = false, dim = true, strike = false)
+        "ours" -> State("On l'a acheté", "Vous l'avez acheté", "Les proches le voient comme offert : personne ne le réservera.", Tone.DONE, free = false, mine = false, dim = true, strike = false)
         "reserved" -> State("Réservé", "Quelqu'un s'en occupe", "Personne ne sait qui, pas même la personne qui a fait la liste.", Tone.TAKEN, free = false, mine = false, dim = true, strike = false)
         "bought" -> State("Offert", "Déjà acheté", "Rien à faire de ce côté", Tone.DONE, free = false, mine = false, dim = true, strike = true)
         else -> State("Libre", "Personne ne l'offre encore", "Réservez-le pour qu'il ne soit pas offert deux fois.", Tone.FREE, free = true, mine = false, dim = false, strike = false)

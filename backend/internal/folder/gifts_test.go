@@ -190,7 +190,7 @@ func TestGiftReservations(t *testing.T) {
 		t.Errorf("reserving a gift the tribe bought, by email: %v", err)
 	}
 
-	// « On l'a déjà » : la tribu de la liste marque un cadeau qu'elle a déjà
+	// « On l'a acheté » : la tribu de la liste marque un cadeau qu'elle a déjà acheté
 	puzzle := insert(bson.M{"owner_id": alice.Hex(), "title": "Puzzle", "category": giftCategory})
 	if _, err := svc.ManageMyGift(ctx, puzzle, bob.Hex(), "have"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("someone outside the tribe: %v", err)

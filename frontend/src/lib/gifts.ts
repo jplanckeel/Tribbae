@@ -5,7 +5,7 @@ import type { IconName } from "../components/Icon";
  * quoi ; chacun voit si un cadeau est libre, réservé ou offert, et les siens.
  * Mêmes libellés et mêmes cas que data/Gifts.kt (GiftsTest).
  */
-/** « ours » : la tribu de la liste l'a déjà (« On l'a déjà ») ; les autres lisent « bought ». */
+/** « ours » : la tribu de la liste l'a acheté (« On l'a acheté ») ; les autres lisent « bought ». */
 export type GiftStatus = "" | "reserved" | "bought" | "mine" | "mine_bought" | "pending" | "ours";
 
 export type GiftTone = "free" | "mine" | "taken" | "done";
@@ -44,7 +44,7 @@ export function giftState(status: GiftStatus | undefined): GiftState {
     case "pending":
       return { label: "Vous l'offrez", long: "Vous l'offrez", sub: "Le lien reçu par e-mail sert à dire « C'est acheté » ou à le libérer.", tone: "mine", icon: "mail", free: false, mine: true, dim: false, strike: false };
     case "ours":
-      return { label: "On l'a déjà", long: "Vous l'avez déjà", sub: "Les proches le voient comme offert : personne ne le réservera.", tone: "done", icon: "check", free: false, mine: false, dim: true, strike: false };
+      return { label: "On l'a acheté", long: "Vous l'avez acheté", sub: "Les proches le voient comme offert : personne ne le réservera.", tone: "done", icon: "check", free: false, mine: false, dim: true, strike: false };
     case "reserved":
       return { label: "Réservé", long: "Quelqu'un s'en occupe", sub: "Personne ne sait qui, pas même la personne qui a fait la liste.", tone: "taken", icon: "lock", free: false, mine: false, dim: true, strike: false };
     case "bought":

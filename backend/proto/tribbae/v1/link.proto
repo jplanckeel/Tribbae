@@ -53,7 +53,7 @@ message Link {
   // Retirée par la modération : seul son auteur la voit, sans pouvoir la republier
   bool hidden = 27;
   // Liste de cadeaux : "" (libre), reserved, bought, ou mine / mine_bought
-  // pour le lecteur qui l'offre, ours pour la tribu de la liste qui l'a déjà
+  // pour le lecteur qui l'offre, ours pour la tribu de la liste qui l'a acheté
   // (les autres lisent bought). Personne ne voit qui offre quoi.
   string gift_status = 28;
   // « C'est fait » : visible de la tribu et des membres du dossier seulement

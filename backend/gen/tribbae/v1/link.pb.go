@@ -125,7 +125,7 @@ type Link struct {
 	// Retirée par la modération : seul son auteur la voit, sans pouvoir la republier
 	Hidden bool `protobuf:"varint,27,opt,name=hidden,proto3" json:"hidden,omitempty"`
 	// Liste de cadeaux : "" (libre), reserved, bought, ou mine / mine_bought
-	// pour le lecteur qui l'offre, ours pour la tribu de la liste qui l'a déjà
+	// pour le lecteur qui l'offre, ours pour la tribu de la liste qui l'a acheté
 	// (les autres lisent bought). Personne ne voit qui offre quoi.
 	GiftStatus string `protobuf:"bytes,28,opt,name=gift_status,json=giftStatus,proto3" json:"gift_status,omitempty"`
 	// « C'est fait » : visible de la tribu et des membres du dossier seulement
