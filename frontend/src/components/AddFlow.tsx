@@ -250,7 +250,7 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
                 className="transition-transform duration-[450ms] ease-[cubic-bezier(.34,1.56,.64,1)]"
                 style={{ transform: `scale(${on ? 1.25 : 1})` }}
               >
-                <path d="M11 2L20 18H2Z" fill={on || done ? "#D45A43" : "transparent"} stroke={on || done ? "var(--color-ecorce)" : "#CDB8AA"} strokeWidth={2} strokeLinejoin="round" />
+                <path d="M11 2L20 18H2Z" fill={on || done ? "var(--color-tipi)" : "transparent"} stroke={on || done ? "var(--color-ecorce)" : "#CDB8AA"} strokeWidth={2} strokeLinejoin="round" />
               </svg>
               <span className={`text-[10px] font-bold transition-colors ${on ? "text-ecorce" : "text-muted"}`}>{d.label}</span>
             </span>
@@ -662,7 +662,7 @@ function WhoSees({ folder, isPublic, userId }: { folder?: Folder; isPublic: bool
 
 // Éclats de la célébration : décalage, couleur, forme
 const SPARKS: [number, number, string, string?][] = [
-  [0, -50, "#F28C38"], [38, -34, "#FFC857", "2px"], [48, 4, "#C8492C"], [-38, -34, "#5E4558", "tri"], [-48, 2, "#F28C38", "2px"], [24, -54, "#5E4558"],
+  [0, -50, "var(--color-braise)"], [38, -34, "var(--color-flamme)", "2px"], [48, 4, "var(--color-terracotta)"], [-38, -34, "var(--color-prune)", "tri"], [-48, 2, "var(--color-braise)", "2px"], [24, -54, "var(--color-prune)"],
 ];
 
 /** « C'est rangé ! » : la carte s'envole dans son dossier, avec quelques éclats. */
@@ -673,7 +673,7 @@ function Done({ link, folder, onReminder }: { link: Link; folder?: Folder; onRem
   return (
     <div className="flex flex-col gap-4">
       <div className="relative h-[230px] overflow-hidden rounded-[26px] bg-sky">
-        <span aria-hidden="true" className="add-sun absolute top-[34px] right-[58px] h-[54px] w-[54px] rounded-full bg-[#FFC857] shadow-[0_0_0_10px_rgba(255,200,87,0.25)]" />
+        <span aria-hidden="true" className="add-sun absolute top-[34px] right-[58px] h-[54px] w-[54px] rounded-full bg-flamme shadow-[0_0_0_10px_rgba(255,200,87,0.25)]" />
         <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[52px] border-t-[3px] border-ecorce bg-ground" />
         <div aria-hidden="true" className="add-fly absolute top-[70px] left-[calc(50%-125px)] w-[100px] overflow-hidden rounded-[14px] bg-card shadow-[0_8px_18px_rgba(58,33,27,0.2)]">
           <div className={`h-[46px] ${cat.bg}`}>

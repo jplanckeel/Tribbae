@@ -289,7 +289,7 @@ function ChildAvatars({ folder, size = 26 }: { folder: Folder; size?: number }) 
       {kids.slice(0, 3).map(({ child, colors: [bg, ink] }, i) => (
         <Avatar key={child.id} name={child.name} color={bg} ink={ink} size={size} className={`border-2 border-card ${i ? "-ml-2" : ""}`} />
       ))}
-      {kids.length > 3 && <Avatar name={`+${kids.length - 3}`} color="#F28C38" size={size} className="-ml-2 border-2 border-card" />}
+      {kids.length > 3 && <Avatar name={`+${kids.length - 3}`} color="var(--color-braise)" size={size} className="-ml-2 border-2 border-card" />}
     </span>
   );
 }

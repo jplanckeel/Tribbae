@@ -92,7 +92,7 @@ private const val REFILL = 3
 private const val NEW_FOLDER = "__new__"
 
 private val PruneBg: Color get() = PlumBg
-private val Gold = Color(0xFFFFC857)
+private val Gold = Flamme
 
 private class IdeaCard(val id: Int, val idea: AiSuggestedLink) {
     var kept by mutableStateOf(false)

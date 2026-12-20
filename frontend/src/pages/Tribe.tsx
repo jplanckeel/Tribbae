@@ -253,15 +253,15 @@ export default function Tribe() {
           </div>
 
           <svg aria-hidden="true" viewBox="0 0 100 100" className="absolute top-[86px] left-1/2 z-[2] -ml-[52px] h-[104px] w-[104px] animate-fade-up" style={{ animationDelay: "150ms" }}>
-            <path d="M50 24L81 80H19Z" fill="#D45A43" stroke="var(--color-ecorce)" strokeWidth="4" strokeLinejoin="round" />
+            <path d="M50 24L81 80H19Z" fill="var(--color-tipi)" stroke="var(--color-ecorce)" strokeWidth="4" strokeLinejoin="round" />
             <path d="M43 13L54 30M57 13L46 30" stroke="var(--color-ecorce)" strokeWidth="4" strokeLinecap="round" />
-            <path d="M50 50L64 80H36Z" fill="#5E4558" stroke="var(--color-ecorce)" strokeWidth="4" strokeLinejoin="round" />
-            <path d="M34 52H50L42 68Z" fill="#F28C38" stroke="var(--color-ecorce)" strokeWidth="3.5" strokeLinejoin="round" />
+            <path d="M50 50L64 80H36Z" fill="var(--color-prune)" stroke="var(--color-ecorce)" strokeWidth="4" strokeLinejoin="round" />
+            <path d="M34 52H50L42 68Z" fill="var(--color-braise)" stroke="var(--color-ecorce)" strokeWidth="3.5" strokeLinejoin="round" />
             <path d="M49 43l2.7-3 2.7 3 2.6-3M58 62l2.7-3 2.7 3 2.6-3" fill="none" stroke="var(--color-ecorce)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
             <path d="M6 80H94" stroke="var(--color-ecorce)" strokeWidth="4" strokeLinecap="round" />
           </svg>
           <svg aria-hidden="true" width="26" height="30" viewBox="0 0 26 30" className="absolute top-[152px] left-[calc(50%+57px)] z-[2]">
-            <path className="origin-bottom animate-flame" d="M13 2c4 6 9 9 9 16a9 9 0 0 1-18 0c0-4 2-6 4-8 0 3 1 5 3 5 0-5-1-9 2-13z" fill="#F28C38" stroke="var(--color-ecorce)" strokeWidth="2" strokeLinejoin="round" />
+            <path className="origin-bottom animate-flame" d="M13 2c4 6 9 9 9 16a9 9 0 0 1-18 0c0-4 2-6 4-8 0 3 1 5 3 5 0-5-1-9 2-13z" fill="var(--color-braise)" stroke="var(--color-ecorce)" strokeWidth="2" strokeLinejoin="round" />
             <path d="M3 28h20" stroke="var(--color-ecorce)" strokeWidth="2.4" strokeLinecap="round" />
           </svg>
 
@@ -413,8 +413,8 @@ export default function Tribe() {
           <div className="relative overflow-hidden rounded-large bg-sky px-4 pt-4 pb-[18px]">
             <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[26px] border-t-2 border-ecorce bg-ground" />
             <svg aria-hidden="true" width="34" height="30" viewBox="0 0 48 42" className="absolute right-[18px] bottom-6">
-              <path d="M24 7L44 41H4z" fill="#D45A43" stroke="var(--color-ecorce)" strokeWidth="2.4" strokeLinejoin="round" />
-              <path d="M24 22l11 19H13z" fill="#5E4558" stroke="var(--color-ecorce)" strokeWidth="2.4" strokeLinejoin="round" />
+              <path d="M24 7L44 41H4z" fill="var(--color-tipi)" stroke="var(--color-ecorce)" strokeWidth="2.4" strokeLinejoin="round" />
+              <path d="M24 22l11 19H13z" fill="var(--color-prune)" stroke="var(--color-ecorce)" strokeWidth="2.4" strokeLinejoin="round" />
             </svg>
             <div className="relative grid grid-cols-3 gap-2">
               <YearTile n={yearStats.outings} label={yearWords.outings} color="text-sortie-ink" />
@@ -924,7 +924,7 @@ function InviteSheet({ folders, onClose, onTribe, onCircle, onShareLink }: {
                 role="radio"
                 aria-checked={on}
                 onClick={() => setRole(r.k)}
-                className={`flex flex-col gap-1 rounded-medium bg-card p-3 text-left ${SPRING} ${on ? "scale-[1.02] shadow-[inset_0_0_0_2px_#C8492C]" : "shadow-[inset_0_0_0_1px_#EADBC8]"}`}
+                className={`flex flex-col gap-1 rounded-medium bg-card p-3 text-left ${SPRING} ${on ? "scale-[1.02] shadow-[inset_0_0_0_2px_var(--color-terracotta)]" : "shadow-[inset_0_0_0_1px_#EADBC8]"}`}
               >
                 <span className="font-display text-base font-extrabold">{r.title}</span>
                 <span className="text-xs leading-4 text-sec">{r.desc}</span>

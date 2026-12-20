@@ -803,7 +803,7 @@ private fun DoneStep(link: Link, folder: Folder?, onReminder: () -> Unit) {
     Box(Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(26.dp)).background(SceneSky)) {
         Box(
             Modifier.align(Alignment.TopEnd).padding(top = 34.dp, end = 58.dp).graphicsLayer { translationY = (1f - sun.value) * 60.dp.toPx() }
-                .size(74.dp).clip(CircleShape).background(Color(0x40FFC857)).padding(10.dp).clip(CircleShape).background(Color(0xFFFFC857))
+                .size(74.dp).clip(CircleShape).background(Color(0x40FFC857)).padding(10.dp).clip(CircleShape).background(Flamme)
         )
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(52.dp).background(Ecorce).padding(top = 3.dp).background(SceneGround))
         // La carte de l'idée : monte, puis plonge dans le dossier
@@ -833,7 +833,7 @@ private fun DoneStep(link: Link, folder: Folder?, onReminder: () -> Unit) {
                 contentAlignment = Alignment.Center
             ) { Icon(folder?.let { folderGlyph(it.icon) } ?: Icons.Outlined.BookmarkBorder, null, tint = Color.White, modifier = Modifier.size(28.dp)) }
             if (spark.value in 0.001f..0.999f) {
-                listOf(Triple(0f, -50f, Braise), Triple(38f, -34f, Color(0xFFFFC857)), Triple(48f, 4f, Terracotta), Triple(-38f, -34f, Prune), Triple(-48f, 2f, Braise), Triple(24f, -54f, Prune))
+                listOf(Triple(0f, -50f, Braise), Triple(38f, -34f, Flamme), Triple(48f, 4f, Terracotta), Triple(-38f, -34f, Prune), Triple(-48f, 2f, Braise), Triple(24f, -54f, Prune))
                     .forEach { (dx, dy, c) ->
                         Box(
                             Modifier.align(Alignment.Center).graphicsLayer {
