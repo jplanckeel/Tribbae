@@ -6,7 +6,7 @@ type Variant = "primary" | "secondary" | "ai" | "ghost" | "dark" | "danger";
 const VARIANTS: Record<Variant, string> = {
   primary: "bg-terracotta text-white hover:bg-terracotta-dark",
   secondary: "border-2 border-ecorce bg-transparent text-ecorce hover:bg-ecorce/5",
-  ai: "bg-prune text-sable hover:bg-[#4d3848]",
+  ai: "bg-prune text-sable hover:bg-prune-dark",
   ghost: "bg-card text-ecorce border-[1.5px] border-line-2 hover:bg-sable-2/60",
   dark: "bg-ecorce text-sable hover:bg-ecorce/85",
   danger: "bg-card text-sortie-ink border-[1.5px] border-sortie-bg hover:bg-sortie-bg",
@@ -187,7 +187,7 @@ export function ErrorNote({ children }: { children: ReactNode }) {
   );
 }
 
-export function Avatar({ name, color = "#F28C38", ink = "var(--color-ecorce)", size = 26, rounded = "rounded-full", className = "" }: {
+export function Avatar({ name, color = "var(--color-braise)", ink = "var(--color-ecorce)", size = 26, rounded = "rounded-full", className = "" }: {
   name?: string; color?: string; ink?: string; size?: number; rounded?: string; className?: string;
 }) {
   return (

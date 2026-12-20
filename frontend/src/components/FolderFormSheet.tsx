@@ -388,7 +388,7 @@ export default function FolderFormSheet({ onClose, folder, onSubmit }: {
                         onClick={() => set({ childIds: form.childIds?.length === children.length ? [] : children.map((c) => c.id) })}
                         className={`flex h-14 min-w-[30%] flex-1 items-center justify-center gap-2 rounded-2xl border-2 bg-card text-sm font-bold ${form.childIds?.length === children.length ? "border-ecorce" : "border-transparent"}`}
                       >
-                        <Avatar name="T" color="#F28C38" size={28} />
+                        <Avatar name="T" color="var(--color-braise)" size={28} />
                         Tous
                       </button>
                     )}

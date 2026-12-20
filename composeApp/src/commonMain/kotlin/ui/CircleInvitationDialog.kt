@@ -73,7 +73,7 @@ fun CircleInvitationDialog(
                         val inviter = inv.invitedByName.ifBlank { "Un membre de Tribbae" }
                         val several = inv.folderNames.size > 1
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0xFFFFC857)), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(44.dp).clip(CircleShape).background(Flamme), contentAlignment = Alignment.Center) {
                                 Text(inviter.take(1).uppercase(), fontWeight = FontWeight.Bold, color = Color(0xFF3A211B))
                             }
                             Text("$inviter vous fait une place dans son cercle", fontSize = 14.sp, color = TextSec)

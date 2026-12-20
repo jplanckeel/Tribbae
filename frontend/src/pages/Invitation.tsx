@@ -99,7 +99,7 @@ export default function Invitation() {
     body = (
       <div className="flex w-full max-w-md flex-col gap-4">
         <div className="flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#FFC857] font-bold">{initial(inviter)}</span>
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-flamme font-bold">{initial(inviter)}</span>
           <span className="text-[15px] text-sec"><strong className="text-ecorce">{inviter}</strong> vous invite à rejoindre sa tribu</span>
         </div>
         <h1 className="font-display text-[32px] leading-[1.05] font-extrabold tracking-[-0.8px]">Rejoignez la tribu «{"\u00a0"}{tribeName}{"\u00a0"}»</h1>
