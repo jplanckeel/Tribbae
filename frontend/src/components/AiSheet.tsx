@@ -455,7 +455,7 @@ function Waiting({ messages, onCancel }: { messages: string[]; onCancel: () => v
         </svg>
       </div>
       <p key={i} aria-live="polite" className="ai-msg h-[50px] text-center font-display text-xl font-bold">{messages[i]}</p>
-      <div className="h-1.5 w-[70%] overflow-hidden rounded-full bg-white/20"><span className="ai-bar block h-full rounded-full bg-flamme" /></div>
+      <div className="h-1.5 w-[70%] overflow-hidden rounded-full bg-white/20"><span className="ai-bar block h-full w-full rounded-full bg-flamme" /></div>
       <button type="button" onClick={onCancel} className="h-11 rounded-[14px] border-[1.5px] border-sable/40 px-[18px] text-sm font-bold text-sable hover:bg-white/10">
         Modifier ma demande
       </button>

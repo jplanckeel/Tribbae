@@ -498,7 +498,7 @@
 @keyframes ai-flap-r { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(30deg); } }
 @keyframes ai-msg { 0% { opacity: 0; transform: translateY(8px); } 12%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-8px); } }
 /* La rédaction prend 20 à 60 s : la barre avance vite puis ralentit, sans jamais finir seule */
-@keyframes ai-bar { from { width: 4%; } to { width: 92%; } }
+@keyframes ai-bar { from { transform: translateX(-96%); } to { transform: translateX(-8%); } }
 @keyframes ai-out {
   0% { transform: none; opacity: 1; max-height: 260px; }
   45% { transform: translateX(110%) rotate(6deg); opacity: 0; max-height: 260px; }

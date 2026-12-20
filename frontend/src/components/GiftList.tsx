@@ -41,9 +41,11 @@ export default function GiftList({ token, folder, links, onChanged }: {
 
       <div className="flex flex-col gap-1.5">
         <div className="flex justify-between text-[13px]"><span className="font-bold">{progress.label}</span><span className="text-sec">{progress.freeLabel}</span></div>
-        <div className="flex h-2 overflow-hidden rounded bg-sable-2" aria-hidden="true">
-          <span className="h-full bg-recette-ink transition-[width] duration-700" style={{ width: `${progress.pDone}%` }} />
-          <span className="h-full bg-prune transition-[width] duration-700" style={{ width: `${progress.pTaken}%` }} />
+        {/* Barres pleine largeur qui glissent (transform, sans recalcul de mise en page) :
+            « réservé » dessous jusqu'à acheté + réservé, « acheté » dessus */}
+        <div className="relative h-2 overflow-hidden rounded bg-sable-2" aria-hidden="true">
+          <span className="absolute inset-0 bg-prune transition-transform duration-700" style={{ transform: `translateX(${progress.pDone + progress.pTaken - 100}%)` }} />
+          <span className="absolute inset-0 bg-recette-ink transition-transform duration-700" style={{ transform: `translateX(${progress.pDone - 100}%)` }} />
         </div>
       </div>
 

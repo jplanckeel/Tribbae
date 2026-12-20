@@ -135,7 +135,7 @@ export function Toggle({ checked, onChange, label, disabled }: { checked: boolea
       onClick={() => onChange(!checked)}
       className={`relative h-7 w-[46px] shrink-0 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${checked ? "bg-ecorce" : "bg-control"}`}
     >
-      <span className={`absolute top-[3px] h-[22px] w-[22px] rounded-full bg-sable transition-all ${checked ? "right-[3px]" : "right-[21px]"}`} />
+      <span className={`absolute top-[3px] left-[3px] h-[22px] w-[22px] rounded-full bg-sable transition-transform ${checked ? "translate-x-[18px]" : ""}`} />
     </button>
   );
 }
