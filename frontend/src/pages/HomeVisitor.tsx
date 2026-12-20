@@ -49,7 +49,7 @@ export default function HomeVisitor() {
           <div className="flex flex-col gap-7">
             {/* La marque dans le titre principal : c'est ce que Google lit en premier */}
             <h1 className="flex flex-col gap-3">
-              <span className="font-hand text-[26px] leading-none text-terracotta">Tribbae, l'appli des idées de la famille</span>
+              <span className="font-hand text-[26px] leading-none text-link">Tribbae, l'appli des idées de la famille</span>
               <span className="font-display text-[clamp(36px,5vw,58px)] leading-[1.02] font-extrabold tracking-[-1.5px]">
                 Les sorties, recettes, cadeaux et livres de la famille, au même endroit.
               </span>
@@ -69,7 +69,7 @@ export default function HomeVisitor() {
                   </span>
                   Créer ma tribu
                 </RouterLink>
-                <RouterLink to="/explorer" className="font-hand text-[22px] text-terracotta underline decoration-2 underline-offset-4 hover:text-terracotta-dark">
+                <RouterLink to="/explorer" className="font-hand text-[22px] text-link underline decoration-2 underline-offset-4 hover:text-terracotta-dark">
                   ou voir les idées des familles →
                 </RouterLink>
               </div>
@@ -82,7 +82,7 @@ export default function HomeVisitor() {
         {/* ── Ce que fait Tribbae ── */}
         <section className="flex flex-col gap-10" aria-labelledby="what">
           <div className="flex flex-col gap-2">
-            <span className="font-hand text-2xl text-terracotta">Concrètement</span>
+            <span className="font-hand text-2xl text-link">Concrètement</span>
             <h2 id="what" className="max-w-2xl font-display text-[clamp(30px,4vw,46px)] leading-[1.02] font-extrabold tracking-[-1px]">
               Ce que fait Tribbae pour votre famille
             </h2>
@@ -109,12 +109,12 @@ export default function HomeVisitor() {
         <section className="flex flex-col gap-8" aria-labelledby="wall">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="flex flex-col gap-2">
-              <span className="font-hand text-2xl text-terracotta">Et quand on manque d'idées…</span>
+              <span className="font-hand text-2xl text-link">Et quand on manque d'idées…</span>
               <h2 id="wall" className="max-w-2xl font-display text-[clamp(30px,4vw,46px)] leading-[1.02] font-extrabold tracking-[-1px]">
                 On pioche dans les idées des autres familles
               </h2>
             </div>
-            <RouterLink to="/explorer" className="font-hand text-[22px] text-terracotta underline decoration-2 underline-offset-4 hover:text-terracotta-dark">
+            <RouterLink to="/explorer" className="font-hand text-[22px] text-link underline decoration-2 underline-offset-4 hover:text-terracotta-dark">
               tout voir dans l'Explorer →
             </RouterLink>
           </div>
@@ -167,7 +167,7 @@ export default function HomeVisitor() {
               J'ai déjà un compte
             </RouterLink>
           </div>
-          <RouterLink to="/a-propos" className="relative font-hand text-xl text-terracotta underline decoration-2 underline-offset-4">
+          <RouterLink to="/a-propos" className="relative font-hand text-xl text-link underline decoration-2 underline-offset-4">
             qui fait Tribbae, et comment ?
           </RouterLink>
         </section>

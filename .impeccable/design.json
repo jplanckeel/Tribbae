@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-19T10:51:35.135Z",
+  "generatedAt": "2026-12-19T11:14:02.870Z",
   "title": "Design System: Tribbae",
   "extensions": {
     "colorMeta": {
@@ -112,16 +112,16 @@
       "muted": {
         "role": "neutral",
         "displayName": "Cendre",
-        "canonical": "oklch(56.5% 0.038 43.3)",
+        "canonical": "oklch(50.9% 0.035 47.0)",
         "tonalRamp": [
-          "#140804",
-          "#302019",
-          "#4f3a32",
-          "#70574d",
-          "#947a6f",
-          "#b79f95",
-          "#dbc5bc",
-          "#feeae2"
+          "#130804",
+          "#2f2019",
+          "#4d3b33",
+          "#6e584e",
+          "#927b70",
+          "#b59f95",
+          "#d9c6bd",
+          "#fceae2"
         ]
       },
       "line": {
@@ -212,6 +212,21 @@
           "#e68772",
           "#ffb6a6",
           "#fee9e4"
+        ]
+      },
+      "link": {
+        "role": "neutral",
+        "displayName": "Terracotta de lien",
+        "canonical": "oklch(52.9% 0.158 34.9)",
+        "tonalRamp": [
+          "#200000",
+          "#470900",
+          "#751900",
+          "#a03419",
+          "#ca583d",
+          "#ec846a",
+          "#feb6a4",
+          "#ffe9e3"
         ]
       },
       "braise": {
@@ -839,6 +854,11 @@
       {
         "name": "The Visible Control Rule",
         "body": "Un champ ou un interrupteur se repère à son contour `control` (≥ 3:1), jamais à `line-2` ou `dash`, trop pâles pour être vus en plein soleil.",
+        "section": "colors"
+      },
+      {
+        "name": "The Readable Ember Rule",
+        "body": "La terracotta pleine (`terracotta`) est une couleur de fond. Un texte terracotta utilise toujours `link` (`text-link`, `LinkColor`), jamais `text-terracotta` : sur sable, la terracotta pleine ne tient que 4,3:1.",
         "section": "colors"
       },
       {

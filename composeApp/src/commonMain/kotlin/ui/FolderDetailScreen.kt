@@ -196,7 +196,7 @@ fun FolderDetailScreen(
             containerColor = SheetColor,
             title = { Text("Supprimer « ${folder.name} » ?", style = display(20.sp, FontWeight.Bold)) },
             text = { Text("Le dossier disparaît, ses idées sont conservées dans « Non rangées ».", color = Ecorce2) },
-            confirmButton = { TextButton(onClick = { showDelete = false; onDelete() }) { Text("Supprimer", color = Terracotta, fontWeight = FontWeight.Bold) } },
+            confirmButton = { TextButton(onClick = { showDelete = false; onDelete() }) { Text("Supprimer", color = LinkColor, fontWeight = FontWeight.Bold) } },
             dismissButton = { TextButton(onClick = { showDelete = false }) { Text("Annuler", color = Ecorce) } }
         )
     }

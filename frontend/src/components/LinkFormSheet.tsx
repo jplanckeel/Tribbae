@@ -288,7 +288,7 @@ export default function LinkFormSheet({ onClose, initial, editing, removed, auth
             <button
               type="button"
               onClick={resync}
-              className="flex items-center gap-1.5 self-start text-[13px] font-bold text-terracotta hover:underline"
+              className="flex items-center gap-1.5 self-start text-[13px] font-bold text-link hover:underline"
             >
               <Icon name="refresh" size={16} />
               Resynchroniser depuis le lien
@@ -405,7 +405,7 @@ export default function LinkFormSheet({ onClose, initial, editing, removed, auth
           type="button"
           onClick={() => setMore((m) => !m)}
           aria-expanded={more}
-          className="flex items-center gap-2 self-start text-sm font-bold text-terracotta"
+          className="flex items-center gap-2 self-start text-sm font-bold text-link"
         >
           <Icon name="chevronDown" size={18} className={`transition-transform ${more ? "rotate-180" : ""}`} />
           {more ? "Moins de détails" : "Prix, lieu, date…"}
@@ -512,7 +512,7 @@ function PreviewStatus({ preview, onRetry }: { preview: PreviewState; onRetry: (
   if (preview.status === "loading") {
     return (
       <span role="status" className="flex items-center gap-1.5 text-xs text-sec">
-        <Spinner size={14} className="text-terracotta" />
+        <Spinner size={14} className="text-link" />
         {preview.resync ? "Resynchronisation depuis la page…" : "Lecture de la page…"}
       </span>
     );
@@ -521,7 +521,7 @@ function PreviewStatus({ preview, onRetry }: { preview: PreviewState; onRetry: (
     return (
       <span role="status" className="flex flex-wrap items-center gap-x-2 text-xs text-sec">
         Impossible de lire cette page : complétez à la main.
-        <button type="button" onClick={onRetry} className="font-bold text-terracotta hover:underline">Réessayer</button>
+        <button type="button" onClick={onRetry} className="font-bold text-link hover:underline">Réessayer</button>
       </span>
     );
   }

@@ -257,7 +257,7 @@ fun IdeaFormScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(Icons.Outlined.Refresh, null, tint = Terracotta, modifier = Modifier.size(16.dp))
-                        Text("Resynchroniser depuis le lien", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Terracotta)
+                        Text("Resynchroniser depuis le lien", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = LinkColor)
                     }
                 }
             }
@@ -312,7 +312,7 @@ fun IdeaFormScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Icon(if (more) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, tint = Terracotta)
-                Text(if (more) "Moins de détails" else "Prix, lieu, note…", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Terracotta)
+                Text(if (more) "Moins de détails" else "Prix, lieu, note…", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = LinkColor)
             }
 
             if (more) {
@@ -487,7 +487,7 @@ private fun NewFolderRow(onCreate: (String) -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Icon(Icons.Outlined.CreateNewFolder, null, tint = Terracotta, modifier = Modifier.size(22.dp))
-            Text("Nouveau dossier", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Terracotta)
+            Text("Nouveau dossier", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = LinkColor)
         }
         return
     }
@@ -537,7 +537,7 @@ private fun PreviewStatusRow(status: PreviewStatus, site: String, resync: Boolea
         PreviewStatus.Failed -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Impossible de lire cette page : complétez à la main.", fontSize = 12.sp, color = TextSec, modifier = Modifier.weight(1f, fill = false))
             Text(
-                "Réessayer", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Terracotta,
+                "Réessayer", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = LinkColor,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onRetry).padding(horizontal = 4.dp, vertical = 2.dp)
             )
         }

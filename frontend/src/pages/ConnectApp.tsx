@@ -75,7 +75,7 @@ export default function ConnectApp() {
           {info.error?.message ?? "Cette page s'ouvre depuis l'application qui demande l'accès à votre compte."} Relancez la
           connexion depuis cette application.
         </p>
-        <RouterLink to="/" className="text-center text-sm font-semibold text-terracotta hover:text-terracotta-dark">
+        <RouterLink to="/" className="text-center text-sm font-semibold text-link hover:text-terracotta-dark">
           Retour à Tribbae
         </RouterLink>
       </div>
@@ -127,7 +127,7 @@ export default function ConnectApp() {
         <Button block variant="ghost" loading={busy === "deny"} disabled={busy !== ""} onClick={() => decide(false)} className="!h-14 text-base">
           Refuser
         </Button>
-        <button type="button" onClick={() => clearSession()} className="text-center text-[13px] font-semibold text-terracotta">
+        <button type="button" onClick={() => clearSession()} className="text-center text-[13px] font-semibold text-link">
           Ce n'est pas mon compte
         </button>
       </div>

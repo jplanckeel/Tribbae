@@ -484,7 +484,7 @@ export default function Tribe() {
 
       <Sheet open={followingOpen} onClose={() => setFollowingOpen(false)} title="Tribus suivies">
         {following.loading ? (
-          <Spinner className="text-terracotta" />
+          <Spinner className="text-link" />
         ) : following.data?.length ? (
           <ul className="flex flex-col divide-y divide-sable-2 overflow-hidden rounded-[18px] bg-card">
             {following.data.map((u, i) => {

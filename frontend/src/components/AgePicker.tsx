@@ -59,7 +59,7 @@ export default function AgePicker({ value, onChange, kids }: { value: string; on
         {value ? (
           <span className="flex items-center gap-2 text-[13px]">
             <span className="font-semibold text-ecorce">{range ? formatAgeRange(range) : value}</span>
-            <button type="button" onClick={() => set(null)} className="font-semibold text-terracotta hover:text-terracotta-dark">Effacer</button>
+            <button type="button" onClick={() => set(null)} className="font-semibold text-link hover:text-terracotta-dark">Effacer</button>
           </span>
         ) : (
           <span className="text-[13px] text-muted">Non précisé</span>
@@ -101,7 +101,7 @@ export default function AgePicker({ value, onChange, kids }: { value: string; on
           <Stepper label="Âge maximum" text={shown[1] >= OPEN_AGE ? "et +" : ageLabel(shown[1])} onMinus={() => step(1, -1)} onPlus={() => step(1, 1)} />
         </div>
       ) : (
-        <button type="button" onClick={() => setPrecise(true)} className="self-start text-[13px] font-semibold text-terracotta hover:text-terracotta-dark">
+        <button type="button" onClick={() => setPrecise(true)} className="self-start text-[13px] font-semibold text-link hover:text-terracotta-dark">
           Plus précis (mois, âges exacts)…
         </button>
       )}

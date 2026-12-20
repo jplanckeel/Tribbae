@@ -34,7 +34,7 @@ export default function SharedFolder() {
           icon="link"
           title="Lien de partage invalide"
           text="Ce lien a expiré ou le dossier a été supprimé. Demandez un nouveau lien à votre proche."
-          action={<RouterLink to="/" className="font-bold text-terracotta">Découvrir Tribbae</RouterLink>}
+          action={<RouterLink to="/" className="font-bold text-link">Découvrir Tribbae</RouterLink>}
         />
       </div>
     );
@@ -90,7 +90,7 @@ export default function SharedFolder() {
                     {meta && <span className="text-[13px] text-sec">{meta}</span>}
                     {l.description && <p className="line-clamp-3 text-sm text-ecorce-2">{l.description}</p>}
                     {href && (
-                      <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="mt-auto flex items-center gap-1.5 pt-2 text-sm font-bold text-terracotta">
+                      <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="mt-auto flex items-center gap-1.5 pt-2 text-sm font-bold text-link">
                         Voir le site <Icon name="external" size={16} />
                       </a>
                     )}

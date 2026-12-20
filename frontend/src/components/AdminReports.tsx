@@ -51,7 +51,7 @@ export default function AdminReports() {
         <Chip active={closed} onClick={() => setClosed(true)}>Traités</Chip>
       </div>
       {reports.loading ? (
-        <Spinner className="text-terracotta" />
+        <Spinner className="text-link" />
       ) : reports.error ? (
         <ErrorNote>{reports.error.message}</ErrorNote>
       ) : !groups.length ? (

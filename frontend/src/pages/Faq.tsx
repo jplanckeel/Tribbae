@@ -25,7 +25,7 @@ export default function Faq() {
       {SECTIONS.map((s) => (
         <section key={s.title} className="flex flex-col gap-2.5">
           <h2 className="flex items-center gap-2 text-lg font-bold">
-            <Icon name={s.icon} size={20} className="text-terracotta" />
+            <Icon name={s.icon} size={20} className="text-link" />
             {s.title}
           </h2>
           <div className="flex flex-col divide-y divide-sable-2 overflow-hidden rounded-large bg-card">
@@ -42,9 +42,9 @@ export default function Faq() {
         </section>
       ))}
       <p className="text-center text-sm text-sec">
-        Une autre question ? <a href="mailto:contact@tribbae.fr" className="font-semibold text-terracotta">contact@tribbae.fr</a>
+        Une autre question ? <a href="mailto:contact@tribbae.fr" className="font-semibold text-link">contact@tribbae.fr</a>
         {" · "}
-        <RouterLink to="/a-propos" className="font-semibold text-terracotta">À propos de Tribbae</RouterLink>
+        <RouterLink to="/a-propos" className="font-semibold text-link">À propos de Tribbae</RouterLink>
       </p>
     </Page>
   );

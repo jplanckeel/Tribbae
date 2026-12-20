@@ -221,7 +221,7 @@ export default function Shopping() {
             )}
           </div>
           <div className="flex flex-col">
-            <span className="text-xs font-extrabold tracking-[0.8px] text-terracotta uppercase">En magasin</span>
+            <span className="text-xs font-extrabold tracking-[0.8px] text-link uppercase">En magasin</span>
             <h1 className="font-display text-[30px] leading-tight font-extrabold tracking-[-0.6px]">
               {arranged.remaining ? `Encore ${arranged.remaining}` : "C'est tout bon"}
             </h1>
@@ -401,7 +401,7 @@ export default function Shopping() {
               </div>
             ))}
             <button type="button" onClick={() => setSheet("pick")} className="flex w-[110px] shrink-0 flex-col items-center justify-center gap-2 rounded-large border-2 border-dashed border-dash text-sm font-bold text-sec">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-card text-terracotta"><Icon name="plus" size={20} /></span>
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-card text-link"><Icon name="plus" size={20} /></span>
               Ajouter<br />une recette
             </button>
           </div>
@@ -658,7 +658,7 @@ function Stepper({ value, onChange, hint }: { value: number; onChange: (n: numbe
       </button>
       <span className="flex flex-col items-center leading-none">
         <span className="text-[13px] font-bold">{value} pers.</span>
-        {hint && <span className="text-[10px] font-semibold text-terracotta">{hint}</span>}
+        {hint && <span className="text-[10px] font-semibold text-link">{hint}</span>}
       </span>
       <button type="button" onClick={() => onChange(Math.min(50, value + 1))} disabled={value >= 50} aria-label="Plus de parts" className="flex h-8 w-8 items-center justify-center rounded-full bg-card shadow-soft disabled:opacity-40">
         <Icon name="plus" size={14} strokeWidth={2.6} />
@@ -748,7 +748,7 @@ function AddItemField({ onAdd, onDictate, onError }: { onAdd: (text: string) => 
         className="h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted"
       />
       {text.trim() && !listening ? (
-        <button type="submit" className="text-sm font-bold text-terracotta">Ajouter</button>
+        <button type="submit" className="text-sm font-bold text-link">Ajouter</button>
       ) : (
         Recognizer && (
           <button
@@ -756,7 +756,7 @@ function AddItemField({ onAdd, onDictate, onError }: { onAdd: (text: string) => 
             onClick={dictate}
             aria-label={listening ? "Arrêter la dictée" : "Dicter des articles"}
             aria-pressed={listening}
-            className={`-mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${listening ? "animate-pulse bg-terracotta text-white" : "text-sec hover:text-terracotta"}`}
+            className={`-mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${listening ? "animate-pulse bg-terracotta text-white" : "text-sec hover:text-link"}`}
           >
             <Icon name="mic" size={19} />
           </button>
@@ -814,12 +814,12 @@ function RecipePicker({ ready, missing, inMenu, onToggle, onComplete, menuCount,
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-[15px] font-bold">{r.title}</span>
-                  <span className={`text-xs ${noIngredients ? "font-semibold text-terracotta" : "text-sec"}`}>
+                  <span className={`text-xs ${noIngredients ? "font-semibold text-link" : "text-sec"}`}>
                     {noIngredients ? "Pas encore d'ingrédients" : `${plural(count, "ingrédient", "ingrédients")}${r.servings ? ` · ${r.servings} pers.` : ""}`}
                   </span>
                 </span>
                 {noIngredients ? (
-                  <button type="button" onClick={() => onComplete(r)} aria-label={`Compléter les ingrédients de ${r.title}`} className="flex h-9 items-center gap-1 rounded-full bg-sable-2 pr-3.5 pl-2.5 text-[13px] font-bold text-terracotta">
+                  <button type="button" onClick={() => onComplete(r)} aria-label={`Compléter les ingrédients de ${r.title}`} className="flex h-9 items-center gap-1 rounded-full bg-sable-2 pr-3.5 pl-2.5 text-[13px] font-bold text-link">
                     <Icon name="pencil" size={14} />Compléter
                   </button>
                 ) : (

@@ -77,7 +77,7 @@ export function TagPicker({ category, value, onChange, suggested = [], framed = 
       </span>
       {sparkled.length > 0 && (
         <span className="flex items-center gap-1.5 text-xs text-sec">
-          <Icon name="sparkle" size={13} className="text-terracotta" />
+          <Icon name="sparkle" size={13} className="text-link" />
           Suggérés d'après le titre, déjà cochés.
         </span>
       )}

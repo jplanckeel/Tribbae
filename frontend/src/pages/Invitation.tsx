@@ -85,7 +85,7 @@ export default function Invitation() {
           {info.error?.message ?? "Ouvrez le lien tel qu'il apparaît dans l'email d'invitation."} Demandez à la personne
           qui vous a invité de vous renvoyer une invitation depuis « Ma tribu ».
         </p>
-        <RouterLink to="/" className="text-center text-sm font-semibold text-terracotta hover:text-terracotta-dark">
+        <RouterLink to="/" className="text-center text-sm font-semibold text-link hover:text-terracotta-dark">
           Découvrir Tribbae
         </RouterLink>
       </div>
@@ -137,7 +137,7 @@ export default function Invitation() {
             <p className="text-center text-[13px] text-sec">
               Invitation envoyée à <strong className="text-ecorce">{email}</strong>.{" "}
               {/autre adresse/.test(error) && (
-                <button type="button" onClick={() => { clearSession(); }} className="font-semibold text-terracotta">
+                <button type="button" onClick={() => { clearSession(); }} className="font-semibold text-link">
                   Me connecter avec cette adresse
                 </button>
               )}
@@ -148,7 +148,7 @@ export default function Invitation() {
             <RouterLink to={authLink(true)} className="flex h-14 items-center justify-center rounded-[18px] bg-terracotta text-base font-bold text-white hover:bg-terracotta-dark">
               Créer mon compte et rejoindre
             </RouterLink>
-            <RouterLink to={authLink(false)} className="text-center text-sm font-semibold text-terracotta hover:text-terracotta-dark">
+            <RouterLink to={authLink(false)} className="text-center text-sm font-semibold text-link hover:text-terracotta-dark">
               J'ai déjà un compte
             </RouterLink>
             <p className="text-center text-[13px] text-sec">Utilisez l'adresse invitée : <strong className="text-ecorce">{email}</strong>.</p>

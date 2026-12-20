@@ -32,7 +32,7 @@ export default function About() {
       {ABOUT.sections.map((s) => (
         <section key={s.title} className="flex flex-col gap-2.5 rounded-large bg-card px-5 py-4 text-[15px] leading-relaxed text-ecorce-2">
           <h2 className="flex items-center gap-2 font-display text-lg font-bold text-ecorce">
-            <Icon name={s.icon} size={20} className="text-terracotta" />
+            <Icon name={s.icon} size={20} className="text-link" />
             {s.title}
           </h2>
           {s.paragraphs?.map((p) => <p key={p}>{p}</p>)}
@@ -40,7 +40,7 @@ export default function About() {
             <ul className="flex flex-col gap-1.5">
               {s.items.map((it) => (
                 <li key={it} className="flex gap-2">
-                  <Icon name="check" size={18} className="mt-0.5 shrink-0 text-terracotta" />
+                  <Icon name="check" size={18} className="mt-0.5 shrink-0 text-link" />
                   <span>{it}</span>
                 </li>
               ))}
@@ -53,12 +53,12 @@ export default function About() {
         <h2 className="font-display text-lg font-bold text-ecorce">Nous écrire</h2>
         <p>
           Une question, une idée d'amélioration ou un souci : écrivez à{" "}
-          <a href={`mailto:${ABOUT.contact}`} className="font-semibold text-terracotta">{ABOUT.contact}</a>.
+          <a href={`mailto:${ABOUT.contact}`} className="font-semibold text-link">{ABOUT.contact}</a>.
         </p>
         <p className="flex flex-wrap gap-x-4 gap-y-1">
-          <RouterLink to="/explorer" className="font-semibold text-terracotta">Explorer les idées</RouterLink>
-          <RouterLink to="/aide" className="font-semibold text-terracotta">Aide & FAQ</RouterLink>
-          <RouterLink to="/confidentialite" className="font-semibold text-terracotta">Confidentialité</RouterLink>
+          <RouterLink to="/explorer" className="font-semibold text-link">Explorer les idées</RouterLink>
+          <RouterLink to="/aide" className="font-semibold text-link">Aide & FAQ</RouterLink>
+          <RouterLink to="/confidentialite" className="font-semibold text-link">Confidentialité</RouterLink>
         </p>
       </section>
     </Page>

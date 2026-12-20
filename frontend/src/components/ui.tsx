@@ -65,7 +65,7 @@ export function Spinner({ size = 24, className = "" }: { size?: number; classNam
 
 export function PageSpinner() {
   return (
-    <div className="flex min-h-[50vh] items-center justify-center text-terracotta" role="status" aria-label="Chargement">
+    <div className="flex min-h-[50vh] items-center justify-center text-link" role="status" aria-label="Chargement">
       <Spinner size={32} />
     </div>
   );
@@ -169,7 +169,7 @@ export function SectionTitle({ title, action }: { title: string; action?: ReactN
 export function EmptyState({ icon, title, text, action }: { icon: IconName; title: string; text?: string; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-3 rounded-large border-2 border-dashed border-dash px-6 py-10 text-center">
-      <span className="flex h-14 w-14 items-center justify-center rounded-[18px] bg-sable-2 text-terracotta">
+      <span className="flex h-14 w-14 items-center justify-center rounded-[18px] bg-sable-2 text-link">
         <Icon name={icon} size={26} />
       </span>
       <p className="font-display text-lg font-bold">{title}</p>

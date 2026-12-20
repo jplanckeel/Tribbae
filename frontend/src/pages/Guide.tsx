@@ -52,7 +52,7 @@ function GuideView({ g }: { g: GuideData }) {
             <RouterLink to={SIGN_UP} className="flex h-12 items-center rounded-[16px] bg-terracotta px-5 font-bold text-white shadow-[0_5px_0_var(--color-terracotta-dark)] transition-transform hover:-translate-y-0.5">
               Créer ma tribu, c'est gratuit
             </RouterLink>
-            <RouterLink to="/explorer" className="font-bold text-terracotta underline decoration-2 underline-offset-4">
+            <RouterLink to="/explorer" className="font-bold text-link underline decoration-2 underline-offset-4">
               ou explorer les idées →
             </RouterLink>
           </div>
@@ -95,7 +95,7 @@ function GuideView({ g }: { g: GuideData }) {
           <div className="flex flex-wrap items-baseline justify-between gap-3">
             <h2 className="font-display text-[26px] font-bold tracking-[-0.4px]">{g.ideas.title}</h2>
             {cat && (
-              <RouterLink to={`/category/${cat.slug}`} className="text-[15px] font-bold text-terracotta hover:text-terracotta-dark">
+              <RouterLink to={`/category/${cat.slug}`} className="text-[15px] font-bold text-link hover:text-terracotta-dark">
                 Toutes les {cat.plural.toLowerCase()} →
               </RouterLink>
             )}
@@ -159,7 +159,7 @@ export function GuidesIndex() {
         path="/guides"
       />
       <header className="flex flex-col gap-3">
-        <span className="text-sm font-extrabold tracking-[1.5px] text-terracotta uppercase">Pas à pas</span>
+        <span className="text-sm font-extrabold tracking-[1.5px] text-link uppercase">Pas à pas</span>
         <h1 className="font-display text-[clamp(32px,5vw,48px)] leading-[1.04] font-extrabold tracking-[-1.2px]">Les guides Tribbae</h1>
         <p className="text-lg text-ecorce-2">Comment garder, ranger et partager les idées de la famille.</p>
       </header>

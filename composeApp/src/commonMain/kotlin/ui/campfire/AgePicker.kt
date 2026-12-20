@@ -83,7 +83,7 @@ fun AgePicker(value: String, onChange: (String) -> Unit, kids: List<Child>) {
             if (value.isNotBlank()) {
                 Text(range?.let { AgeRanges.format(it) } ?: value, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ecorce)
                 Text(
-                    "Effacer", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Terracotta,
+                    "Effacer", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = LinkColor,
                     modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(8.dp)).clickable { set(null) }.padding(horizontal = 4.dp, vertical = 2.dp)
                 )
             } else {
@@ -133,7 +133,7 @@ fun AgePicker(value: String, onChange: (String) -> Unit, kids: List<Child>) {
             }
         } else {
             Text(
-                "Plus précis (mois, âges exacts)…", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Terracotta,
+                "Plus précis (mois, âges exacts)…", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = LinkColor,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { precise = true }.padding(vertical = 2.dp)
             )
         }

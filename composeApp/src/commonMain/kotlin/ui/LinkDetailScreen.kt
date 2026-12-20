@@ -552,7 +552,7 @@ fun LinkDetailScreen(
             title = { Text("Supprimer cette idée ?", style = display(20.sp, FontWeight.Bold)) },
             text = { Text("« ${link.title} » sera définitivement supprimée.", color = Ecorce2) },
             confirmButton = {
-                TextButton(onClick = { showDelete = false; onDelete() }) { Text("Supprimer", color = Terracotta, fontWeight = FontWeight.Bold) }
+                TextButton(onClick = { showDelete = false; onDelete() }) { Text("Supprimer", color = LinkColor, fontWeight = FontWeight.Bold) }
             },
             dismissButton = { TextButton(onClick = { showDelete = false }) { Text("Annuler", color = Ecorce) } }
         )

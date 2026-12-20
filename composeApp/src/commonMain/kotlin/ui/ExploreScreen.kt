@@ -311,7 +311,7 @@ fun ExploreScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(Icons.Outlined.ChildCare, null, tint = Terracotta, modifier = Modifier.size(18.dp))
-                        Text("L'âge de mes enfants (${children.joinToString { it.name }})", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Terracotta)
+                        Text("L'âge de mes enfants (${children.joinToString { it.name }})", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = LinkColor)
                     }
                 }
                 FilterGroup("Budget") {

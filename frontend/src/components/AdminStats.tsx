@@ -90,7 +90,7 @@ export default function AdminStats() {
       </div>
 
       {stats.loading ? (
-        <div className="flex h-40 items-center justify-center text-terracotta">
+        <div className="flex h-40 items-center justify-center text-link">
           <Spinner />
         </div>
       ) : stats.error ? (

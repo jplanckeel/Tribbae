@@ -63,7 +63,7 @@ fun VerifyEmailBanner(viewModel: LinkViewModel, modifier: Modifier = Modifier) {
                         ResendState.Sending -> "Envoi…"
                         ResendState.Sent -> "Email envoyé"
                     },
-                    color = Terracotta, fontWeight = FontWeight.Bold
+                    color = LinkColor, fontWeight = FontWeight.Bold
                 )
             }
         }

@@ -456,7 +456,7 @@ fun SectionHeader(title: String, action: String? = null, onAction: () -> Unit = 
         if (action != null) {
             Text(
                 action,
-                color = Terracotta,
+                color = LinkColor,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onAction).padding(4.dp)

@@ -51,7 +51,7 @@ export default function Welcome() {
           </RouterLink>
         </div>
         <span className="text-center text-[13px] text-sec">Invité par un proche ? Ouvrez simplement son lien.</span>
-        <RouterLink to="/explorer" className="flex items-center justify-center gap-1.5 text-sm font-semibold text-terracotta hover:text-terracotta-dark">
+        <RouterLink to="/explorer" className="flex items-center justify-center gap-1.5 text-sm font-semibold text-link hover:text-terracotta-dark">
           <Icon name="compass" size={18} />
           Explorer sans compte
         </RouterLink>
@@ -181,7 +181,7 @@ export function Auth() {
         {!register && (
           <RouterLink
             to={email.trim() ? `/mot-de-passe/oublie?email=${encodeURIComponent(email.trim())}` : "/mot-de-passe/oublie"}
-            className="-mt-2 self-end text-sm font-semibold text-terracotta hover:text-terracotta-dark"
+            className="-mt-2 self-end text-sm font-semibold text-link hover:text-terracotta-dark"
           >
             Mot de passe oublié ?
           </RouterLink>
@@ -201,7 +201,7 @@ export function Auth() {
         <Button type="submit" loading={busy} block className="!h-14 text-base" disabled={!email || !password || (register && !name.trim())}>
           {register ? "Créer ma tribu" : "Se connecter"}
         </Button>
-        <button type="button" onClick={switchMode} className="text-center text-sm font-semibold text-terracotta hover:text-terracotta-dark">
+        <button type="button" onClick={switchMode} className="text-center text-sm font-semibold text-link hover:text-terracotta-dark">
           {register ? "J'ai déjà un compte" : "Pas encore de compte ? Créer ma tribu"}
         </button>
       </form>

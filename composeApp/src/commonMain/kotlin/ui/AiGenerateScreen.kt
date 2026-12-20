@@ -316,7 +316,7 @@ fun AiGenerateScreen(
                                     append(targetFolder?.name ?: if (folderTarget == NEW_FOLDER) "« $newName » (nouveau)" else "vos idées non rangées")
                                 }
                                 append(" · ")
-                                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = Terracotta)) { append("changer") }
+                                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = LinkColor)) { append("changer") }
                             },
                             fontSize = 13.sp, color = TextSec,
                             modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button, onClickLabel = "Changer de dossier") { picking = true }
@@ -358,7 +358,7 @@ fun AiGenerateScreen(
             text = { Text("Les idées gardées ne seront pas rangées.", color = Ecorce2) },
             confirmButton = {
                 TextButton(onClick = { confirmClose = false; genJob?.cancel(); refillJob?.cancel(); onBack() }) {
-                    Text("Abandonner", color = Terracotta, fontWeight = FontWeight.Bold)
+                    Text("Abandonner", color = LinkColor, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = { TextButton(onClick = { confirmClose = false }) { Text("Annuler", color = Ecorce) } }
