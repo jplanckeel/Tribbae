@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.8.0](https://github.com/jplanckeel/Tribbae/compare/v0.7.0...v0.8.0) (2026-12-20)
+
+
+### Features
+
+* **gifts:** let the list's tribe mark a gift it already has ([#176](https://github.com/jplanckeel/Tribbae/issues/176)) ([89616a8](https://github.com/jplanckeel/Tribbae/commit/89616a82fa6c73e19426ac5c003c8d15f1c51a2e))
+
+
+### Bug Fixes
+
+* **deps:** bump golang.org/x/net to v0.64.0 ([#189](https://github.com/jplanckeel/Tribbae/issues/189)) ([71ed4a0](https://github.com/jplanckeel/Tribbae/commit/71ed4a00fe7a7e21e076314c4b22e43e102c7f76))
+* **frontend:** give small buttons a 44px touch area ([#194](https://github.com/jplanckeel/Tribbae/issues/194)) ([97b6254](https://github.com/jplanckeel/Tribbae/commit/97b6254b55181f9afaebce56c28dd0fe8879fcc0))
+* **gifts:** reserve a gift without an account at once ([#175](https://github.com/jplanckeel/Tribbae/issues/175)) ([2ab7eae](https://github.com/jplanckeel/Tribbae/commit/2ab7eaeed005696cbbd2553f7ac310de9806f96e))
+* **ui:** drop em dashes from visible copy ([#195](https://github.com/jplanckeel/Tribbae/issues/195)) ([80665a3](https://github.com/jplanckeel/Tribbae/commit/80665a3f79367e82b987c4f44cc8709e00c2e025))
+* **ui:** make form controls and the dark button readable ([#188](https://github.com/jplanckeel/Tribbae/issues/188)) ([2b989a3](https://github.com/jplanckeel/Tribbae/commit/2b989a341966df2cfee3824b48ac795043d9851a))
+* **ui:** make links and placeholders meet text contrast ([#191](https://github.com/jplanckeel/Tribbae/issues/191)) ([5a7b824](https://github.com/jplanckeel/Tribbae/commit/5a7b824dac5627fc8cd12ee9940246940f52d899))
+
+
+### Performance Improvements
+
+* **frontend:** animate progress bars and switches with transforms ([#193](https://github.com/jplanckeel/Tribbae/issues/193)) ([99ead8b](https://github.com/jplanckeel/Tribbae/commit/99ead8bb8197ca9ce2321d7f88cf545ad14cff50))
+
+
+### Code Refactoring
+
+* **ui:** name the fixed colors used across screens ([#192](https://github.com/jplanckeel/Tribbae/issues/192)) ([eed35b8](https://github.com/jplanckeel/Tribbae/commit/eed35b82a011a9b3e90b6f5b467a1cba41cbdf5c))
+
+
+### Documentation
+
+* add product and design context for ui work ([#187](https://github.com/jplanckeel/Tribbae/issues/187)) ([04d7876](https://github.com/jplanckeel/Tribbae/commit/04d78768f0d0ecfa0daeb59adc2e56c8280b5cd7))
+
 ## [0.7.0](https://github.com/jplanckeel/Tribbae/compare/v0.6.0...v0.7.0) (2026-11-30)
 
 
