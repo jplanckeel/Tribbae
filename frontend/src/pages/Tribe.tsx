@@ -272,7 +272,7 @@ export default function Tribe() {
                 type="button"
                 onClick={() => setNameOpen(true)}
                 aria-label="Renommer la tribu"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-sable-2 hover:text-ecorce"
+                className="hit flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-sable-2 hover:text-ecorce"
               >
                 <Icon name="pencil" size={16} />
               </button>
@@ -602,7 +602,7 @@ function PendingCard({ email, detail, onRemind, onCancel }: {
           type="button"
           onClick={cancel}
           disabled={state === "busy"}
-          className="h-9 rounded-small px-3 text-[13px] font-bold text-sec transition-colors hover:bg-sable-2 disabled:opacity-60"
+          className="hit h-9 rounded-small px-3 text-[13px] font-bold text-sec transition-colors hover:bg-sable-2 disabled:opacity-60"
         >
           Annuler
         </button>
@@ -610,7 +610,7 @@ function PendingCard({ email, detail, onRemind, onCancel }: {
           type="button"
           onClick={remind}
           disabled={state !== "idle"}
-          className={`h-9 rounded-small px-3 text-[13px] font-bold transition-colors ${state === "done" ? "bg-recette-bg text-recette-ink" : "bg-ecorce text-sable"}`}
+          className={`hit h-9 rounded-small px-3 text-[13px] font-bold transition-colors ${state === "done" ? "bg-recette-bg text-recette-ink" : "bg-ecorce text-sable"}`}
         >
           {state === "done" ? "Relancé ✓" : state === "busy" ? "…" : "Relancer"}
         </button>
@@ -845,7 +845,7 @@ function KidSheet({ kid, now, onClose, onIdeas }: { kid: Child | "new"; now: num
               {theirFolders.map((f) => {
                 const c = folderColor(f.color);
                 return (
-                  <RouterLink key={f.id} to={`/dossiers/${f.id}`} onClick={onClose} className="inline-flex h-[34px] items-center gap-1.5 rounded-small px-3 text-[13px] font-bold hover:brightness-95" style={{ background: c.bg, color: c.solid }}>
+                  <RouterLink key={f.id} to={`/dossiers/${f.id}`} onClick={onClose} className="hit inline-flex h-[34px] items-center gap-1.5 rounded-small px-3 text-[13px] font-bold hover:brightness-95" style={{ background: c.bg, color: c.solid }}>
                     <FolderGlyph icon={f.icon} size={15} />
                     {f.name}
                   </RouterLink>
@@ -1064,7 +1064,7 @@ function CircleInviteForm({ folders, onDone }: { folders: Folder[]; onDone: (inv
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggle(f.id)}
-                className={`inline-flex h-[34px] items-center gap-1.5 rounded-small px-3 text-[13px] font-bold transition-colors ${on ? "bg-ecorce text-sable" : "bg-card text-sec shadow-[inset_0_0_0_1px_#EADBC8]"}`}
+                className={`hit inline-flex h-[34px] items-center gap-1.5 rounded-small px-3 text-[13px] font-bold transition-colors ${on ? "bg-ecorce text-sable" : "bg-card text-sec shadow-[inset_0_0_0_1px_#EADBC8]"}`}
               >
                 {on ? "✓ " : "+ "}{f.name}
               </button>
@@ -1080,7 +1080,7 @@ function CircleInviteForm({ folders, onDone }: { folders: Folder[]; onDone: (inv
             role="radio"
             aria-checked={role === k}
             onClick={() => setRole(k)}
-            className={`h-[30px] rounded-[9px] px-3 text-xs font-bold transition-colors ${role === k ? "bg-card text-ecorce" : "text-sec"}`}
+            className={`hit h-[30px] rounded-[9px] px-3 text-xs font-bold transition-colors ${role === k ? "bg-card text-ecorce" : "text-sec"}`}
           >
             {label}
           </button>

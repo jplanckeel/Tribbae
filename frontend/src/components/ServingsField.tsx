@@ -10,11 +10,11 @@ export default function ServingsField({ value, onChange }: { value: number; onCh
         <span className="text-xs text-muted">Les courses recalculent les quantités selon les parts.</span>
       </span>
       <div className="flex items-center gap-1 rounded-full bg-card p-1">
-        <button type="button" onClick={() => step(-1)} disabled={value === 1} aria-label="Une personne de moins" className="flex h-9 w-9 items-center justify-center rounded-full bg-sable disabled:opacity-40">
+        <button type="button" onClick={() => step(-1)} disabled={value === 1} aria-label="Une personne de moins" className="hit flex h-9 w-9 items-center justify-center rounded-full bg-sable disabled:opacity-40">
           <Icon name="minus" size={15} strokeWidth={2.6} />
         </button>
         <span className="min-w-14 text-center text-sm font-bold" aria-live="polite">{value ? `${value} pers.` : "—"}</span>
-        <button type="button" onClick={() => step(1)} disabled={value >= 50} aria-label="Une personne de plus" className="flex h-9 w-9 items-center justify-center rounded-full bg-sable disabled:opacity-40">
+        <button type="button" onClick={() => step(1)} disabled={value >= 50} aria-label="Une personne de plus" className="hit flex h-9 w-9 items-center justify-center rounded-full bg-sable disabled:opacity-40">
           <Icon name="plus" size={15} strokeWidth={2.6} />
         </button>
       </div>

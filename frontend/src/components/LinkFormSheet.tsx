@@ -253,7 +253,7 @@ export default function LinkFormSheet({ onClose, initial, editing, removed, auth
                     setForm((f) => ({ ...f, category: c.key, tags: carryTags(tags.map(tagKey), setFor(tagSets, c.key)) }));
                     setCategoryChosen(true);
                   }}
-                  className={`flex h-[38px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors ${active ? "bg-ecorce text-sable" : `${c.bg} ${c.ink}`}`}
+                  className={`hit flex h-[38px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors ${active ? "bg-ecorce text-sable" : `${c.bg} ${c.ink}`}`}
                 >
                   <Icon name={c.icon} size={16} />
                   {c.label}
@@ -440,7 +440,7 @@ export default function LinkFormSheet({ onClose, initial, editing, removed, auth
                       aria-checked={form.rating === n}
                       aria-label={`${n} sur 5`}
                       onClick={() => set("rating", form.rating === n ? 0 : n)}
-                      className="flex h-10 w-10 items-center justify-center rounded-small text-braise hover:bg-sable-2"
+                      className="hit flex h-10 w-10 items-center justify-center rounded-small text-braise hover:bg-sable-2"
                     >
                       <Icon name="star" size={24} filled={(form.rating ?? 0) >= n} />
                     </button>

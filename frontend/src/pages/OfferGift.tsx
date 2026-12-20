@@ -88,11 +88,11 @@ export default function OfferGift() {
           {status === "mine" && !releasing && (
             <div className="flex flex-col gap-2">
               <Button variant="dark" icon="check" loading={busy} onClick={() => act("bought", "Noté : c'est acheté")} block>C'est acheté</Button>
-              <button type="button" onClick={() => setReleasing(true)} className="h-10 text-sm font-semibold text-sortie-ink">Libérer ce cadeau</button>
+              <button type="button" onClick={() => setReleasing(true)} className="hit h-10 text-sm font-semibold text-sortie-ink">Libérer ce cadeau</button>
             </div>
           )}
           {status === "mine_bought" && (
-            <button type="button" onClick={() => act("unbought", "C'est noté")} className="h-10 text-sm font-semibold text-link">Finalement, pas encore acheté</button>
+            <button type="button" onClick={() => act("unbought", "C'est noté")} className="hit h-10 text-sm font-semibold text-link">Finalement, pas encore acheté</button>
           )}
           {releasing && (
             <div className="flex flex-col gap-3 rounded-2xl bg-card p-4">

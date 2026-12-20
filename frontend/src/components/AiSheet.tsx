@@ -297,7 +297,7 @@ export default function AiSheet({ onClose, folderId, prompt: initialDetail, chil
                           setEdit(null);
                         }
                       }}
-                      className={`h-[38px] rounded-small border-2 px-3 text-sm font-bold transition-transform duration-[450ms] ease-[cubic-bezier(.34,1.56,.64,1)] ${on ? "scale-[1.04] border-ecorce" : "border-line bg-card text-ecorce"}`}
+                      className={`hit h-[38px] rounded-small border-2 px-3 text-sm font-bold transition-transform duration-[450ms] ease-[cubic-bezier(.34,1.56,.64,1)] ${on ? "scale-[1.04] border-ecorce" : "border-line bg-card text-ecorce"}`}
                       style={on ? { background: bg, color: fg } : undefined}
                     >
                       {edit === "who" ? o.label : o.label.charAt(0).toUpperCase() + o.label.slice(1)}

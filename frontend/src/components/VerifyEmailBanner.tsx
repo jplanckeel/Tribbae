@@ -79,7 +79,7 @@ export function VerifyEmailNotice() {
         type="button"
         onClick={resend}
         disabled={state !== "idle"}
-        className="h-10 shrink-0 rounded-[14px] px-3 text-sm font-bold text-link transition-colors hover:bg-sable-2 disabled:opacity-60"
+        className="hit h-10 shrink-0 rounded-[14px] px-3 text-sm font-bold text-link transition-colors hover:bg-sable-2 disabled:opacity-60"
       >
         {state === "sent" ? "Email envoyé" : state === "sending" ? "Envoi…" : "Renvoyer l'email"}
       </button>

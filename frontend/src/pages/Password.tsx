@@ -144,7 +144,7 @@ export function NewPassword() {
               onClick={() => setShowPwd((v) => !v)}
               aria-label={showPwd ? "Masquer le mot de passe" : "Afficher le mot de passe"}
               aria-pressed={showPwd}
-              className="absolute top-[34px] right-2 flex h-10 w-10 items-center justify-center rounded-small text-muted hover:text-ecorce"
+              className="hit absolute top-[34px] right-2 flex h-10 w-10 items-center justify-center rounded-small text-muted hover:text-ecorce"
             >
               <Icon name="eye" size={20} />
             </button>

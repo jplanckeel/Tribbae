@@ -466,7 +466,7 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
                     type="button"
                     aria-pressed={on}
                     onClick={() => chooseCategory(c.key)}
-                    className={`flex h-10 items-center gap-1.5 rounded-[13px] px-3.5 text-sm font-bold transition-[transform,background-color,border-color,color,box-shadow,opacity] duration-[450ms] ease-[cubic-bezier(.34,1.56,.64,1)] ${on ? "scale-105 bg-ecorce text-sable" : `${c.bg} ${c.ink}`}`}
+                    className={`hit flex h-10 items-center gap-1.5 rounded-[13px] px-3.5 text-sm font-bold transition-[transform,background-color,border-color,color,box-shadow,opacity] duration-[450ms] ease-[cubic-bezier(.34,1.56,.64,1)] ${on ? "scale-105 bg-ecorce text-sable" : `${c.bg} ${c.ink}`}`}
                   >
                     <Icon name={c.icon} size={16} />
                     {c.label}

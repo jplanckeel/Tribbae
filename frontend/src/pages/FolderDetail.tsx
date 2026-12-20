@@ -299,13 +299,13 @@ function FolderView({ folder, links, virtual, onFolder }: {
                 const on = filter === f.key;
                 return (
                   <button key={f.key} type="button" role="radio" aria-checked={on} onClick={() => setFilter(f.key)}
-                    className={`flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors ${on ? "bg-ecorce text-sable" : "bg-card text-ecorce shadow-[inset_0_0_0_1.5px_var(--color-line-2)]"}`}>
+                    className={`hit flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors ${on ? "bg-ecorce text-sable" : "bg-card text-ecorce shadow-[inset_0_0_0_1.5px_var(--color-line-2)]"}`}>
                     {f.label}<span className="text-xs opacity-70">{counts[f.key]}</span>
                   </button>
                 );
               })}
             </div>
-            <label className="ml-auto flex h-9 items-center text-[13px] font-semibold text-sec">
+            <label className="hit ml-auto flex h-9 items-center text-[13px] font-semibold text-sec">
               <span className="sr-only">Trier les idées</span>
               <select value={sort} onChange={(e) => setSort(e.target.value)} className="h-9 cursor-pointer rounded-full bg-transparent px-2 font-semibold outline-offset-2">
                 {SORTS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}

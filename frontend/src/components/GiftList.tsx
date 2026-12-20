@@ -54,7 +54,7 @@ export default function GiftList({ token, folder, links, onChanged }: {
           const on = filter === f.key;
           return (
             <button key={f.key} type="button" role="radio" aria-checked={on} onClick={() => setFilter(f.key)}
-              className={`h-9 rounded-full px-3.5 text-sm font-semibold transition-colors ${on ? "bg-ecorce text-sable" : "bg-card text-ecorce shadow-[inset_0_0_0_1.5px_var(--color-line-2)]"}`}>
+              className={`hit h-9 rounded-full px-3.5 text-sm font-semibold transition-colors ${on ? "bg-ecorce text-sable" : "bg-card text-ecorce shadow-[inset_0_0_0_1.5px_var(--color-line-2)]"}`}>
               {f.label}
             </button>
           );
@@ -193,11 +193,11 @@ function GiftSheet({ token, link, owner, status, signedIn, onClose, onPending, o
           {status === "mine" && (
             <div className="flex flex-col gap-2">
               <Button variant="dark" icon="check" loading={busy} onClick={() => act("bought", "Noté : c'est acheté")} block>C'est acheté</Button>
-              <button type="button" onClick={() => setStep("release")} className="h-10 text-sm font-semibold text-sortie-ink">Libérer ce cadeau</button>
+              <button type="button" onClick={() => setStep("release")} className="hit h-10 text-sm font-semibold text-sortie-ink">Libérer ce cadeau</button>
             </div>
           )}
           {status === "mine_bought" && (
-            <button type="button" onClick={() => act("unbought", "C'est noté")} className="h-10 text-sm font-semibold text-link">Finalement, pas encore acheté</button>
+            <button type="button" onClick={() => act("unbought", "C'est noté")} className="hit h-10 text-sm font-semibold text-link">Finalement, pas encore acheté</button>
           )}
                     {(status === "reserved" || status === "bought") && <p className="text-center text-[13px] text-sec">S'il se libère, les personnes qui offrent un cadeau de cette liste sont prévenues.</p>}
         </div>

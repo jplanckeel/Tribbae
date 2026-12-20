@@ -75,7 +75,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   onClick={() => { dismiss(t.id); t.action?.onClick(); }}
-                  className="ml-1 h-8 rounded-[10px] bg-white/15 px-3 text-[13px] font-bold text-flamme"
+                  className="hit ml-1 h-8 rounded-[10px] bg-white/15 px-3 text-[13px] font-bold text-flamme"
                 >
                   {t.action.label}
                 </button>

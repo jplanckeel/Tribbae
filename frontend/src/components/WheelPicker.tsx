@@ -182,7 +182,7 @@ export function DateSheet({ title, kind, value, withTime = false, onConfirm, onC
                   type="button"
                   aria-pressed={on}
                   onClick={() => set({ year: q.date.year, month: q.date.month, day: q.date.day })}
-                  className={`h-10 rounded-full px-4 text-sm font-bold transition-colors ${on ? "bg-ecorce text-sable" : "bg-sable-2 text-ecorce hover:bg-line"}`}
+                  className={`hit h-10 rounded-full px-4 text-sm font-bold transition-colors ${on ? "bg-ecorce text-sable" : "bg-sable-2 text-ecorce hover:bg-line"}`}
                 >
                   {q.label}
                 </button>

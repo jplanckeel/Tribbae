@@ -674,7 +674,7 @@ function CommunityTagRow({ tags, selected, onChange }: {
         type="button"
         aria-pressed={!selected.length}
         onClick={() => onChange([])}
-        className={`h-9 shrink-0 rounded-xl px-3 text-[13px] whitespace-nowrap ${!selected.length ? "bg-ecorce font-bold text-sable" : `font-semibold ${idle}`}`}
+        className={`hit h-9 shrink-0 rounded-xl px-3 text-[13px] whitespace-nowrap ${!selected.length ? "bg-ecorce font-bold text-sable" : `font-semibold ${idle}`}`}
       >
         Toutes
       </button>
@@ -686,7 +686,7 @@ function CommunityTagRow({ tags, selected, onChange }: {
             type="button"
             aria-pressed={on}
             onClick={() => onChange(on ? selected.filter((k) => k !== t.key) : [...selected, t.key])}
-            className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold whitespace-nowrap ${on ? "bg-ecorce text-sable" : idle}`}
+            className={`hit inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold whitespace-nowrap ${on ? "bg-ecorce text-sable" : idle}`}
           >
             {on && <Icon name="check" size={15} />}
             {t.label}
