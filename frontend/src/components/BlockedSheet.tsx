@@ -20,7 +20,7 @@ export default function BlockedSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet open onClose={onClose} title="Comptes bloqués">
       {list.loading ? (
-        <Spinner className="text-terracotta" />
+        <Spinner className="text-link" />
       ) : list.error ? (
         <ErrorNote>{list.error.message}</ErrorNote>
       ) : !list.data?.length ? (

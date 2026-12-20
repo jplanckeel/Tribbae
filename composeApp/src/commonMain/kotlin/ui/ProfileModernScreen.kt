@@ -149,7 +149,7 @@ private fun WelcomeScreen(modifier: Modifier, onRegister: () -> Unit, onLogin: (
                 fontSize = 13.sp, color = TextSec, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
             )
             Text(
-                "Aide & FAQ", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Terracotta, textAlign = TextAlign.Center,
+                "Aide & FAQ", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = LinkColor, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onFaq).padding(4.dp)
             )
         }
@@ -751,7 +751,7 @@ private fun TribeContent(
                 TextButton(onClick = {
                     if (newName.isBlank()) { tribeError = "Donnez un nom à votre tribu."; return@TextButton }
                     viewModel.renameTribe(newName) { err -> tribeError = err; if (err == null) showRename = false }
-                }) { Text("Enregistrer", color = Terracotta, fontWeight = FontWeight.Bold) }
+                }) { Text("Enregistrer", color = LinkColor, fontWeight = FontWeight.Bold) }
             },
             dismissButton = { TextButton(onClick = { showRename = false; tribeError = null }) { Text("Annuler", color = Ecorce) } }
         )
@@ -844,7 +844,7 @@ private fun TribeContent(
                     TextButton(onClick = {
                         confirmRemove = null
                         viewModel.removeTribeMember(m.userId) { err -> tribeError = err; if (err == null && self) showMembers = false }
-                    }) { Text(if (self) "Quitter" else "Retirer", color = Terracotta, fontWeight = FontWeight.Bold) }
+                    }) { Text(if (self) "Quitter" else "Retirer", color = LinkColor, fontWeight = FontWeight.Bold) }
                 },
                 dismissButton = { TextButton(onClick = { confirmRemove = null }) { Text("Annuler", color = Ecorce) } }
             )
@@ -859,7 +859,7 @@ private fun TribeContent(
                     TextButton(onClick = {
                         confirmStopSharing = false
                         viewModel.setTribeSharing(false) { err -> tribeError = err }
-                    }) { Text("Ne plus partager", color = Terracotta, fontWeight = FontWeight.Bold) }
+                    }) { Text("Ne plus partager", color = LinkColor, fontWeight = FontWeight.Bold) }
                 },
                 dismissButton = { TextButton(onClick = { confirmStopSharing = false }) { Text("Annuler", color = Ecorce) } }
             )
@@ -1110,7 +1110,7 @@ private fun PendingRow(email: String, detail: String, onRemind: ((String?) -> Un
                         state = 0
                         android.widget.Toast.makeText(context, err ?: "Invitation annulée", android.widget.Toast.LENGTH_SHORT).show()
                     }
-                }) { Text("Annuler l'invitation", color = Terracotta, fontWeight = FontWeight.Bold) }
+                }) { Text("Annuler l'invitation", color = LinkColor, fontWeight = FontWeight.Bold) }
             },
             dismissButton = { TextButton(onClick = { confirmCancel = false }) { Text("Garder", color = Ecorce) } }
         )
@@ -1341,7 +1341,7 @@ private fun KidSheet(
             title = { Text("Retirer ${child.name} ?", style = display(20.sp, FontWeight.Bold)) },
             confirmButton = {
                 TextButton(onClick = { confirmRemove = false; viewModel.deleteChild(child.id); onDismiss() }) {
-                    Text("Retirer", color = Terracotta, fontWeight = FontWeight.Bold)
+                    Text("Retirer", color = LinkColor, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Annuler", color = Ecorce) } }

@@ -46,7 +46,7 @@ export function ForgotPassword() {
           <Button type="button" variant="secondary" block onClick={() => setSentTo("")}>
             Changer d'adresse
           </Button>
-          <RouterLink to="/connexion" className="text-center text-sm font-semibold text-terracotta hover:text-terracotta-dark">
+          <RouterLink to="/connexion" className="text-center text-sm font-semibold text-link hover:text-terracotta-dark">
             Retour à la connexion
           </RouterLink>
         </div>
@@ -118,7 +118,7 @@ export function NewPassword() {
         <div className="flex w-full max-w-md flex-col gap-4">
           <h1 className="font-display text-[32px] leading-none font-extrabold tracking-[-0.8px]">Lien incomplet</h1>
           <p className="text-[15px] text-sec">Ouvrez le lien tel qu'il apparaît dans l'email, ou demandez-en un nouveau.</p>
-          <RouterLink to="/mot-de-passe/oublie" className="text-center text-sm font-semibold text-terracotta hover:text-terracotta-dark">
+          <RouterLink to="/mot-de-passe/oublie" className="text-center text-sm font-semibold text-link hover:text-terracotta-dark">
             Demander un nouveau lien
           </RouterLink>
         </div>
@@ -153,7 +153,7 @@ export function NewPassword() {
             <>
               <ErrorNote>{error}</ErrorNote>
               {/n'est plus valable/.test(error) && (
-                <RouterLink to="/mot-de-passe/oublie" className="text-center text-sm font-semibold text-terracotta hover:text-terracotta-dark">
+                <RouterLink to="/mot-de-passe/oublie" className="text-center text-sm font-semibold text-link hover:text-terracotta-dark">
                   Demander un nouveau lien
                 </RouterLink>
               )}

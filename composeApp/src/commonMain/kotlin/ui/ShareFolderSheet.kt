@@ -221,7 +221,7 @@ fun ShareFolderSheet(folder: Folder, viewModel: LinkViewModel, onDismiss: () -> 
                     viewModel.revokeCircleInvitation(inv.id) { err ->
                         android.widget.Toast.makeText(context, err ?: "Invitation annulée", android.widget.Toast.LENGTH_SHORT).show()
                     }
-                }) { Text("Annuler l'invitation", color = Terracotta, fontWeight = FontWeight.Bold) }
+                }) { Text("Annuler l'invitation", color = LinkColor, fontWeight = FontWeight.Bold) }
             },
             dismissButton = { TextButton(onClick = { cancelTarget = null }) { Text("Garder", color = Ecorce) } }
         )

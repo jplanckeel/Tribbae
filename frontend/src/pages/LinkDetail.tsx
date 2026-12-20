@@ -56,7 +56,7 @@ export default function LinkDetail() {
           icon="tipi"
           title="Idée introuvable"
           text={res.error?.message ?? "Elle a peut-être été supprimée ou n'est pas partagée avec vous."}
-          action={<RouterLink to="/explorer" className="font-bold text-terracotta">Explorer les idées</RouterLink>}
+          action={<RouterLink to="/explorer" className="font-bold text-link">Explorer les idées</RouterLink>}
         />
       </div>
     );
@@ -411,7 +411,7 @@ function Detail({ link, onChange }: { link: Link; onChange: (l: Link) => void })
             onClick={like}
             aria-pressed={liked}
             aria-label={`J'aime, ${likes}`}
-            className="flex h-[54px] items-center gap-1.5 rounded-medium border-[1.5px] border-line-2 bg-card px-4 font-bold text-terracotta transition-colors hover:bg-sable-2"
+            className="flex h-[54px] items-center gap-1.5 rounded-medium border-[1.5px] border-line-2 bg-card px-4 font-bold text-link transition-colors hover:bg-sable-2"
           >
             <LikeHeart liked={liked} size={20} />
             {likes}
@@ -573,7 +573,7 @@ function Comments({ linkId, list, loading, onChange, canModerate, onRequireAuth,
   return (
     <div className="flex flex-col gap-3">
       {loading ? (
-        <Spinner className="text-terracotta" />
+        <Spinner className="text-link" />
       ) : list.length === 0 ? (
         <p className="text-sm text-sec">Pas encore de commentaire. Une astuce, un retour d'expérience ?</p>
       ) : (
@@ -628,7 +628,7 @@ function Comments({ linkId, list, loading, onChange, canModerate, onRequireAuth,
           </button>
         </form>
       ) : (
-        <button type="button" onClick={onRequireAuth} className="self-start text-sm font-bold text-terracotta">
+        <button type="button" onClick={onRequireAuth} className="self-start text-sm font-bold text-link">
           Connectez-vous pour commenter
         </button>
       )}

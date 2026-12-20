@@ -205,7 +205,7 @@ function FolderView({ folder, links, virtual, onFolder }: {
                   onClick={like}
                   aria-pressed={liked}
                   aria-label={`J'aime ce dossier (${likes})`}
-                  className="flex h-11 items-center gap-1.5 rounded-full bg-white/90 px-3.5 font-bold text-terracotta hover:bg-card"
+                  className="flex h-11 items-center gap-1.5 rounded-full bg-white/90 px-3.5 font-bold text-link hover:bg-card"
                 >
                   <LikeHeart liked={liked} size={20} />
                   {likes}

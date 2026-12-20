@@ -117,7 +117,7 @@ export default function MyIdeas() {
             onClick={() => setTab(t.key)}
             className={`flex items-center justify-center gap-1.5 rounded-small text-sm transition-colors ${tab === t.key ? "bg-card font-bold shadow-[0_1px_4px_rgba(58,33,27,0.1)]" : "font-semibold text-sec hover:text-ecorce"}`}
           >
-            {t.key === "dossiers" && <Icon name="tipi" size={17} className={tab === t.key ? "text-terracotta" : ""} />}
+            {t.key === "dossiers" && <Icon name="tipi" size={17} className={tab === t.key ? "text-link" : ""} />}
             {t.label}
             {tabCounts[t.key] > 0 && <span className="text-xs font-semibold text-muted">{tabCounts[t.key]}</span>}
           </button>
@@ -194,7 +194,7 @@ export default function MyIdeas() {
               onClick={newFolder}
               className="flex min-h-[150px] flex-col items-center justify-center gap-2 rounded-large border-2 border-dashed border-dash text-sm font-bold text-sec transition-colors hover:bg-sable-2/60"
             >
-              <span className="flex h-11 w-11 items-center justify-center rounded-[14px] bg-sable-2 text-terracotta">
+              <span className="flex h-11 w-11 items-center justify-center rounded-[14px] bg-sable-2 text-link">
                 <Icon name="plus" size={22} />
               </span>
               Nouveau dossier
@@ -220,7 +220,7 @@ export default function MyIdeas() {
 /** Punaise « Épinglés » (maquette Mes idées). */
 function PinGlyph({ size = 14 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="icon text-terracotta">
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="icon text-link">
       <path d="M9 4h6l-1 6 3 3H7l3-3z M12 13v7" />
     </svg>
   );
@@ -345,7 +345,7 @@ function CategoryIdeas({ cat, selected, onTags, onAdd }: {
           action={<Button icon="plus" onClick={onAdd}>Ajouter</Button>}
         />
       )}
-      <RouterLink to={`/category/${cat.slug}`} className="flex items-center gap-2 self-start text-sm font-bold text-terracotta">
+      <RouterLink to={`/category/${cat.slug}`} className="flex items-center gap-2 self-start text-sm font-bold text-link">
         <Icon name="compass" size={18} />
         Voir les {cat.plural.toLowerCase()} de la communauté
       </RouterLink>

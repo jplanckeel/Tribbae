@@ -172,7 +172,7 @@ function HomeMobile() {
           <section className="flex flex-col gap-3">
             <SectionTitle
               title="De votre tribu"
-              action={<RouterLink to="/mes-idees" className="text-sm font-semibold text-terracotta hover:text-terracotta-dark">Mes idées</RouterLink>}
+              action={<RouterLink to="/mes-idees" className="text-sm font-semibold text-link hover:text-terracotta-dark">Mes idées</RouterLink>}
             />
             {recent.length ? (
               <div className="grid gap-2.5 md:grid-cols-2">
@@ -375,7 +375,7 @@ function DesktopTitle({ title, to, action }: { title: string; to: string; action
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-3">
       <h2 className="font-display text-[28px] font-bold tracking-[-0.5px]">{title}</h2>
-      <RouterLink to={to} className="text-[15px] font-bold text-terracotta hover:text-terracotta-dark">{action}</RouterLink>
+      <RouterLink to={to} className="text-[15px] font-bold text-link hover:text-terracotta-dark">{action}</RouterLink>
     </div>
   );
 }
@@ -424,7 +424,7 @@ function NoEventCard() {
         <span className="font-display text-[17px] font-bold">Rien de prévu pour l'instant</span>
         <span className="text-[13px] text-sec">Ajoutez une sortie datée pour la voir ici et recevoir un rappel.</span>
       </span>
-      <Icon name="plus" size={20} className="text-terracotta" />
+      <Icon name="plus" size={20} className="text-link" />
     </button>
   );
 }

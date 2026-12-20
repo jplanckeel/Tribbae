@@ -61,7 +61,7 @@ function AudienceChoice() {
 /** Politique de confidentialité (RGPD, articles 12 à 14). */
 export default function Privacy() {
   const navigate = useNavigate();
-  const mail = <a href={`mailto:${CONTACT}`} className="font-semibold text-terracotta">{CONTACT}</a>;
+  const mail = <a href={`mailto:${CONTACT}`} className="font-semibold text-link">{CONTACT}</a>;
   return (
     <Page className="max-w-3xl">
       <Seo
@@ -78,7 +78,7 @@ export default function Privacy() {
       <p className="text-[15px] text-sec">
         En bref : vos idées sont privées par défaut, rien n'est vendu ni utilisé pour de la publicité, aucun cookie
         n'est déposé, et vous pouvez à tout moment télécharger vos données ou{" "}
-        <a href={`#${DELETE_ACCOUNT_ANCHOR}`} className="font-semibold text-terracotta">supprimer votre compte</a>. Mise à jour le {UPDATED}.
+        <a href={`#${DELETE_ACCOUNT_ANCHOR}`} className="font-semibold text-link">supprimer votre compte</a>. Mise à jour le {UPDATED}.
       </p>
 
       <Section title="Qui est responsable de vos données ?">
@@ -130,7 +130,7 @@ export default function Privacy() {
         </p>
         <p>
           Les emails liés à votre compte (bienvenue, ajout à une tribu, confirmation de suppression) sont envoyés par{" "}
-          <a href="https://www.brevo.com/fr/legal/privacypolicy/" className="font-semibold text-terracotta" rel="noopener" target="_blank">Brevo</a>{" "}
+          <a href="https://www.brevo.com/fr/legal/privacypolicy/" className="font-semibold text-link" rel="noopener" target="_blank">Brevo</a>{" "}
           (France), qui reçoit pour cela votre adresse email, votre nom et le contenu du message. Nous n'envoyons ni
           publicité ni lettre d'information.
         </p>
@@ -139,7 +139,7 @@ export default function Privacy() {
       <Section title="Mesure d'audience">
         <p>
           Sur le site web, nous comptons les visites avec{" "}
-          <a href="https://umami.is/privacy" className="font-semibold text-terracotta" rel="noopener" target="_blank">Umami</a>{" "}
+          <a href="https://umami.is/privacy" className="font-semibold text-link" rel="noopener" target="_blank">Umami</a>{" "}
           pour savoir quelles pages sont utiles : écran visité, site d'où vous venez, type d'appareil, navigateur, langue
           et pays. Umami ne dépose aucun cookie, ne vous suit pas d'un site à l'autre et ne conserve pas votre adresse IP ;
           les statistiques ne servent qu'à nous, de façon agrégée.
@@ -171,13 +171,13 @@ export default function Privacy() {
       <Section title="Vos droits">
         <ul className="list-disc space-y-1 pl-5">
           <li><strong>Accès et portabilité</strong> : « Ma tribu » › Réglages › « Télécharger mes données » (fichier JSON).</li>
-          <li><strong>Effacement</strong> : « Ma tribu » › Réglages › « Supprimer mon compte » (<a href={`#${DELETE_ACCOUNT_ANCHOR}`} className="font-semibold text-terracotta">détails</a>).</li>
+          <li><strong>Effacement</strong> : « Ma tribu » › Réglages › « Supprimer mon compte » (<a href={`#${DELETE_ACCOUNT_ANCHOR}`} className="font-semibold text-link">détails</a>).</li>
           <li><strong>Rectification</strong> : modifiez vos idées, dossiers et le nom de la tribu dans l'application ; pour votre email, votre nom ou votre mot de passe, écrivez-nous.</li>
           <li><strong>Opposition, limitation</strong>, ou toute autre demande : {mail}. Nous répondons sous un mois.</li>
         </ul>
         <p>
           Si vous estimez que vos droits ne sont pas respectés, vous pouvez saisir la{" "}
-          <a href="https://www.cnil.fr/fr/plaintes" className="font-semibold text-terracotta" rel="noopener" target="_blank">CNIL</a>.
+          <a href="https://www.cnil.fr/fr/plaintes" className="font-semibold text-link" rel="noopener" target="_blank">CNIL</a>.
         </p>
       </Section>
 
@@ -215,7 +215,7 @@ export default function Privacy() {
       </Section>
 
       <p className="text-center text-sm text-sec">
-        Une question ? {mail} · <RouterLink to="/aide" className="font-semibold text-terracotta">Aide & FAQ</RouterLink>
+        Une question ? {mail} · <RouterLink to="/aide" className="font-semibold text-link">Aide & FAQ</RouterLink>
       </p>
     </Page>
   );

@@ -317,7 +317,7 @@ export default function FolderFormSheet({ onClose, folder, onSubmit }: {
 
               <div className="flex flex-col gap-2 rounded-[18px] bg-card p-3.5">
                 <div className="flex items-center gap-2.5">
-                  <Icon name="calendar" size={20} className="text-terracotta" />
+                  <Icon name="calendar" size={20} className="text-link" />
                   <span className="flex flex-1 flex-col">
                     <span className="text-[15px] font-bold">Une date clé</span>
                     <span className="text-xs text-sec">Compte à rebours sur le dossier</span>
@@ -468,7 +468,7 @@ export default function FolderFormSheet({ onClose, folder, onSubmit }: {
                 </div>
               </Group>
               <div className="flex items-center gap-3 rounded-2xl bg-card p-3.5">
-                <svg width={20} height={20} viewBox="0 0 24 24" aria-hidden="true" className="icon text-terracotta"><path d="M9 4h6l-1 6 3 3H7l3-3z M12 13v7" /></svg>
+                <svg width={20} height={20} viewBox="0 0 24 24" aria-hidden="true" className="icon text-link"><path d="M9 4h6l-1 6 3 3H7l3-3z M12 13v7" /></svg>
                 <span className="flex flex-1 flex-col">
                   <span className="text-[15px] font-bold">Épingler en haut de Mes idées</span>
                   <span className="text-xs text-sec">Toujours sous la main</span>

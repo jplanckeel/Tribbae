@@ -81,7 +81,7 @@ function BottomNav() {
         <>
           <span
             className={`flex h-[30px] w-12 items-center justify-center rounded-full transition-colors duration-200 ${
-              isActive ? "bg-sable text-terracotta" : "text-bark-mute group-hover:text-sable"
+              isActive ? "bg-sable text-link" : "text-bark-mute group-hover:text-sable"
             }`}
           >
             <Icon name={n.icon} size={21} />
@@ -229,7 +229,7 @@ function AccountMenu({ initial, name }: { initial: string; name: string }) {
         <div role="menu" aria-label="Mon compte" className="surface-raised absolute top-[54px] right-0 z-50 flex w-64 flex-col gap-0.5 rounded-[18px] border border-line bg-sable p-2 shadow-soft">
           <p className="truncate px-3 pt-1.5 pb-2 text-sm font-bold text-sec">{name || "Mon compte"}</p>
           <button type="button" role="menuitem" className={item} onClick={() => go("/tribu")}>
-            <Icon name="tribe" size={18} className="text-terracotta" />Ma tribu
+            <Icon name="tribe" size={18} className="text-link" />Ma tribu
           </button>
           <button type="button" role="menuitem" className={item} onClick={() => go("/tribu?ouvrir=parametres")}>
             <Icon name="settings" size={18} className="text-sec" />Réglages
@@ -265,18 +265,18 @@ function Footer() {
   return (
     <footer className="flex flex-col gap-3 border-t border-line px-5 pt-6 pb-[calc(124px+env(safe-area-inset-bottom))] text-center text-sm text-sec md:px-6 md:pb-6">
       <nav aria-label="Guides" className="flex flex-wrap justify-center gap-x-4 gap-y-1.5">
-        <NavLink to="/guides" className="font-bold text-ecorce hover:text-terracotta">Guides :</NavLink>
+        <NavLink to="/guides" className="font-bold text-ecorce hover:text-link">Guides :</NavLink>
         {GUIDE_LINKS.map((g) => (
-          <NavLink key={g.slug} to={`/${g.slug}`} className="hover:text-terracotta">{g.short}</NavLink>
+          <NavLink key={g.slug} to={`/${g.slug}`} className="hover:text-link">{g.short}</NavLink>
         ))}
       </nav>
       <p>
       Tribbae — les idées de la tribu, au même endroit ·{" "}
-      <NavLink to="/a-propos" className="font-semibold text-terracotta hover:text-terracotta-dark">À propos</NavLink> ·{" "}
-      <NavLink to="/aide" className="font-semibold text-terracotta hover:text-terracotta-dark">Aide</NavLink> ·{" "}
-      <NavLink to="/confidentialite" className="font-semibold text-terracotta hover:text-terracotta-dark">Confidentialité</NavLink> ·{" "}
-      <NavLink to="/cgu" className="font-semibold text-terracotta hover:text-terracotta-dark">CGU</NavLink> ·{" "}
-      <NavLink to="/mentions-legales" className="font-semibold text-terracotta hover:text-terracotta-dark">Mentions légales</NavLink>
+      <NavLink to="/a-propos" className="font-semibold text-link hover:text-terracotta-dark">À propos</NavLink> ·{" "}
+      <NavLink to="/aide" className="font-semibold text-link hover:text-terracotta-dark">Aide</NavLink> ·{" "}
+      <NavLink to="/confidentialite" className="font-semibold text-link hover:text-terracotta-dark">Confidentialité</NavLink> ·{" "}
+      <NavLink to="/cgu" className="font-semibold text-link hover:text-terracotta-dark">CGU</NavLink> ·{" "}
+      <NavLink to="/mentions-legales" className="font-semibold text-link hover:text-terracotta-dark">Mentions légales</NavLink>
       </p>
     </footer>
   );

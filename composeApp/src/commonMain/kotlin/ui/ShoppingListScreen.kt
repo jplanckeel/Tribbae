@@ -654,7 +654,7 @@ private fun MenuCard(e: ShoppingList.MenuEntry, tint: Pair<Color, Color>, onRemo
                     Text("${e.servings} pers.", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Ecorce)
                     if (e.servings != e.baseServings && e.baseServings > 0) {
                         val f = Math.round(e.servings * 10.0 / e.baseServings) / 10.0
-                        Text("×" + (if (f == Math.floor(f)) f.toLong().toString() else f.toString()).replace(".", ","), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Terracotta)
+                        Text("×" + (if (f == Math.floor(f)) f.toLong().toString() else f.toString()).replace(".", ","), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = LinkColor)
                     }
                 }
                 StepButton(Icons.Outlined.Add, "Plus de parts", e.servings < 50) { onServings(e.servings + 1) }
@@ -718,7 +718,7 @@ private fun AddItemField(onAdd: (String) -> Unit, onDictate: (String) -> Unit, o
             },
         )
         if (text.isNotBlank()) {
-            Text("Ajouter", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Terracotta, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { submit() }.padding(8.dp))
+            Text("Ajouter", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = LinkColor, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { submit() }.padding(8.dp))
         } else {
             Box(
                 Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Dicter des articles") { dictate() },
@@ -758,7 +758,7 @@ private fun ShopMode(
                 Spacer(Modifier.width(6.dp))
                 Text("Écran toujours allumé", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TextSec)
             }
-            Text("EN MAGASIN", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Terracotta, letterSpacing = 0.8.sp)
+            Text("EN MAGASIN", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = LinkColor, letterSpacing = 0.8.sp)
             Text(if (arranged.remaining > 0) "Encore ${arranged.remaining}" else "C'est tout bon", style = display(30.sp))
             Text("$got sur ${arranged.total} dans le panier", fontSize = 14.sp, color = TextSec)
             LinearProgressIndicator(
@@ -921,7 +921,7 @@ private fun RecipePickerSheet(
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Icon(Icons.Outlined.Edit, null, tint = Terracotta, modifier = Modifier.size(14.dp))
-                                Text("Compléter", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Terracotta)
+                                Text("Compléter", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = LinkColor)
                             }
                         } else {
                             Row(

@@ -246,7 +246,7 @@ export default function AiSheet({ onClose, folderId, prompt: initialDetail, chil
       <div className="flex flex-col gap-2">
         <span className="flex flex-wrap items-center gap-1.5 text-[13px] text-sec">
           Ranger dans <strong className="text-ecorce">{targetFolder?.name ?? (folderTarget === NEW_FOLDER ? `« ${newName} » (nouveau)` : "vos idées non rangées")}</strong> ·
-          <button type="button" onClick={() => setPicking(true)} className="font-bold text-terracotta hover:underline">changer</button>
+          <button type="button" onClick={() => setPicking(true)} className="font-bold text-link hover:underline">changer</button>
         </span>
         <button
           type="button"

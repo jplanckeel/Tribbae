@@ -420,7 +420,7 @@ private fun ChooseStep(
         }
     }
 
-    Text("Ou créer un dossier", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Terracotta, modifier = Modifier.appear(450).clickable(role = Role.Button, onClick = onNewFolder).padding(vertical = 4.dp))
+    Text("Ou créer un dossier", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = LinkColor, modifier = Modifier.appear(450).clickable(role = Role.Button, onClick = onNewFolder).padding(vertical = 4.dp))
 }
 
 @Composable
@@ -663,7 +663,7 @@ private fun SortStep(
         }
     }
 
-    Text("Plus de détails (date, prix, lieu…)", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Terracotta, modifier = Modifier.clickable(role = Role.Button, onClick = onMore).padding(vertical = 4.dp))
+    Text("Plus de détails (date, prix, lieu…)", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = LinkColor, modifier = Modifier.clickable(role = Role.Button, onClick = onMore).padding(vertical = 4.dp))
     error?.let { Text(it, color = CoralInk, fontSize = 14.sp) }
 }
 

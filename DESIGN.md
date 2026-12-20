@@ -9,13 +9,14 @@ colors:
   ecorce: "#3a211b"
   ecorce-2: "#4e3530"
   sec: "#6b5047"
-  muted: "#8a6f64"
+  muted: "#776055"
   line: "#eadbc8"
   line-2: "#e6d3c0"
   dash: "#d9c2ae"
   control: "#8f7766"
   terracotta: "#c8492c"
   terracotta-dark: "#9e3520"
+  link: "#b43f22"
   braise: "#f28c38"
   braise-soft: "#f7b57f"
   tipi: "#d45a43"
@@ -211,7 +212,8 @@ Mise en page : mobile d'abord. Pages en colonne de 1200 px maximum, marges de 20
 Une palette chaude de terre et de braise, à stratégie **Restrained** dans l'app (neutres sable + une action terracotta) et **Full palette** pour les catégories, qui portent chacune un rôle.
 
 ### Primary
-- **Terracotta du tipi** (`terracotta`): la couleur d'action. Bouton principal, bouton « + » de la barre, liens, focus visible, icônes d'accent. Survol et pression en **Terracotta brûlée** (`terracotta-dark`). Le soir, les liens et textes terracotta s'éclaircissent en **Braise vive** (`veillee-link`) ; les boutons gardent leur terracotta.
+- **Terracotta du tipi** (`terracotta`): la couleur d'action. Bouton principal, bouton « + » de la barre, focus visible. Survol et pression en **Terracotta brûlée** (`terracotta-dark`).
+- **Terracotta de lien** (`link`): tout texte et toute icône d'accent terracotta (liens, « Voir tout », actions textuelles), via `text-link` / `LinkColor`. Assez sombre pour tenir 4,5:1 sur toutes les surfaces claires, sable enfoncé compris ; le soir, il devient **Braise vive** (`veillee-link`). Les boutons pleins gardent la terracotta.
 
 ### Secondary
 - **Prune du soir** (`prune`): la couleur de l'assistant IA et de la tribu partagée. Bouton IA, feuille IA, badge de visibilité « Tribu », texte « pourquoi » des suggestions. Fond doux en **Prune pâle** (`prune-soft`). Le soir, le texte prune devient lavande (#d6b4cf).
@@ -233,7 +235,7 @@ Chaque catégorie a un fond pastel, une encre foncée et une icône ; l'encre su
 - **Écorce** (`ecorce`): texte principal, barre de navigation, puces actives, bouton sombre.
 - **Écorce douce** (`ecorce-2`): texte long (paragraphes d'à-propos, descriptions).
 - **Brindille** (`sec`): texte secondaire, libellés de champs.
-- **Cendre** (`muted`): placeholders et icônes de champ.
+- **Cendre** (`muted`): placeholders, indices et icônes de champ ; au moins 4,5:1 sur sable, sable enfoncé et carte.
 - **Lignes** (`line`, `line-2`, `dash`): bordures des cartes et boutons ghost (`line-2`), séparateurs (`line`), pointillés des états vides (`dash`). Décoratives : jamais seules pour signaler un contrôle.
 - **Contour de contrôle** (`control`, le soir `veillee-control`): contour des champs (saisie, date, dossier) et piste des interrupteurs éteints. Au moins 3:1 sur carte, sable et sable enfoncé, de jour comme le soir (WCAG 1.4.11).
 
@@ -246,6 +248,8 @@ Page `veillee-page` → carte `veillee-card` → feuille et barre `veillee-raise
 **The Reserved Inks Rule.** Prune = IA et Tribu. Vert sapin = Communauté. Vert « fait » = fait. Ces encres ne servent jamais à décorer autre chose.
 
 **The Visible Control Rule.** Un champ ou un interrupteur se repère à son contour `control` (≥ 3:1), jamais à `line-2` ou `dash`, trop pâles pour être vus en plein soleil.
+
+**The Readable Ember Rule.** La terracotta pleine (`terracotta`) est une couleur de fond. Un texte terracotta utilise toujours `link` (`text-link`, `LinkColor`), jamais `text-terracotta` : sur sable, la terracotta pleine ne tient que 4,3:1.
 
 **The Token-Only Rule.** Toute couleur passe par un token (`bg-card`, `var(--color-…)`), jamais `bg-white`, `#fff` ou un littéral : sinon la veillée casse.
 

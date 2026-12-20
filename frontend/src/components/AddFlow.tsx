@@ -343,7 +343,7 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
             </div>
           )}
 
-          <button type="button" onClick={onNewFolder} className="add-up self-start text-sm font-bold text-terracotta" style={{ animationDelay: "450ms" }}>
+          <button type="button" onClick={onNewFolder} className="add-up self-start text-sm font-bold text-link" style={{ animationDelay: "450ms" }}>
             Ou créer un dossier
           </button>
         </div>
@@ -352,7 +352,7 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
       {step === "link" && (
         <div className="add-enter flex flex-col gap-3.5">
           <h2 className="font-display text-[26px] font-extrabold tracking-[-0.5px]">{preview.status === "idle" ? "Collez le lien" : "On regarde ce lien…"}</h2>
-          <label className="flex h-[50px] items-center gap-2.5 rounded-2xl border-2 border-terracotta bg-card px-3.5 text-terracotta">
+          <label className="flex h-[50px] items-center gap-2.5 rounded-2xl border-2 border-terracotta bg-card px-3.5 text-link">
             <Icon name="link" size={18} />
             <span className="sr-only">Adresse de la page</span>
             <input
@@ -436,7 +436,7 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
           <div className="flex flex-col gap-2">
             <div className="flex items-baseline justify-between">
               <span className="text-[13px] font-bold text-sec">Dans quel dossier</span>
-              <span className="flex items-center gap-1 text-xs text-muted"><Icon name="sparkle" size={12} className="text-terracotta" />suggérés pour {indefinite(cat.label)}</span>
+              <span className="flex items-center gap-1 text-xs text-muted"><Icon name="sparkle" size={12} className="text-link" />suggérés pour {indefinite(cat.label)}</span>
             </div>
             {[...(folder && !suggestions.some((s) => s.folder.id === folder.id) ? [{ folder, reason: "Choisi dans la liste" }] : []), ...suggestions].slice(0, 3).map((s, i) => (
               <FolderChoice key={s.folder.id} folder={s.folder} reason={s.reason} on={folderId === s.folder.id} delay={i * 60} onClick={() => setFolderId(s.folder.id)} />
@@ -538,7 +538,7 @@ export default function AddFlow({ onClose, folderId: preset, onAi, onMore, onNew
             />
           </div>
 
-          <button type="button" onClick={() => onMore({ ...withIngredients(draft), tags, folderId: folderId || undefined })} className="self-start text-sm font-bold text-terracotta">
+          <button type="button" onClick={() => onMore({ ...withIngredients(draft), tags, folderId: folderId || undefined })} className="self-start text-sm font-bold text-link">
             Plus de détails (date, prix, lieu…)
           </button>
           {error && <ErrorNote>{error}</ErrorNote>}
@@ -609,7 +609,7 @@ function Found({ draft, guessed }: { draft: LinkInput; guessed: boolean }) {
   if (!chips.length) return null;
   return (
     <div className="add-fill flex flex-col gap-2" style={{ animationDelay: "250ms" }}>
-      <span className="flex items-center gap-1.5 text-[13px] font-bold text-sec"><Icon name="sparkle" size={14} className="text-terracotta" />Tribbae a trouvé tout seul</span>
+      <span className="flex items-center gap-1.5 text-[13px] font-bold text-sec"><Icon name="sparkle" size={14} className="text-link" />Tribbae a trouvé tout seul</span>
       <div className="flex flex-wrap gap-2">
         {chips.map((c, i) => (
           <span key={c.key} className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-bold ${c.cls ?? "add-pop bg-card"}`} style={{ animationDelay: `${330 + i * 80}ms` }}>
@@ -712,7 +712,7 @@ function Done({ link, folder, onReminder }: { link: Link; folder?: Folder; onRem
           onClick={onReminder}
           className={`add-later flex items-center gap-3 rounded-2xl border-2 px-3.5 py-3 text-left transition-colors ${link.reminderEnabled ? "border-terracotta bg-blush" : "border-transparent bg-card"}`}
         >
-          <Icon name="bell" size={20} className={`text-terracotta ${link.reminderEnabled ? "add-pop" : ""}`} />
+          <Icon name="bell" size={20} className={`text-link ${link.reminderEnabled ? "add-pop" : ""}`} />
           <span className="flex-1 text-sm font-bold">{link.reminderEnabled ? `Rappel la veille, le ${formatShortDate(at - 86_400_000).toLowerCase()}, c'est noté` : "Me le rappeler la veille (app Android)"}</span>
         </button>
       )}

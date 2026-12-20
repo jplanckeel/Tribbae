@@ -44,13 +44,15 @@ val Soleil = Color(0xFFFDE6BD)
 val Braise = Color(0xFFF28C38)
 val Terracotta = Color(0xFFC8492C)   // action (boutons : inchangée le soir)
 val TerracottaDark: Color get() = pick(0xFF9E3520, 0xFFF0855E)
+/** Liens et textes d'action : terracotta assombrie le jour (≥ 4,5:1 sur sable enfoncé), éclaircie le soir. --color-link côté web. */
+val LinkColor: Color get() = pick(0xFFB43F22, 0xFFF0855E)
 val Tipi = Color(0xFFD45A43)         // logo
 val Prune = Color(0xFF5E4558)        // IA (inchangée le soir)
 val PruneSoft = Color(0xFFE3D3DF)
 val Ecorce: Color get() = pick(0xFF3A211B, 0xFFF6EBDD)       // texte
 val Ecorce2: Color get() = pick(0xFF4E3530, 0xFFD9C6B8)      // texte long
 val TextSec: Color get() = pick(0xFF6B5047, 0xFFC4AE9E)      // texte secondaire
-val TextMuted: Color get() = pick(0xFF8A6F64, 0xFFA38C7C)    // placeholders
+val TextMuted: Color get() = pick(0xFF776055, 0xFFA38C7C)    // placeholders (≥ 4,5:1 sur sable, sable enfoncé et carte)
 val BarkSoft: Color get() = pick(0xFFD8C3B6, 0xFF5C4A3E)     // texte sur fond écorce
 val BarkMute: Color get() = pick(0xFFCDB8AA, 0xFFA38C7C)     // icônes inactives sur fond écorce
 val Line: Color get() = pick(0xFFEADBC8, 0xFF44342B)

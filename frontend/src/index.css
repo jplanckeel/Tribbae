@@ -21,7 +21,7 @@
   --color-ecorce: #3a211b;     /* texte */
   --color-ecorce-2: #4e3530;   /* texte long */
   --color-sec: #6b5047;        /* texte secondaire */
-  --color-muted: #8a6f64;      /* placeholders */
+  --color-muted: #776055;      /* placeholders, indices (≥ 4,5:1 sur sable, sable enfoncé, carte) */
   --color-bark-soft: #d8c3b6;  /* texte sur fond écorce */
   --color-bark-mute: #cdb8aa;  /* icônes inactives sur fond écorce */
   --color-line: #eadbc8;
@@ -32,8 +32,9 @@
   --color-control: #8f7766;
   /* Surfaces : carte (blanche) ; en mode sombre, les feuilles éclaircissent fond et carte */
   --color-card: #ffffff;
-  /* Liens et textes d'action (la terracotta reste celle des boutons) */
-  --color-link: #c8492c;
+  /* Liens et textes d'action : terracotta assombrie (≥ 4,5:1 sur toutes les surfaces
+     claires) ; la terracotta pleine reste celle des boutons. LinkColor dans ui/Theme.kt */
+  --color-link: #b43f22;
   /* Texte ou icône posé sur une encre pleine (dossier, catégorie) */
   --color-on-solid: #ffffff;
   /* Visibilité : Privé, Tribu (prune), Communauté (vert sapin, réservé à cet usage) */
@@ -259,8 +260,6 @@
 :root[data-theme="dark"] .text-prune { color: #d6b4cf; }
 /* Contrôles segmentés : l'élément choisi est plus clair que le rail */
 :root[data-theme="dark"] .bg-sable-2 > .bg-card { background-color: #44342b; }
-/* Liens et textes terracotta plus clairs ; les boutons gardent leur terracotta */
-:root[data-theme="dark"] .text-terracotta { color: var(--color-link); }
 /* Panneaux « écorce » (À venir de l'accueil) : sombres le jour ; le soir,
    écorce et sable s'inversent, d'où une surface élevée chaude au texte clair,
    des lignes un ton au-dessus et des pastilles de date pleines */

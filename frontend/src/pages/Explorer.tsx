@@ -426,7 +426,7 @@ function ExplorerMobile(p: LayoutProps) {
               <button
                 type="button"
                 onClick={() => update({ age: [...new Set(children.map((c) => ageKeyFor(ageInMonths(c.birthDate) / 12)))].join(",") })}
-                className="mt-3 flex items-center gap-2 text-sm font-bold text-terracotta"
+                className="mt-3 flex items-center gap-2 text-sm font-bold text-link"
               >
                 <Icon name="baby" size={18} />
                 L'âge de mes enfants ({children.map((c) => c.name).join(", ")})

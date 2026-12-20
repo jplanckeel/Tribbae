@@ -176,7 +176,7 @@ export default function DemoPhone() {
           <NavTab icon="tribe" label="Ma tribu" on={tab === "tribe"} onClick={() => go("tribe")} />
         </nav>
       </section>
-      <span className={`relative font-hand text-[20px] text-terracotta transition-opacity ${touched ? "opacity-60" : ""}`}>
+      <span className={`relative font-hand text-[20px] text-link transition-opacity ${touched ? "opacity-60" : ""}`}>
         {touched ? "Une famille fictive, rien n'est enregistré" : "↑ Touchez l'écran, c'est un aperçu à essayer"}
       </span>
     </div>
@@ -186,7 +186,7 @@ export default function DemoPhone() {
 function NavTab({ icon, label, on, onClick }: { icon: IconName; label: string; on: boolean; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} aria-current={on ? "page" : undefined} className="flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1">
-      <span className={`flex h-[26px] w-10 items-center justify-center rounded-full transition-colors ${on ? "bg-sable text-terracotta" : "text-bark-mute"}`}>
+      <span className={`flex h-[26px] w-10 items-center justify-center rounded-full transition-colors ${on ? "bg-sable text-link" : "text-bark-mute"}`}>
         <Icon name={icon} size={18} />
       </span>
       <span className={`truncate text-[9.5px] leading-none font-bold ${on ? "text-sable" : "text-bark-mute"}`}>{label}</span>
@@ -347,7 +347,7 @@ function MyIdeasScreen({ family, liked, menuCount, toBuy, isDone, onShopping, on
       <div role="tablist" aria-label="Affichage" className="grid h-10 grid-cols-3 gap-1 rounded-[14px] bg-sable-2 p-1">
         {([["dossiers", "Dossiers"], ["jaime", "J'aime"], ["tags", "Tags"]] as const).map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)} className={`flex items-center justify-center gap-1 rounded-[10px] text-[12px] ${view === k ? "bg-card font-bold shadow-[0_1px_4px_rgba(58,33,27,0.1)]" : "font-semibold text-sec"}`}>
-            {k === "dossiers" && <Icon name="tipi" size={14} className={view === k ? "text-terracotta" : ""} />}
+            {k === "dossiers" && <Icon name="tipi" size={14} className={view === k ? "text-link" : ""} />}
             {label}
           </button>
         ))}
@@ -373,7 +373,7 @@ function MyIdeasScreen({ family, liked, menuCount, toBuy, isDone, onShopping, on
               <FolderCard key={f.id} folder={f} ideas={family.filter((i) => i.folder === f.id)} isDone={isDone} onOpen={() => onFolder(f.id)} />
             ))}
             <button type="button" onClick={onNewFolder} className="flex min-h-[120px] flex-col items-center justify-center gap-1.5 rounded-large border-2 border-dashed border-dash text-[11px] font-bold text-sec">
-              <span className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-sable-2 text-terracotta"><Icon name="plus" size={18} /></span>
+              <span className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-sable-2 text-link"><Icon name="plus" size={18} /></span>
               Nouveau dossier
             </button>
           </div>
@@ -468,7 +468,7 @@ function IdeaScreen({ idea, done, liked, inMenu, onDone, onLike, onMenu, onReser
       <div className="relative">
         <Visual idea={idea} height={144} className="w-full rounded-large" />
         <button type="button" onClick={onLike} aria-pressed={liked} aria-label="J'aime" className="absolute top-2.5 right-2.5 flex h-9 items-center gap-1 rounded-full bg-card px-3 text-[12px] font-bold text-ecorce">
-          <Icon name="heart" size={15} filled={liked} className={liked ? "text-terracotta" : ""} />{idea.likes + (liked ? 1 : 0)}
+          <Icon name="heart" size={15} filled={liked} className={liked ? "text-link" : ""} />{idea.likes + (liked ? 1 : 0)}
         </button>
       </div>
       <h3 className="font-display text-[19px] leading-tight font-extrabold">{idea.title}</h3>
@@ -556,7 +556,7 @@ function ExplorerScreen({ ideas, liked, onLike, onOpen }: { ideas: Idea[]; liked
                     </span>
                   </button>
                   <button type="button" onClick={() => onLike(i.id)} aria-pressed={on} aria-label="J'aime" className="absolute top-1.5 right-1.5 flex h-7 items-center gap-1 rounded-full bg-card px-2 text-[10px] font-bold">
-                    <Icon name="heart" size={12} filled={on} className={on ? "text-terracotta" : ""} />{i.likes + (on ? 1 : 0)}
+                    <Icon name="heart" size={12} filled={on} className={on ? "text-link" : ""} />{i.likes + (on ? 1 : 0)}
                   </button>
                 </div>
               );
