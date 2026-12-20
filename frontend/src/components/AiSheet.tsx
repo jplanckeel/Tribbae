@@ -354,7 +354,7 @@ export default function AiSheet({ onClose, folderId, prompt: initialDetail, chil
             <div className="flex flex-col gap-0.5">
               <h2 className="font-display text-[25px] leading-[1.1] font-extrabold tracking-[-0.5px]">{resultTitle(shown.length + pending, req, children)}</h2>
               <button type="button" onClick={() => setStep("compose")} className="self-start py-1 text-[13px] font-semibold text-sec underline">
-                {resultSubtitle(req)} — modifier
+                {resultSubtitle(req)} · modifier
               </button>
             </div>
             <button
@@ -455,7 +455,7 @@ function Waiting({ messages, onCancel }: { messages: string[]; onCancel: () => v
         </svg>
       </div>
       <p key={i} aria-live="polite" className="ai-msg h-[50px] text-center font-display text-xl font-bold">{messages[i]}</p>
-      <div className="h-1.5 w-[70%] overflow-hidden rounded-full bg-white/20"><span className="ai-bar block h-full rounded-full bg-flamme" /></div>
+      <div className="h-1.5 w-[70%] overflow-hidden rounded-full bg-white/20"><span className="ai-bar block h-full w-full rounded-full bg-flamme" /></div>
       <button type="button" onClick={onCancel} className="h-11 rounded-[14px] border-[1.5px] border-sable/40 px-[18px] text-sm font-bold text-sable hover:bg-white/10">
         Modifier ma demande
       </button>

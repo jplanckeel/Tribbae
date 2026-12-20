@@ -451,7 +451,7 @@ export function splitSpoken(text: string): string[] {
 
 /** La liste en texte, pour quelqu'un sans Tribbae : un rayon par ligne. */
 export function shareText(list: ArrangedList): string {
-  const head = `Courses Tribbae — ${list.remaining} ${list.remaining > 1 ? "articles" : "article"}`;
+  const head = `Courses Tribbae : ${list.remaining} ${list.remaining > 1 ? "articles" : "article"}`;
   const body = list.groups.map(
     (g) => `${g.name} : ${g.lines.map((l) => l.name.toLowerCase() + (l.qty ? ` (${l.qty})` : "")).join(", ")}`,
   );

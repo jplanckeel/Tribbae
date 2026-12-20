@@ -215,7 +215,7 @@ function Detail({ link, onChange }: { link: Link; onChange: (l: Link) => void })
 
   const share = async () => {
     const r = await shareOrCopy(window.location.href, link.title);
-    if (r === "copied") toast(link.visibility === "public" ? "Lien copié" : "Lien copié — visible par les membres du dossier");
+    if (r === "copied") toast(link.visibility === "public" ? "Lien copié" : "Lien copié, visible par les membres du dossier");
   };
 
   const infos: { icon: IconName; label: string; value: string; href?: string }[] = [];

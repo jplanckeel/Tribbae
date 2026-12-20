@@ -228,7 +228,7 @@ export default function Shopping() {
             <span className="text-sm text-sec">{arranged.total - arranged.remaining} sur {arranged.total} dans le panier</span>
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-sable-2" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Avancement des courses">
-            <div className="h-full rounded-full bg-done transition-[width] duration-300" style={{ width: `${pct}%` }} />
+            <div className="h-full rounded-full bg-done transition-transform duration-300" style={{ transform: `translateX(${pct - 100}%)` }} />
           </div>
         </div>
 

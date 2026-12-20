@@ -195,7 +195,7 @@ export default function FolderFormSheet({ onClose, folder, onSubmit }: {
                     return (
                       <button key={c.key} type="button" aria-label={c.label} aria-pressed={on} onClick={() => set({ color: c.key })} className="flex h-11 w-11 items-center justify-center">
                         <span
-                          className="h-8 w-8 rounded-full transition-all duration-300 ease-[cubic-bezier(.34,1.56,.64,1)]"
+                          className="h-8 w-8 rounded-full transition-[transform,background-color,border-color,color,box-shadow,opacity] duration-300 ease-[cubic-bezier(.34,1.56,.64,1)]"
                           style={{ background: c.solid, boxShadow: on ? `0 0 0 3px #FBF3E7, 0 0 0 5px ${c.solid}` : "none", transform: `scale(${on ? 1 : 0.86})` }}
                         />
                       </button>
@@ -292,7 +292,7 @@ export default function FolderFormSheet({ onClose, folder, onSubmit }: {
                         title={i.label}
                         aria-pressed={on}
                         onClick={() => set({ icon: i.key })}
-                        className={`flex h-[50px] items-center justify-center rounded-[14px] transition-all ${on ? "scale-[1.08] text-white" : "bg-card text-ecorce hover:bg-sable-2"}`}
+                        className={`flex h-[50px] items-center justify-center rounded-[14px] transition-[transform,background-color,border-color,color,box-shadow,opacity] ${on ? "scale-[1.08] text-white" : "bg-card text-ecorce hover:bg-sable-2"}`}
                         style={on ? { background: color.solid } : undefined}
                       >
                         <FolderGlyph icon={i.key} size={22} />
