@@ -206,8 +206,8 @@ export function DoneProvider({ children }: { children: ReactNode }) {
 }
 
 const SPARKS: [number, number, string][] = [
-  [-70, -60, "#F28C38"], [70, -64, "#FFC857"], [-88, 10, "#9FD3E6"], [90, 14, "#C8492C"], [-50, 76, "#FFC857"],
-  [56, 80, "#4C7A3C"], [0, -96, "#9FD3E6"], [-20, 96, "#F28C38"], [104, -26, "#4C7A3C"], [-104, -28, "#C8492C"],
+  [-70, -60, "var(--color-braise)"], [70, -64, "var(--color-flamme)"], [-88, 10, "#9FD3E6"], [90, 14, "var(--color-terracotta)"], [-50, 76, "var(--color-flamme)"],
+  [56, 80, "#4C7A3C"], [0, -96, "#9FD3E6"], [-20, 96, "var(--color-braise)"], [104, -26, "#4C7A3C"], [-104, -28, "var(--color-terracotta)"],
 ];
 
 const CHECK = "M5 12.5l4.5 4.5L19 7.5";
@@ -455,7 +455,7 @@ export function DoneTick({ link, className = "", small }: { link: Link; classNam
     return (
       <button type="button" onClick={(e) => stop(e, () => done.remember(link, { day: dayOf(at), dayLabel: promptDay(link, now) }))}
         className={`flex h-11 items-center ${className}`}>
-        <span className="flex h-7 items-center rounded-full bg-[#FFC857] px-2.5 text-xs font-bold text-[#3A211B]">Fait ?</span>
+        <span className="flex h-7 items-center rounded-full bg-flamme px-2.5 text-xs font-bold text-encre">Fait ?</span>
       </button>
     );
   }
@@ -493,17 +493,17 @@ export function DonePrompt({ link }: { link: Link }) {
   const [now] = useState(() => Date.now());
   const at = eventDateMs(link.eventDate) ?? now;
   return (
-    <div className="flex animate-fade-up flex-col gap-3 rounded-[20px] bg-[#3A211B] p-3.5 text-[#FBF3E7]">
+    <div className="flex animate-fade-up flex-col gap-3 rounded-[20px] bg-encre p-3.5 text-on-dark">
       <div className="flex items-center gap-3">
         <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-[#F8DCD3] text-[#B2412A]"><Icon name="calendar" size={22} /></span>
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-xs font-bold text-[#FFC857]">{promptKicker(link, now)}</span>
+          <span className="text-xs font-bold text-flamme">{promptKicker(link, now)}</span>
           <span className="font-display text-[17px] leading-[1.2] font-bold">{promptQuestion(link)}</span>
         </span>
       </div>
       <div className="flex gap-2">
         <button type="button" onClick={() => done.remember(link, { day: dayOf(at), dayLabel: promptDay(link, now) })}
-          className="h-11 flex-1 rounded-[14px] bg-[#FFC857] text-sm font-bold text-[#3A211B] transition-transform active:scale-[.96]">Oui, on y était !</button>
+          className="h-11 flex-1 rounded-[14px] bg-flamme text-sm font-bold text-encre transition-transform active:scale-[.96]">Oui, on y était !</button>
         <button type="button" onClick={() => void done.dismiss(link)}
           className="h-11 flex-1 rounded-[14px] bg-white/[.12] text-sm font-semibold transition-transform active:scale-[.96]">Pas cette fois</button>
       </div>

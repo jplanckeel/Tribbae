@@ -51,7 +51,7 @@ export function PhotoPreview({ photo, onPick, onRetry }: { photo?: PhotoUpload; 
       {photo.status === "failed" && (
         <span role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/55 px-6 text-center text-sm font-bold text-white">
           {photo.error || "L'envoi de la photo a échoué."}
-          <button type="button" onClick={onRetry} className="rounded-full bg-white px-3.5 py-1.5 text-[13px] text-[#3a211b]">Réessayer</button>
+          <button type="button" onClick={onRetry} className="rounded-full bg-white px-3.5 py-1.5 text-[13px] text-encre">Réessayer</button>
         </span>
       )}
       <button

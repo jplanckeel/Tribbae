@@ -49,6 +49,8 @@ val LinkColor: Color get() = pick(0xFFB43F22, 0xFFF0855E)
 val Tipi = Color(0xFFD45A43)         // logo
 val Prune = Color(0xFF5E4558)        // IA (inchangée le soir)
 val PruneSoft = Color(0xFFE3D3DF)
+/** Flamme : jaune du feu (pastilles « Fait ? », étincelles, rubans), identique jour et soir. --color-flamme côté web. */
+val Flamme = Color(0xFFFFC857)
 val Ecorce: Color get() = pick(0xFF3A211B, 0xFFF6EBDD)       // texte
 val Ecorce2: Color get() = pick(0xFF4E3530, 0xFFD9C6B8)      // texte long
 val TextSec: Color get() = pick(0xFF6B5047, 0xFFC4AE9E)      // texte secondaire

@@ -51,7 +51,7 @@ export default function SettingsView(p: {
         </div>
 
         <section aria-label="Votre compte" className="flex items-center gap-3.5 rounded-large bg-card p-4">
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[20px] bg-braise font-display text-2xl font-extrabold text-[#3a211b]">{initial(p.name)}</span>
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[20px] bg-braise font-display text-2xl font-extrabold text-encre">{initial(p.name)}</span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="text-[17px] font-bold">{p.name}</span>
             {p.email && <span className="truncate text-[13px] text-sec">{p.email}</span>}

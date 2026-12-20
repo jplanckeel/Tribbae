@@ -108,7 +108,7 @@ function HomeMobile() {
             onClick={() => openAi({ prompt: q.trim() || undefined })}
             aria-label="Générer des idées avec l'IA"
             title="Générer des idées avec l'IA"
-            className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-medium bg-prune text-soleil transition-colors hover:bg-[#4d3848]"
+            className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-medium bg-prune text-soleil transition-colors hover:bg-prune-dark"
           >
             <Icon name="sparkles" size={22} />
           </button>
@@ -278,7 +278,7 @@ function HomeDesktop() {
             <button
               type="button"
               onClick={() => openAi({ prompt: q.trim() || undefined })}
-              className="flex h-[60px] items-center gap-2.5 rounded-[20px] bg-prune px-5 text-base font-bold text-soleil transition-colors hover:bg-[#4d3848]"
+              className="flex h-[60px] items-center gap-2.5 rounded-[20px] bg-prune px-5 text-base font-bold text-soleil transition-colors hover:bg-prune-dark"
             >
               <Icon name="sparkles" size={22} />
               Demander à l'IA

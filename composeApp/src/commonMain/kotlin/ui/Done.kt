@@ -238,7 +238,7 @@ fun DoneHost(done: DoneController, vm: LinkViewModel, modifier: Modifier = Modif
                 Text(cur.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = OnDark)
                 if (cur.doneId != null) {
                     Text(
-                        "Annuler", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFC857),
+                        "Annuler", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Flamme,
                         modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(OnDark.copy(alpha = 0.14f))
                             .clickable(role = Role.Button) { done.undo(cur) }.padding(horizontal = 12.dp, vertical = 8.dp),
                     )
@@ -588,7 +588,7 @@ fun DoneTick(link: Link, modifier: Modifier = Modifier, small: Boolean = false) 
         ) {
             Text(
                 "Fait ?", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3A211B),
-                modifier = Modifier.clip(CircleShape).background(Color(0xFFFFC857)).padding(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier.clip(CircleShape).background(Flamme).padding(horizontal = 10.dp, vertical = 6.dp),
             )
         }
         else -> Box(
@@ -661,14 +661,14 @@ fun DonePromptBanner(link: Link) {
                 Icon(Icons.Outlined.CalendarMonth, null, tint = Color(0xFFB2412A), modifier = Modifier.size(22.dp))
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(Done.promptKicker(link, now), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFC857))
+                Text(Done.promptKicker(link, now), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Flamme)
                 Text(Done.promptQuestion(link.category, link.title), style = display(17.sp, FontWeight.Bold, OnDark), lineHeight = 20.sp)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 "Oui, on y était !", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3A211B), textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFFFC857))
+                modifier = Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp)).background(Flamme)
                     .clickable(role = Role.Button) { done.remember(link, Done.dayOf(Done.eventMs(link) ?: now), Done.promptDay(link, now)) }.wrapContentHeight(),
             )
             Text(
