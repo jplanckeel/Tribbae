@@ -497,7 +497,7 @@ private fun PrepMode(
                                         Modifier.size(width = 52.dp, height = 56.dp).clickable(role = Role.Checkbox, onClickLabel = "Cocher") { onToggle(l) }
                                             .semantics { contentDescription = l.name; stateDescription = "Pas encore pris" },
                                         contentAlignment = Alignment.Center,
-                                    ) { Box(Modifier.size(26.dp).border(2.dp, Dash, RoundedCornerShape(8.dp))) }
+                                    ) { Box(Modifier.size(26.dp).border(2.dp, ControlLine, RoundedCornerShape(8.dp))) }
                                     Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Text(l.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ecorce)
@@ -805,7 +805,7 @@ private fun ShopMode(
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            Box(Modifier.size(28.dp).border(2.dp, Dash, RoundedCornerShape(9.dp)))
+                            Box(Modifier.size(28.dp).border(2.dp, ControlLine, RoundedCornerShape(9.dp)))
                             Column(Modifier.weight(1f)) {
                                 Text(l.name, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ecorce)
                                 Text(lineSub(l, nameOf), fontSize = 13.sp, color = TextSec, maxLines = 1, overflow = TextOverflow.Ellipsis)

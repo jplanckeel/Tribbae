@@ -264,7 +264,7 @@ export default function Shopping() {
                 onClick={() => toggle(l, true)}
                 className="flex min-h-16 items-center gap-3.5 rounded-medium bg-card px-4 py-3 text-left shadow-soft active:scale-[0.99]"
               >
-                <span aria-hidden="true" className="h-7 w-7 shrink-0 rounded-[9px] border-2 border-dash" />
+                <span aria-hidden="true" className="h-7 w-7 shrink-0 rounded-[9px] border-2 border-control" />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-[17px] font-bold">{l.name}</span>
                   <span className="truncate text-[13px] text-sec">{lineSub(l, nameOf)}</span>
@@ -485,7 +485,7 @@ export default function Shopping() {
                   <li key={l.key}>
                     <div className="flex items-center gap-1 pr-1.5">
                       <button type="button" role="checkbox" aria-checked={false} aria-label={l.name} onClick={() => toggle(l, false)} className="flex h-14 w-12 shrink-0 items-center justify-center">
-                        <span aria-hidden="true" className="h-[26px] w-[26px] rounded-[8px] border-2 border-dash" />
+                        <span aria-hidden="true" className="h-[26px] w-[26px] rounded-[8px] border-2 border-control" />
                       </button>
                       <span className="flex min-w-0 flex-1 flex-col py-2">
                         <span className="flex items-center gap-1.5 text-[15px] font-semibold">
