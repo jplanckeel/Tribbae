@@ -279,7 +279,7 @@ function ShoppingScreen() {
           <span className="text-[10px] font-extrabold tracking-[1.5px] text-muted uppercase">{a.name}</span>
           {a.items.map(([label, qty, done]) => (
             <div key={label} className="flex items-center gap-2.5 py-1 text-[13px]">
-              <span className={`flex h-[18px] w-[18px] items-center justify-center rounded-[6px] ${done ? "bg-done-solid text-white" : "border-2 border-dash"}`}>
+              <span className={`flex h-[18px] w-[18px] items-center justify-center rounded-[6px] ${done ? "bg-done-solid text-white" : "border-2 border-control"}`}>
                 {done && <Icon name="check" size={12} strokeWidth={3} />}
               </span>
               <span className={`flex-1 font-semibold ${done ? "text-muted line-through" : ""}`}>{label}</span>

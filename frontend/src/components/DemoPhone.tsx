@@ -617,7 +617,7 @@ function ShoppingScreen({ recipes, checked, onCheck, onRecipe, onEmpty }: {
             const on = checked.has(g.name);
             return (
               <button key={g.name} type="button" onClick={() => onCheck(g.name)} aria-pressed={on} className="flex w-full items-center gap-2.5 py-1.5 text-left text-[13px]">
-                <span className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[6px] ${on ? "bg-done-solid text-white" : "border-2 border-dash"}`}>
+                <span className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[6px] ${on ? "bg-done-solid text-white" : "border-2 border-control"}`}>
                   {on && <Icon name="check" size={12} strokeWidth={3} />}
                 </span>
                 <span className={`flex-1 font-semibold ${on ? "text-muted line-through" : ""}`}>{g.name}</span>
