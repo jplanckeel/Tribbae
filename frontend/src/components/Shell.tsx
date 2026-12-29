@@ -96,7 +96,7 @@ function BottomNav() {
   return (
     <div
       onFocusCapture={show}
-      className={`pointer-events-none fixed inset-x-0 bottom-0 z-50 pt-6 pb-[max(20px,env(safe-area-inset-bottom))] transition-transform duration-300 ease-out motion-reduce:transition-none md:hidden ${
+      className={`bottom-nav pointer-events-none fixed inset-x-0 bottom-0 z-50 pt-6 pb-[max(20px,env(safe-area-inset-bottom))] transition-transform duration-300 ease-out motion-reduce:transition-none md:hidden ${
         hidden ? "translate-y-[calc(100%+12px)]" : ""
       }`}
     >

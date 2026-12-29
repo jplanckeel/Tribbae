@@ -209,6 +209,8 @@ export default function Shopping() {
     return (
       <Page className="max-w-3xl">
         <Seo title="En magasin · Les courses · Tribbae" noindex />
+        {/* En magasin, tout l'écran est à la liste : la barre du bas s'efface (index.css) */}
+        <span data-hide-nav hidden />
         <div className="sticky top-0 z-10 -mx-5 flex flex-col gap-3 bg-sable px-5 pt-1 pb-3 md:-mx-6 md:px-6">
           <div className="flex items-center justify-between gap-3">
             <button type="button" onClick={stopShopping} className="hit flex h-10 items-center gap-1 rounded-full bg-card pr-4 pl-2 text-sm font-bold shadow-soft">
@@ -276,7 +278,7 @@ export default function Shopping() {
         ))}
 
         {lastChecked && (
-          <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(116px+env(safe-area-inset-bottom))] z-[60] flex justify-center px-4 md:bottom-8">
+          <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(24px+env(safe-area-inset-bottom))] z-[60] flex justify-center px-4 md:bottom-8">
             <div className="pointer-events-auto flex animate-pop items-center gap-2 rounded-medium bg-ecorce py-2.5 pr-2.5 pl-4 text-sm font-semibold text-sable shadow-nav">
               <Icon name="check" size={18} />
               {lastChecked.name} dans le panier
