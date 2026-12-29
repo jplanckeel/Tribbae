@@ -63,17 +63,20 @@ import androidx.compose.ui.unit.Velocity
 /** Rayon : icône et couleurs (thème clair et sombre). */
 internal data class AisleStyle(val icon: ImageVector, val bg: Color, val ink: Color)
 
-internal fun aisleStyle(aisle: String): AisleStyle = when (aisle) {
-    "fruits-legumes" -> AisleStyle(Icons.Outlined.Eco, GreenBg, GreenInk)
-    "boulangerie" -> AisleStyle(Icons.Outlined.BakeryDining, PeachBg, PeachInk)
-    "boucherie" -> AisleStyle(Icons.Outlined.SetMeal, CoralBg, CoralInk)
-    "cremerie" -> AisleStyle(Icons.Outlined.Egg, BlueBg, BlueInk)
-    "epicerie" -> AisleStyle(Icons.Outlined.Kitchen, HoneyBg, HoneyInk)
-    "surgeles" -> AisleStyle(Icons.Outlined.AcUnit, BlueBg, BlueInk)
-    "boissons" -> AisleStyle(Icons.Outlined.LocalDrink, PlumBg, PlumInk)
-    "bebe-hygiene" -> categoryUi(LinkCategory.DECORATION).let { AisleStyle(Icons.Outlined.WaterDrop, it.bg, it.ink) }
-    "maison" -> AisleStyle(Icons.Outlined.Home, PlumBg, PlumInk)
-    else -> AisleStyle(Icons.Outlined.MoreHoriz, Sable2, TextSec)
+internal fun aisleStyle(aisle: String): AisleStyle {
+    val icon = aisleIcon(aisle) ?: Icons.Outlined.MoreHoriz
+    return when (aisle) {
+        "fruits-legumes" -> AisleStyle(icon, GreenBg, GreenInk)
+        "boulangerie" -> AisleStyle(icon, PeachBg, PeachInk)
+        "boucherie" -> AisleStyle(icon, CoralBg, CoralInk)
+        "cremerie" -> AisleStyle(icon, BlueBg, BlueInk)
+        "epicerie" -> AisleStyle(icon, HoneyBg, HoneyInk)
+        "surgeles" -> AisleStyle(icon, BlueBg, BlueInk)
+        "boissons" -> AisleStyle(icon, PlumBg, PlumInk)
+        "bebe-hygiene" -> categoryUi(LinkCategory.DECORATION).let { AisleStyle(icon, it.bg, it.ink) }
+        "maison" -> AisleStyle(icon, PlumBg, PlumInk)
+        else -> AisleStyle(icon, Sable2, TextSec)
+    }
 }
 
 // Teintes des cartes du menu sans photo, dans l'ordre
@@ -634,7 +637,7 @@ private fun AisleTitle(aisle: String, name: String, count: Int) {
     val st = aisleStyle(aisle)
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.size(28.dp).clip(RoundedCornerShape(9.dp)).background(st.bg), contentAlignment = Alignment.Center) {
-            Icon(st.icon, null, tint = st.ink, modifier = Modifier.size(16.dp))
+            Icon(st.icon, null, tint = st.ink, modifier = Modifier.size(18.dp))
         }
         Text(name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ecorce, modifier = Modifier.weight(1f))
         Text("$count", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TextMuted)

@@ -35,7 +35,7 @@ const AISLE_STYLE: Record<AisleId, { icon: IconName; tone: string }> = {
   epicerie: { icon: "jar", tone: "bg-miel-bg text-miel-ink" },
   surgeles: { icon: "snow", tone: "bg-activite-bg text-activite-ink" },
   boissons: { icon: "bottle", tone: "bg-livre-bg text-livre-ink" },
-  "bebe-hygiene": { icon: "drop", tone: "bg-deco-bg text-deco-ink" },
+  "bebe-hygiene": { icon: "babyBottle", tone: "bg-deco-bg text-deco-ink" },
   maison: { icon: "home", tone: "bg-livre-bg text-livre-ink" },
   autres: { icon: "dots", tone: "bg-sable-2 text-sec" },
 };
@@ -666,7 +666,7 @@ function AisleTitle({ aisle, name, count }: { aisle: AisleId; name: string; coun
   const s = AISLE_STYLE[aisle];
   return (
     <h3 className="flex items-center gap-2 px-1 text-sm font-bold">
-      <span className={`flex h-7 w-7 items-center justify-center rounded-[9px] ${s.tone}`}><Icon name={s.icon} size={15} /></span>
+      <span className={`flex h-7 w-7 items-center justify-center rounded-[9px] ${s.tone}`}><Icon name={s.icon} size={18} /></span>
       <span className="flex-1">{name}</span>
       <span className="text-xs font-semibold text-muted">{count}</span>
     </h3>
