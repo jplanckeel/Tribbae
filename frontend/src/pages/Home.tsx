@@ -175,7 +175,7 @@ function HomeMobile() {
               action={<RouterLink to="/mes-idees" className="text-sm font-semibold text-link hover:text-terracotta-dark">Mes idées</RouterLink>}
             />
             {recent.length ? (
-              <div className="grid gap-2.5 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
                 {recent.map((l) => <RowCard key={l.id} link={l} />)}
               </div>
             ) : (
@@ -388,7 +388,7 @@ function RecentSection() {
   return (
     <section className="flex flex-col gap-[18px]">
       <DesktopTitle title="De votre tribu" to="/mes-idees" action="Mes idées" />
-      <div className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3">
         {recent.map((l) => <RowCard key={l.id} link={l} />)}
       </div>
     </section>
