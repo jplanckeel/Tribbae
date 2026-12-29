@@ -151,7 +151,7 @@ export default function MyIdeas() {
               <h2 id="pinned-title" className="flex items-center gap-1.5 text-xs font-extrabold tracking-[0.8px] text-sec uppercase">
                 <PinGlyph />Épinglés
               </h2>
-              <div className="grid gap-3.5 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
                 {pinned.map((f) => <PinnedFolderCard key={f.id} folder={f} count={counts.get(f.id) ?? f.linkCount} />)}
               </div>
             </section>

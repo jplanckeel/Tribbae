@@ -326,7 +326,7 @@ function FolderView({ folder, links, virtual, onFolder }: {
           // Les cartes passent l'ordre affiché à la fiche : on y glisse d'une idée à l'autre
           <IdeaSequenceContext value={sequence}>
           {folder.viewMode === "list" ? (
-            <div className="grid gap-2.5 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
               {visible.map((l) => <RowCard key={l.id} link={l} highlight={mark(l.id)} done={member} />)}
             </div>
           ) : folder.viewMode === "mosaic" ? (

@@ -76,7 +76,7 @@ export default function SharedFolder() {
         {links.length === 0 ? (
           <EmptyState icon="tipi" title="Ce dossier est encore vide" />
         ) : (
-          <ul className="grid gap-3 md:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {(folder.giftReservations ? others : links).map((l) => {
               const cat = categoryMeta(l.category);
               const href = safeHref(l.url);
