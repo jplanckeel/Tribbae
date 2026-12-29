@@ -366,6 +366,10 @@
   }
 }
 
+/* Copie d'une feuille qui se ferme (components/Sheet.tsx) : les animations
+   d'arrivée de son contenu ne se rejouent pas, elles sautent à leur fin */
+[data-sheet-exit] *, [data-sheet-exit] *::before, [data-sheet-exit] *::after { animation-duration: 0s !important; animation-delay: 0s !important; }
+
 /* ── Transitions d'écran (View Transitions, voir lib/transitions.ts) ─────────
    open : la carte devient la fiche (image et titre partagés), la barre descend,
           les infos arrivent 120 ms après par le bas ; le retour refait le chemin.
