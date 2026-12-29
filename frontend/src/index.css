@@ -269,6 +269,9 @@
 :root[data-theme="dark"] .text-prune { color: #d6b4cf; }
 /* Contrôles segmentés : l'élément choisi est plus clair que le rail */
 :root[data-theme="dark"] .bg-sable-2 > .bg-card { background-color: #44342b; }
+/* Un écran qui prend toute la place (courses en magasin) efface la barre du bas,
+   comme sur Android ; son bouton « Préparer » ramène à la liste et à la barre */
+body:has([data-hide-nav]) .bottom-nav { display: none; }
 /* Panneaux « écorce » (À venir de l'accueil) : sombres le jour ; le soir,
    écorce et sable s'inversent, d'où une surface élevée chaude au texte clair,
    des lignes un ton au-dessus et des pastilles de date pleines */
