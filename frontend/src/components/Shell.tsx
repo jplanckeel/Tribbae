@@ -259,11 +259,32 @@ function DesktopSun() {
 /**
  * Pied de page : les guides puis les pages d'information. Aussi sur mobile, où
  * il laisse la place de la barre de navigation (les moteurs lisent la version
- * mobile : ces liens doivent y être).
+ * mobile : ces liens doivent y être). Un compte connecté sur un écran de
+ * l'appli ne le voit pas sur mobile : ces pages sont dans ses Réglages.
  */
 function Footer() {
+  const session = useSession();
+  const { pathname } = useLocation();
+  if (session && isAppScreen(pathname)) {
+    return (
+      <>
+        {/* La place de la barre du bas */}
+        <div aria-hidden="true" className="h-[calc(96px+env(safe-area-inset-bottom))] md:hidden" />
+        <FooterLinks className="hidden md:flex" />
+      </>
+    );
+  }
+  return <FooterLinks className="flex" />;
+}
+
+/** Écrans de l'appli (par opposition aux pages d'information et aux guides). */
+function isAppScreen(pathname: string): boolean {
+  return tabOf(pathname) >= 0 || /^\/(links|dossiers|courses|admin|partager)(\/|$)/.test(pathname);
+}
+
+function FooterLinks({ className }: { className: string }) {
   return (
-    <footer className="flex flex-col gap-3 border-t border-line px-5 pt-6 pb-[calc(124px+env(safe-area-inset-bottom))] text-center text-sm text-sec md:px-6 md:pb-6">
+    <footer className={`${className} flex-col gap-3 border-t border-line px-5 pt-6 pb-[calc(124px+env(safe-area-inset-bottom))] text-center text-sm text-sec md:px-6 md:pb-6`}>
       <nav aria-label="Guides" className="flex flex-wrap justify-center gap-x-4 gap-y-1.5">
         <NavLink to="/guides" className="font-bold text-ecorce hover:text-link">Guides :</NavLink>
         {GUIDE_LINKS.map((g) => (
