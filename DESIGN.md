@@ -349,7 +349,7 @@ Bordure pointillée `dash` de 2px, coins 22px, pastille d'icône terracotta sur 
 Sur « Ma tribu », les membres s'installent en cercle autour d'un feu dessiné (5 places puis « +N ») avec un soleil qui se lève et une flamme qui respire. C'est le seul endroit où le mouvement se met en scène ; tout est coupé par `prefers-reduced-motion`.
 
 ### Motion
-Transitions d'état de 200 à 280ms, sortie en `cubic-bezier(0.2, 0.8, 0.2, 1)`. L'ouverture d'une idée fait morpher sa carte vers la page (View Transitions) ; changer d'onglet fait glisser de 26px. Les durées sont partagées avec `ui/Transitions.kt`.
+Transitions d'état de 200 à 280ms, sortie en `cubic-bezier(0.2, 0.8, 0.2, 1)`. L'ouverture d'une idée fait morpher sa carte vers la page (View Transitions) ; changer d'onglet fait glisser de 26px. Les durées sont partagées avec `ui/Transitions.kt`. Aux courses, un article coché montre sa coche 420ms puis se replie en 240ms, et les compteurs défilent (NumberFlow sur le web, `RollingNumber` sur Android).
 
 ## 6. Do's and Don'ts
 
