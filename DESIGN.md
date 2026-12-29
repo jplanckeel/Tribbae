@@ -340,7 +340,7 @@ Doux et franc : gros, arrondis, pleins, rassurants sous le pouce.
 - **Desktop (≥ 768px):** en-tête en haut, la barre du bas disparaît.
 
 ### Sheets
-Le motif principal d'édition : une feuille monte du bas (coins supérieurs 30px, poignée de 44 × 5px), centrée en carte de 30px dès 640px. Voile écorce à 45 %. Titre Bricolage 24px. Variante prune pour l'IA. Montée en 280ms (`cubic-bezier(0.2, 0.8, 0.2, 1)`). Une feuille n'est montée que quand elle est ouverte.
+Le motif principal d'édition : une feuille monte du bas (coins supérieurs 30px, poignée de 44 × 5px), centrée en carte de 30px dès 640px. Voile écorce à 45 %. Titre Bricolage 24px. Variante prune pour l'IA. Montée en 280ms (`cubic-bezier(0.2, 0.8, 0.2, 1)`). Sortie en 220ms vers le bas ; sur mobile, tirer l'en-tête la ferme aussi. Une feuille n'est montée que quand elle est ouverte.
 
 ### Empty states
 Bordure pointillée `dash` de 2px, coins 22px, pastille d'icône terracotta sur sable enfoncé (56px, coins 18px), titre Bricolage 18px, une phrase qui dit quoi faire, une action.
