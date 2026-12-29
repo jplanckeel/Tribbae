@@ -61,9 +61,9 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Velocity
 
 /** Rayon : icône et couleurs (thème clair et sombre). */
-private data class AisleStyle(val icon: ImageVector, val bg: Color, val ink: Color)
+internal data class AisleStyle(val icon: ImageVector, val bg: Color, val ink: Color)
 
-private fun aisleStyle(aisle: String): AisleStyle = when (aisle) {
+internal fun aisleStyle(aisle: String): AisleStyle = when (aisle) {
     "fruits-legumes" -> AisleStyle(Icons.Outlined.Eco, GreenBg, GreenInk)
     "boulangerie" -> AisleStyle(Icons.Outlined.BakeryDining, PeachBg, PeachInk)
     "boucherie" -> AisleStyle(Icons.Outlined.SetMeal, CoralBg, CoralInk)
@@ -196,6 +196,7 @@ fun ShoppingListScreen(
                 onShare = { sheet = "share" },
                 onNewList = { confirmClear = true },
                 onPick = { sheet = "pick" },
+                onAisles = { sheet = "aisles" },
                 onToggle = { toggle(it, false) },
                 onLine = { lineSheet = it },
                 change = { op, r -> change(op, r) },
@@ -241,6 +242,11 @@ fun ShoppingListScreen(
             },
             onComplete = { sheet = null; onEditRecipe(it) },
             onAddRecipe = { sheet = null; onAddRecipe() },
+            onDismiss = { sheet = null },
+        )
+        "aisles" -> AisleOrderSheet(
+            order = list.aisleOrder,
+            onChange = { change(Op("aisle_order", order = it)) },
             onDismiss = { sheet = null },
         )
         "share" -> ShareSheet(
@@ -300,6 +306,7 @@ private fun PrepMode(
     onShare: () -> Unit,
     onNewList: () -> Unit,
     onPick: () -> Unit,
+    onAisles: () -> Unit,
     onToggle: (ShoppingList.Line) -> Unit,
     onLine: (ShoppingList.Line) -> Unit,
     change: (Op, ShoppingList.RecipeInfo?) -> Unit,
@@ -558,6 +565,15 @@ private fun PrepMode(
                                 }
                             }
                         }
+                    }
+                }
+                if (arranged.total > 0) {
+                    Row(
+                        Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onAisles).heightIn(min = 44.dp).padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(Icons.Outlined.FilterList, null, tint = LinkColor, modifier = Modifier.size(18.dp))
+                        Text("Ranger les rayons comme au magasin", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = LinkColor)
                     }
                 }
                 if (arranged.have.isNotEmpty()) {

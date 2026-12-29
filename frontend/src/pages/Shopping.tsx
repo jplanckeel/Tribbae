@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router";
+import type AisleOrderSheetType from "../components/AisleOrderSheet";
 import { useComposer } from "../components/Composer";
 import { useFeedback } from "../components/feedback";
 import Icon, { type IconName } from "../components/Icon";
@@ -90,6 +91,8 @@ export default function Shopping() {
 
   const [chosenMode, setMode] = useState<"prep" | "shop" | null>(null);
   const [sheet, setSheet] = useState<"pick" | "share" | null>(null);
+  // « L'ordre des rayons » : chargée au premier appui (glisser-déposer, dnd-kit)
+  const [AisleOrderSheet, setAisleOrderSheet] = useState<typeof AisleOrderSheetType | null>(null);
   const [lineSheet, setLineSheet] = useState<ShoppingLine | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [expanded, setExpanded] = useState<string[]>([]);
@@ -158,6 +161,13 @@ export default function Shopping() {
     changeShopping({ type: "finish" });
     setMode("prep");
     toast("Courses terminées · le menu reste en place");
+  };
+  // Sans réseau, le module peut manquer : un message, et la liste reste utilisable
+  const openAisles = () => {
+    import("../components/AisleOrderSheet").then(
+      (m) => setAisleOrderSheet(() => m.default),
+      () => toast("Impossible d'ouvrir le rangement des rayons, vérifiez le réseau", "error"),
+    );
   };
   const newList = async () => {
     const ok = await confirm({
@@ -551,6 +561,11 @@ export default function Shopping() {
           </div>
         )}
 
+        {arranged.total > 0 && (
+          <button type="button" onClick={openAisles} className="hit flex h-10 items-center gap-1.5 self-start text-sm font-bold text-link">
+            <Icon name="filter" size={17} />Ranger les rayons comme au magasin
+          </button>
+        )}
         {arranged.have.length > 0 && (
           <p className="text-[13px] text-sec">Au placard, pas sur la liste : {arranged.have.map((l) => l.name.toLowerCase()).join(", ")}</p>
         )}
@@ -589,6 +604,14 @@ export default function Shopping() {
           onComplete={(r) => { setSheet(null); editLink(r); }}
           menuCount={list.menu.length}
           onClose={() => setSheet(null)}
+        />
+      )}
+      {AisleOrderSheet && (
+        <AisleOrderSheet
+          order={list.aisleOrder}
+          look={AISLE_STYLE}
+          onChange={(order) => changeShopping({ type: "aisle_order", order })}
+          onClose={() => setAisleOrderSheet(null)}
         />
       )}
       {sheet === "share" && (
