@@ -1,3 +1,4 @@
+import NumberFlow from "@number-flow/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useComposer } from "../components/Composer";
@@ -38,6 +39,10 @@ const AISLE_STYLE: Record<AisleId, { icon: IconName; tone: string }> = {
   maison: { icon: "home", tone: "bg-livre-bg text-livre-ink" },
   autres: { icon: "dots", tone: "bg-sable-2 text-sec" },
 };
+
+// Une ligne cochée : la coche se dessine, une pause, puis le repli (.shop-leave
+// dans index.css : 420 + 240 ms). LEAVE_MS dans ui/ShoppingListScreen.kt
+const LEAVE_MS = 660;
 
 // Teintes des cartes du menu sans photo, dans l'ordre
 const MENU_TINTS = ["bg-cadeau-bg text-cadeau-ink", "bg-miel-bg text-miel-ink", "bg-recette-bg text-recette-ink", "bg-sortie-bg text-sortie-ink"];
@@ -99,6 +104,29 @@ export default function Shopping() {
 
   const { ready, missing } = useMemo(() => pickRecipes(links), [links]);
   const { lines, arranged } = useMemo(() => viewOf(list), [list]);
+  // Un article qu'on vient de cocher part tout de suite au serveur, mais sa ligne
+  // reste en place le temps de voir la coche, puis se replie : la suivante ne
+  // saute pas sous le pouce. `shown` : la liste avec ces lignes encore là.
+  const [leaving, setLeaving] = useState<string[]>([]);
+  const leaveTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const shown = useMemo(
+    () => (leaving.length ? viewOf({ ...list, checked: list.checked.filter((c) => !leaving.includes(c.key)) }).arranged : arranged),
+    [list, leaving, arranged],
+  );
+  useEffect(() => {
+    const timers = leaveTimers.current;
+    return () => timers.forEach(clearTimeout);
+  }, []);
+  const stay = (key: string) => {
+    clearTimeout(leaveTimers.current.get(key));
+    leaveTimers.current.delete(key);
+    setLeaving((x) => x.filter((k) => k !== key));
+  };
+  const leave = (key: string) => {
+    clearTimeout(leaveTimers.current.get(key));
+    leaveTimers.current.set(key, setTimeout(() => stay(key), LEAVE_MS));
+    setLeaving((x) => [...x.filter((k) => k !== key), key]);
+  };
 
   // Revenu sur la page pendant ses courses : on reste en magasin
   const mode = chosenMode ?? (loaded && list.shopperId === me ? "shop" : "prep");
@@ -172,6 +200,8 @@ export default function Shopping() {
   const toggle = (line: ShoppingLine, inShop: boolean) => {
     const checked = list.checked.some((c) => c.key === line.key);
     changeShopping({ type: checked ? "uncheck" : "check", key: line.key });
+    if (checked) stay(line.key);
+    else leave(line.key);
     if (inShop) {
       clearTimeout(lastTimer.current);
       setLastChecked(checked ? null : line);
@@ -223,9 +253,9 @@ export default function Shopping() {
           <div className="flex flex-col">
             <span className="text-xs font-extrabold tracking-[0.8px] text-link uppercase">En magasin</span>
             <h1 className="font-display text-[30px] leading-tight font-extrabold tracking-[-0.6px]">
-              {arranged.remaining ? `Encore ${arranged.remaining}` : "C'est tout bon"}
+              {arranged.remaining ? <>Encore <Count value={arranged.remaining} /></> : "C'est tout bon"}
             </h1>
-            <span className="text-sm text-sec">{arranged.total - arranged.remaining} sur {arranged.total} dans le panier</span>
+            <span className="text-sm text-sec"><Count value={arranged.total - arranged.remaining} /> sur {arranged.total} dans le panier</span>
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-sable-2" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Avancement des courses">
             <div className="h-full rounded-full bg-done transition-transform duration-300" style={{ transform: `translateX(${pct - 100}%)` }} />
@@ -241,9 +271,9 @@ export default function Shopping() {
           </p>
         )}
 
-        {arranged.total > 0 && arranged.remaining === 0 && (
+        {shown.total > 0 && shown.remaining === 0 && (
           <div className="flex animate-pop flex-col items-center gap-2 rounded-large bg-card px-5 py-6 text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-done text-white"><Icon name="check" size={28} strokeWidth={2.6} /></span>
+            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-done-solid text-white"><Icon name="check" size={28} strokeWidth={2.6} /></span>
             <span className="font-display text-xl font-extrabold">Tout est dans le panier !</span>
             <span className="text-sm text-sec">
               {plural(arranged.total, "article", "articles")} · {plural(list.menu.length, "recette", "recettes")} au menu. Elles y restent jusqu'à ce que vous les cuisiniez.
@@ -252,28 +282,39 @@ export default function Shopping() {
           </div>
         )}
 
-        {arranged.groups.map((g) => (
-          <section key={g.aisle} className="flex flex-col gap-2">
-            <AisleTitle aisle={g.aisle} name={g.name} count={g.lines.length} />
-            {g.lines.map((l) => (
-              <button
-                key={l.key}
-                type="button"
-                role="checkbox"
-                aria-checked={false}
-                onClick={() => toggle(l, true)}
-                className="flex min-h-16 items-center gap-3.5 rounded-medium bg-card px-4 py-3 text-left shadow-soft active:scale-[0.99]"
-              >
-                <span aria-hidden="true" className="h-7 w-7 shrink-0 rounded-[9px] border-2 border-control" />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-[17px] font-bold">{l.name}</span>
-                  <span className="truncate text-[13px] text-sec">{lineSub(l, nameOf)}</span>
-                </span>
-                {l.qty && <span className="shrink-0 text-[17px] font-bold">{l.qty}</span>}
-              </button>
-            ))}
-          </section>
-        ))}
+        {shown.groups.map((g) => {
+          const gone = g.lines.every((l) => leaving.includes(l.key));
+          return (
+            <div key={g.aisle} className={`grid grid-cols-1 ${gone ? "shop-leave [--leave-gap:-20px]" : ""}`}>
+              <section className="flex min-h-0 flex-col">
+                <AisleTitle aisle={g.aisle} name={g.name} count={g.lines.filter((l) => !leaving.includes(l.key)).length} />
+                {g.lines.map((l) => {
+                  const done = leaving.includes(l.key);
+                  return (
+                    <div key={l.key} className={`grid grid-cols-1 ${done ? "shop-leave" : ""}`}>
+                      <div className="min-h-0 pt-2">
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={done}
+                          onClick={() => toggle(l, true)}
+                          className="flex min-h-16 w-full items-center gap-3.5 rounded-medium bg-card px-4 py-3 text-left shadow-soft transition-transform active:scale-[0.99]"
+                        >
+                          <CheckMark done={done} className="h-7 w-7 rounded-[9px]" size={18} />
+                          <span className="flex min-w-0 flex-1 flex-col">
+                            <span className={`text-[17px] font-bold transition-colors ${done ? "text-muted line-through" : ""}`}>{l.name}</span>
+                            <span className="truncate text-[13px] text-sec">{lineSub(l, nameOf)}</span>
+                          </span>
+                          {l.qty && <span className="shrink-0 text-[17px] font-bold">{l.qty}</span>}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </section>
+            </div>
+          );
+        })}
 
         {lastChecked && (
           <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(116px+env(safe-area-inset-bottom))] z-[60] flex justify-center px-4 md:bottom-8">
@@ -284,6 +325,7 @@ export default function Shopping() {
                 type="button"
                 onClick={() => {
                   changeShopping({ type: "uncheck", key: lastChecked.key });
+                  stay(lastChecked.key);
                   setLastChecked(null);
                 }}
                 className="hit ml-1 h-8 rounded-[10px] bg-white/15 px-3 text-[13px] font-bold text-flamme"
@@ -294,13 +336,13 @@ export default function Shopping() {
           </div>
         )}
 
-        {arranged.cart.length > 0 && (
+        {shown.cart.length > 0 && (
           <section className="flex flex-col gap-2 pb-6">
-            <h2 className="text-xs font-extrabold tracking-[0.8px] text-sec uppercase">Dans le panier · {arranged.cart.length}</h2>
+            <h2 className="text-xs font-extrabold tracking-[0.8px] text-sec uppercase">Dans le panier · {shown.cart.length}</h2>
             <div className="flex flex-col divide-y divide-sable-2 overflow-hidden rounded-large bg-card">
-              {arranged.cart.map((l) => (
+              {shown.cart.map((l) => (
                 <button key={l.key} type="button" role="checkbox" aria-checked onClick={() => toggle(l, true)} className="flex min-h-12 items-center gap-3 px-4 py-2.5 text-left">
-                  <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px] bg-done text-white"><Icon name="check" size={14} strokeWidth={3} /></span>
+                  <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px] bg-done-solid text-white"><Icon name="check" size={14} strokeWidth={3} /></span>
                   <span className="flex-1 text-[15px] text-muted line-through">{l.name}</span>
                   {checkedBy(l) && checkedBy(l) !== me && <span className="text-xs text-sec">par {nameOf(checkedBy(l))}</span>}
                 </button>
@@ -467,7 +509,7 @@ export default function Shopping() {
       <section className="flex flex-col gap-3 pb-4">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-lg font-bold">La liste</h2>
-          <span className="text-sm text-sec">{arranged.remaining} à prendre · par rayon</span>
+          <span className="text-sm text-sec"><Count value={arranged.remaining} /> à prendre · par rayon</span>
         </div>
         {!loaded && <p className="text-sm text-sec">Chargement de la liste…</p>}
         {loaded && arranged.total === 0 && (
@@ -475,17 +517,19 @@ export default function Shopping() {
             La liste est vide : ajoutez une recette au menu ou un article.
           </p>
         )}
-        {arranged.groups.map((g) => (
+        {shown.groups.map((g) => (
           <div key={g.aisle} className="flex flex-col gap-1.5">
-            <AisleTitle aisle={g.aisle} name={g.name} count={g.lines.length} />
+            <AisleTitle aisle={g.aisle} name={g.name} count={g.lines.filter((l) => !leaving.includes(l.key)).length} />
             <ul className="flex flex-col divide-y divide-sable-2 overflow-hidden rounded-large bg-card">
               {g.lines.map((l) => {
                 const open = expanded.includes(l.key);
+                const done = leaving.includes(l.key);
                 return (
-                  <li key={l.key}>
+                  <li key={l.key} className={`grid grid-cols-1 ${done ? "shop-leave" : ""}`}>
+                   <div className="min-h-0">
                     <div className="flex items-center gap-1 pr-1.5">
-                      <button type="button" role="checkbox" aria-checked={false} aria-label={l.name} onClick={() => toggle(l, false)} className="flex h-14 w-12 shrink-0 items-center justify-center">
-                        <span aria-hidden="true" className="h-[26px] w-[26px] rounded-[8px] border-2 border-control" />
+                      <button type="button" role="checkbox" aria-checked={done} aria-label={l.name} onClick={() => toggle(l, false)} className="flex h-14 w-12 shrink-0 items-center justify-center">
+                        <CheckMark done={done} className="h-[26px] w-[26px] rounded-[8px]" size={16} />
                       </button>
                       <span className="flex min-w-0 flex-1 flex-col py-2">
                         <span className="flex items-center gap-1.5 text-[15px] font-semibold">
@@ -520,6 +564,7 @@ export default function Shopping() {
                         ))}
                       </div>
                     )}
+                   </div>
                   </li>
                 );
               })}
@@ -527,20 +572,20 @@ export default function Shopping() {
           </div>
         ))}
 
-        {arranged.cart.length > 0 && (
+        {shown.cart.length > 0 && (
           <div className="flex flex-col overflow-hidden rounded-large bg-card">
             <button type="button" aria-expanded={cartOpen} onClick={() => setCartOpen((o) => !o)} className="flex h-12 items-center gap-2.5 px-4 text-left">
-              <span className="flex h-6 w-6 items-center justify-center rounded-[8px] bg-done text-white"><Icon name="check" size={14} strokeWidth={3} /></span>
+              <span className="flex h-6 w-6 items-center justify-center rounded-[8px] bg-done-solid text-white"><Icon name="check" size={14} strokeWidth={3} /></span>
               <span className="flex-1 font-bold">Dans le panier</span>
-              <span className="text-sm text-sec">{arranged.cart.length}</span>
+              <span className="text-sm text-sec">{shown.cart.length}</span>
               <Icon name="chevronDown" size={18} className={`text-sec transition-transform ${cartOpen ? "rotate-180" : ""}`} />
             </button>
             {cartOpen && (
               <ul className="flex flex-col divide-y divide-sable-2 border-t border-sable-2">
-                {arranged.cart.map((l) => (
+                {shown.cart.map((l) => (
                   <li key={l.key} className="flex items-center gap-1 pr-4">
                     <button type="button" role="checkbox" aria-checked aria-label={l.name} onClick={() => toggle(l, false)} className="flex h-12 w-12 shrink-0 items-center justify-center">
-                      <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-[8px] bg-done text-white"><Icon name="check" size={14} strokeWidth={3} /></span>
+                      <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-[8px] bg-done-solid text-white"><Icon name="check" size={14} strokeWidth={3} /></span>
                     </button>
                     <span className="flex-1 text-[15px] text-muted line-through">{l.name}</span>
                     {checkedBy(l) && <span className="text-xs text-sec">par {nameOf(checkedBy(l))}</span>}
@@ -572,7 +617,7 @@ export default function Shopping() {
           <button type="button" onClick={startShopping} className="flex h-14 w-full items-center justify-center gap-2.5 rounded-large bg-terracotta text-[17px] font-bold text-white shadow-nav active:scale-[0.99]">
             <Icon name="cart" size={22} />
             Faire les courses
-            <span className="rounded-full bg-white/25 px-2 py-0.5 text-sm">{arranged.remaining}</span>
+            <span className="rounded-full bg-white/25 px-2 py-0.5 text-sm"><Count value={arranged.remaining} /></span>
           </button>
         </div>
       )}
@@ -639,6 +684,20 @@ function lineSub(l: ShoppingLine, nameOf: (id?: string) => string): string {
   return [...l.from.map((f) => f.recipe), ...(l.edited ? ["modifié"] : [])].join(" · ");
 }
 
+/** Nombre dont les chiffres défilent quand il change (immobile si les animations sont réduites). */
+function Count({ value }: { value: number }) {
+  return <NumberFlow value={value} locales="fr-FR" className="-my-[0.25em] leading-none tabular-nums" />;
+}
+
+/** Case d'une ligne : vide, ou verte avec sa coche qui se dessine. */
+function CheckMark({ done, size, className }: { done: boolean; size: number; className: string }) {
+  return (
+    <span aria-hidden="true" className={`flex shrink-0 items-center justify-center ${className} ${done ? "bg-done-solid text-white" : "border-2 border-control"}`}>
+      {done && <Icon name="check" size={size} strokeWidth={3} className="shop-check" />}
+    </span>
+  );
+}
+
 function AisleTitle({ aisle, name, count }: { aisle: AisleId; name: string; count: number }) {
   const s = AISLE_STYLE[aisle];
   return (
@@ -657,7 +716,7 @@ function Stepper({ value, onChange, hint }: { value: number; onChange: (n: numbe
         <Icon name="minus" size={14} strokeWidth={2.6} />
       </button>
       <span className="flex flex-col items-center leading-none">
-        <span className="text-[13px] font-bold">{value} pers.</span>
+        <span className="text-[13px] font-bold"><Count value={value} /> pers.</span>
         {hint && <span className="text-[10px] font-semibold text-link">{hint}</span>}
       </span>
       <button type="button" onClick={() => onChange(Math.min(50, value + 1))} disabled={value >= 50} aria-label="Plus de parts" className="hit flex h-8 w-8 items-center justify-center rounded-full bg-card shadow-soft disabled:opacity-40">

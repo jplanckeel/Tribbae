@@ -554,3 +554,23 @@
   .done-pop { animation: none; }
   .done-ring { transition: none; }
 }
+
+/* ── Les courses : un article coché ──────────────────────────────────────────
+   La coche se dessine (220 ms), la ligne reste 420 ms puis se replie en 240 ms :
+   on voit ce qu'on a coché, et la ligne suivante ne saute pas sous le pouce.
+   Durée totale : LEAVE_MS dans pages/Shopping.tsx et ui/ShoppingListScreen.kt.
+   --leave-gap : espace de la page à refermer avec un rayon qui se vide. */
+.shop-leave { animation: shop-leave 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) 0.42s both; }
+.shop-leave > * { animation: shop-leave-clip 0.24s 0.42s forwards; }
+@keyframes shop-leave {
+  from { grid-template-rows: 1fr; opacity: 1; margin-bottom: 0; }
+  to { grid-template-rows: 0fr; opacity: 0; margin-bottom: var(--leave-gap, 0); }
+}
+/* Coupé seulement pendant le repli : l'ombre de la ligne reste entière avant.
+   Le padding ne se replie pas avec la grille, on le ferme avec elle. */
+@keyframes shop-leave-clip { from { overflow: clip; } to { overflow: clip; padding-top: 0; } }
+.shop-check path { stroke-dasharray: 24; animation: shop-check 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes shop-check { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .shop-leave, .shop-leave > *, .shop-check path { animation: none; }
+}

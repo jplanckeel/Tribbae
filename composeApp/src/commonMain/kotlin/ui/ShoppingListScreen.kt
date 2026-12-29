@@ -2,6 +2,17 @@ package ui
 
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,9 +36,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -42,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -59,6 +73,12 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Velocity
+
+// Une ligne cochée : la coche s'affiche, une pause, puis le repli. Mêmes durées
+// que le web (.shop-leave dans index.css, LEAVE_MS dans pages/Shopping.tsx).
+private const val LEAVE_HOLD_MS = 420
+private const val LEAVE_FOLD_MS = 240
+private const val LEAVE_MS = LEAVE_HOLD_MS + LEAVE_FOLD_MS
 
 /** Rayon : icône et couleurs (thème clair et sombre). */
 private data class AisleStyle(val icon: ImageVector, val bg: Color, val ink: Color)
@@ -114,6 +134,16 @@ fun ShoppingListScreen(
     val me = viewModel.currentUserId().orEmpty()
     val view = remember(list) { ShoppingList.viewOf(list) }
     val arranged = view.arranged
+    // Un article qu'on vient de cocher est enregistré tout de suite, mais sa ligne
+    // reste le temps de voir la coche, puis se replie : la suivante ne saute pas
+    // sous le pouce. `shown` : la liste avec ces lignes encore là.
+    val leaving = remember { mutableStateMapOf<String, kotlinx.coroutines.Job>() }
+    val leavingKeys = leaving.keys.toSet()
+    val shown = remember(list, leavingKeys) {
+        if (leavingKeys.isEmpty()) arranged
+        else ShoppingList.viewOf(list.copy(checked = list.checked.filter { it.key !in leavingKeys })).arranged
+    }
+    val haptic = LocalHapticFeedback.current
     val picked = remember(links) { ShoppingList.pick(links) }
     val ready = picked.first
 
@@ -152,7 +182,18 @@ fun ShoppingListScreen(
     fun toggle(l: ShoppingList.Line, inShop: Boolean) {
         val checked = list.checked.any { it.key == l.key }
         change(Op(if (checked) "uncheck" else "check", key = l.key))
-        if (inShop) toast = if (checked) null else "${l.name} dans le panier" to { change(Op("uncheck", key = l.key)) }
+        leaving.remove(l.key)?.cancel()
+        if (!checked) {
+            haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+            leaving[l.key] = scope.launch {
+                delay(LEAVE_MS.toLong())
+                leaving.remove(l.key)
+            }
+        }
+        if (inShop) toast = if (checked) null else "${l.name} dans le panier" to {
+            change(Op("uncheck", key = l.key))
+            leaving.remove(l.key)?.cancel()
+        }
     }
     fun stopShopping() {
         toast = null
@@ -171,6 +212,8 @@ fun ShoppingListScreen(
             }
             ShopMode(
                 arranged = arranged,
+                shown = shown,
+                leaving = leavingKeys,
                 menuCount = list.menu.size,
                 me = me,
                 checkedBy = ::checkedBy,
@@ -187,6 +230,8 @@ fun ShoppingListScreen(
             PrepMode(
                 snap = snap,
                 arranged = arranged,
+                shown = shown,
+                leaving = leavingKeys,
                 lines = view.lines,
                 others = others.map { it.displayName.ifBlank { "un proche" } },
                 shopperAway = if (list.shopperId.isNotEmpty() && list.shopperId != me) nameOf(list.shopperId) else "",
@@ -291,6 +336,8 @@ fun ShoppingListScreen(
 private fun PrepMode(
     snap: data.ShoppingRepository.State,
     arranged: ShoppingList.Arranged,
+    shown: ShoppingList.Arranged,
+    leaving: Set<String>,
     lines: List<ShoppingList.Line>,
     others: List<String>,
     shopperAway: String,
@@ -478,7 +525,8 @@ private fun PrepMode(
             Column(pad, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     Text("La liste", style = display(18.sp, FontWeight.Bold), modifier = Modifier.weight(1f))
-                    Text("${arranged.remaining} à prendre · par rayon", fontSize = 14.sp, color = TextSec)
+                    Count(arranged.remaining, 14.sp, TextSec)
+                    Text(" à prendre · par rayon", fontSize = 14.sp, color = TextSec)
                 }
                 if (snap.loaded && arranged.total == 0) {
                     Text(
@@ -486,18 +534,20 @@ private fun PrepMode(
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(CardColor).padding(horizontal = 16.dp, vertical = 20.dp),
                     )
                 }
-                arranged.groups.forEach { g ->
+                shown.groups.forEach { g ->
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AisleTitle(g.aisle, g.name, g.lines.size)
+                        AisleTitle(g.aisle, g.name, g.lines.count { it.key !in leaving })
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(CardColor)) {
                             g.lines.forEachIndexed { i, l ->
+                                val done = l.key in leaving
+                                key(l.key) { LeavingRow(done) { Column {
                                 val open = l.key in expanded
                                 Row(Modifier.fillMaxWidth().padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Box(
                                         Modifier.size(width = 52.dp, height = 56.dp).clickable(role = Role.Checkbox, onClickLabel = "Cocher") { onToggle(l) }
-                                            .semantics { contentDescription = l.name; stateDescription = "Pas encore pris" },
+                                            .semantics { contentDescription = l.name; stateDescription = if (done) "Dans le panier" else "Pas encore pris" },
                                         contentAlignment = Alignment.Center,
-                                    ) { Box(Modifier.size(26.dp).border(2.dp, ControlLine, RoundedCornerShape(8.dp))) }
+                                    ) { if (done) CheckedBox(26.dp) else Box(Modifier.size(26.dp).border(2.dp, ControlLine, RoundedCornerShape(8.dp))) }
                                     Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Text(l.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ecorce)
@@ -529,12 +579,13 @@ private fun PrepMode(
                                     }
                                 }
                                 if (i < g.lines.lastIndex) HorizontalDivider(color = Sable2)
+                                } } }
                             }
                         }
                     }
                 }
 
-                if (arranged.cart.isNotEmpty()) {
+                if (shown.cart.isNotEmpty()) {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(CardColor)) {
                         Row(
                             Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = if (cartOpen) "Replier" else "Déplier") { cartOpen = !cartOpen }.padding(horizontal = 16.dp, vertical = 14.dp),
@@ -542,11 +593,11 @@ private fun PrepMode(
                         ) {
                             CheckedBox(24.dp)
                             Text("Dans le panier", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ecorce, modifier = Modifier.weight(1f))
-                            Text("${arranged.cart.size}", fontSize = 14.sp, color = TextSec)
+                            Text("${shown.cart.size}", fontSize = 14.sp, color = TextSec)
                             Icon(Icons.Outlined.ExpandMore, null, tint = TextSec, modifier = Modifier.rotate(if (cartOpen) 180f else 0f))
                         }
                         if (cartOpen) {
-                            arranged.cart.forEach { l ->
+                            shown.cart.forEach { l ->
                                 HorizontalDivider(color = Sable2)
                                 Row(
                                     Modifier.fillMaxWidth().clickable(role = Role.Checkbox, onClickLabel = "Décocher") { onToggle(l) }.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -593,7 +644,7 @@ private fun PrepMode(
                 Spacer(Modifier.width(10.dp))
                 Text("Faire les courses", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Spacer(Modifier.width(10.dp))
-                Text("${arranged.remaining}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.25f)).padding(horizontal = 8.dp, vertical = 2.dp))
+                Count(arranged.remaining, 14.sp, Color.White, FontWeight.Bold, Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.25f)).padding(horizontal = 8.dp, vertical = 2.dp))
             }
         }
     }
@@ -605,6 +656,36 @@ private fun lineSub(l: ShoppingList.Line, nameOf: (String?) -> String): String {
 }
 
 private fun newItemId(): String = "a" + java.util.UUID.randomUUID().toString().replace("-", "").take(20)
+
+/** Ligne (ou rayon entier) qui se replie peu après avoir été cochée. */
+@Composable
+private fun LeavingRow(leaving: Boolean, content: @Composable () -> Unit) {
+    AnimatedVisibility(
+        visible = !leaving,
+        enter = expandVertically(tween(LEAVE_FOLD_MS, easing = EaseSoft)) + fadeIn(tween(LEAVE_FOLD_MS)),
+        exit = shrinkVertically(tween(LEAVE_FOLD_MS, LEAVE_HOLD_MS, EaseSoft)) + fadeOut(tween(LEAVE_FOLD_MS, LEAVE_HOLD_MS)),
+    ) { content() }
+}
+
+/** Nombre qui défile quand il change : vers le haut s'il monte, vers le bas s'il baisse. */
+@Composable
+private fun RollingNumber(value: Int, content: @Composable (Int) -> Unit) {
+    AnimatedContent(
+        targetState = value,
+        transitionSpec = {
+            val up = if (targetState > initialState) 1 else -1
+            (slideInVertically(tween(LEAVE_FOLD_MS, easing = EaseSoft)) { it * up } + fadeIn(tween(LEAVE_FOLD_MS)))
+                .togetherWith(slideOutVertically(tween(LEAVE_FOLD_MS, easing = EaseSoft)) { -it * up } + fadeOut(tween(LEAVE_FOLD_MS)))
+                .using(SizeTransform(clip = true))
+        },
+        label = "nombre",
+    ) { content(it) }
+}
+
+@Composable
+private fun Count(value: Int, size: TextUnit, color: Color, weight: FontWeight = FontWeight.Normal, modifier: Modifier = Modifier) {
+    Box(modifier) { RollingNumber(value) { Text("$it", fontSize = size, fontWeight = weight, color = color) } }
+}
 
 @Composable
 private fun CheckedBox(size: Dp) {
@@ -733,6 +814,8 @@ private fun AddItemField(onAdd: (String) -> Unit, onDictate: (String) -> Unit, o
 @Composable
 private fun ShopMode(
     arranged: ShoppingList.Arranged,
+    shown: ShoppingList.Arranged,
+    leaving: Set<String>,
     menuCount: Int,
     me: String,
     checkedBy: (ShoppingList.Line) -> String?,
@@ -759,8 +842,14 @@ private fun ShopMode(
                 Text("Écran toujours allumé", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TextSec)
             }
             Text("EN MAGASIN", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = LinkColor, letterSpacing = 0.8.sp)
-            Text(if (arranged.remaining > 0) "Encore ${arranged.remaining}" else "C'est tout bon", style = display(30.sp))
-            Text("$got sur ${arranged.total} dans le panier", fontSize = 14.sp, color = TextSec)
+            if (arranged.remaining > 0) Row {
+                Text("Encore ", style = display(30.sp))
+                RollingNumber(arranged.remaining) { Text("$it", style = display(30.sp)) }
+            } else Text("C'est tout bon", style = display(30.sp))
+            Row {
+                Count(got, 14.sp, TextSec)
+                Text(" sur ${arranged.total} dans le panier", fontSize = 14.sp, color = TextSec)
+            }
             LinearProgressIndicator(
                 progress = { if (arranged.total > 0) got.toFloat() / arranged.total else 0f },
                 modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
@@ -779,7 +868,7 @@ private fun ShopMode(
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardColor).padding(14.dp),
                 )
             }
-            if (arranged.total > 0 && arranged.remaining == 0) {
+            if (shown.total > 0 && shown.remaining == 0) {
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(CardColor).padding(horizontal = 20.dp, vertical = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -795,30 +884,32 @@ private fun ShopMode(
                     CampButton("Terminer les courses", onFinish, Modifier.padding(top = 8.dp))
                 }
             }
-            arranged.groups.forEach { g ->
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AisleTitle(g.aisle, g.name, g.lines.size)
+            shown.groups.forEach { g ->
+                key(g.aisle) { LeavingRow(g.lines.all { it.key in leaving }) { Column {
+                    AisleTitle(g.aisle, g.name, g.lines.count { it.key !in leaving })
                     g.lines.forEach { l ->
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 64.dp).card(RoundedCornerShape(18.dp), 2.dp)
-                                .clickable(role = Role.Checkbox, onClickLabel = "Mettre dans le panier") { onToggle(l) }
+                        val done = l.key in leaving
+                        key(l.key) { LeavingRow(done) { Row(
+                            Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 64.dp).card(RoundedCornerShape(18.dp), 2.dp)
+                                .clickable(role = Role.Checkbox, onClickLabel = if (done) "Sortir du panier" else "Mettre dans le panier") { onToggle(l) }
+                                .semantics { stateDescription = if (done) "Dans le panier" else "Pas encore pris" }
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            Box(Modifier.size(28.dp).border(2.dp, ControlLine, RoundedCornerShape(9.dp)))
+                            if (done) CheckedBox(28.dp) else Box(Modifier.size(28.dp).border(2.dp, ControlLine, RoundedCornerShape(9.dp)))
                             Column(Modifier.weight(1f)) {
-                                Text(l.name, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ecorce)
+                                Text(l.name, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = if (done) TextMuted else Ecorce, textDecoration = if (done) TextDecoration.LineThrough else null)
                                 Text(lineSub(l, nameOf), fontSize = 13.sp, color = TextSec, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             if (l.qty.isNotEmpty()) Text(l.qty, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ecorce)
-                        }
+                        } } }
                     }
-                }
+                } } }
             }
-            if (arranged.cart.isNotEmpty()) {
-                Text("DANS LE PANIER · ${arranged.cart.size}", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = TextSec, letterSpacing = 0.8.sp)
+            if (shown.cart.isNotEmpty()) {
+                Text("DANS LE PANIER · ${shown.cart.size}", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = TextSec, letterSpacing = 0.8.sp)
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(CardColor)) {
-                    arranged.cart.forEachIndexed { i, l ->
+                    shown.cart.forEachIndexed { i, l ->
                         Row(
                             Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Checkbox, onClickLabel = "Sortir du panier") { onToggle(l) }.padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -827,7 +918,7 @@ private fun ShopMode(
                             Text(l.name, fontSize = 15.sp, color = TextMuted, textDecoration = TextDecoration.LineThrough, modifier = Modifier.weight(1f))
                             checkedBy(l)?.takeIf { it.isNotEmpty() && it != me }?.let { Text("par ${nameOf(it)}", fontSize = 12.sp, color = TextSec) }
                         }
-                        if (i < arranged.cart.lastIndex) HorizontalDivider(color = Sable2)
+                        if (i < shown.cart.lastIndex) HorizontalDivider(color = Sable2)
                     }
                 }
             }
